@@ -127,6 +127,125 @@ export function trailPines(n) {
   return svg('0 0 80 84', kinds[n % kinds.length](), 'trail-pines');
 }
 
+// ---------------------------------------------------------------- trail friends
+
+const INK = '#3b2a4d';
+const SNOW = '#eef3fb';
+/** a soft drift of snow for a little scene to stand in */
+const drift = (cx, cy, rx, ry = 9) => `<ellipse cx="${cx}" cy="${cy + 3}" rx="${rx}" ry="${ry}" fill="#8ea4d6" opacity=".55"/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${SNOW}"/>`;
+/** two dot eyes, rosy cheeks and a smile: every friend by the path is friendly */
+const face = (x, y, s = 1, smile = true) => `<circle cx="${x - 4 * s}" cy="${y}" r="${1.6 * s}" fill="${INK}"/><circle cx="${x + 4 * s}" cy="${y}" r="${1.6 * s}" fill="${INK}"/>`
+  + `<circle cx="${x - 7 * s}" cy="${y + 3.5 * s}" r="${2.2 * s}" fill="#f19aa4" opacity=".75"/><circle cx="${x + 7 * s}" cy="${y + 3.5 * s}" r="${2.2 * s}" fill="#f19aa4" opacity=".75"/>`
+  + (smile ? `<path d="M${x - 2.5 * s} ${y + 3 * s} q${2.5 * s} ${2.6 * s} ${5 * s} 0" fill="none" stroke="${INK}" stroke-width="${1.3 * s}" stroke-linecap="round"/>` : '');
+
+/** a lamp post; its lantern is lit once the trail has reached it */
+function lamp(x, y, lit) {
+  let s = '';
+  if (lit) s += `<circle cx="${x}" cy="${y - 62}" r="30" fill="url(#dc-lamp)"/><ellipse cx="${x}" cy="${y + 1}" rx="26" ry="7" fill="#ffe3a8" opacity=".45"/>`;
+  s += `<rect x="${x - 2.5}" y="${y - 54}" width="5" height="54" rx="2" fill="#2b2440"/>`
+    + `<rect x="${x - 6}" y="${y - 4}" width="12" height="5" rx="2" fill="#2b2440"/>`
+    + `<path d="M${x - 9} ${y - 54} h18 l-3 -16 h-12 Z" fill="${lit ? '#ffd27a' : '#5d6b99'}" stroke="#2b2440" stroke-width="2.5" stroke-linejoin="round"/>`
+    + `<path d="M${x - 11} ${y - 70} L${x} ${y - 80} L${x + 11} ${y - 70} Z" fill="#2b2440"/>`
+    + `<path d="M${x - 12} ${y - 69} Q${x - 8} ${y - 75} ${x - 3} ${y - 79} Q${x} ${y - 82} ${x + 3} ${y - 79} Q${x + 8} ${y - 75} ${x + 12} ${y - 69} Q${x + 6} ${y - 72} ${x} ${y - 70} Q${x - 6} ${y - 72} ${x - 12} ${y - 69} Z" fill="${SNOW}"/>`
+    + `<path d="M${x - 2} ${y - 46} q-10 4 -12 12" fill="none" stroke="#c8423c" stroke-width="3" stroke-linecap="round"/>`
+    + `<path d="M${x + 2} ${y - 46} q10 4 12 12" fill="none" stroke="#c8423c" stroke-width="3" stroke-linecap="round"/>`
+    + `<circle cx="${x}" cy="${y - 47}" r="3.5" fill="#c8423c"/>`;
+  return s;
+}
+
+function snowman(x, y) {
+  return `<circle cx="${x}" cy="${y - 16}" r="17" fill="${SNOW}" stroke="#b9c8e6" stroke-width="2"/>`
+    + `<circle cx="${x}" cy="${y - 42}" r="12.5" fill="${SNOW}" stroke="#b9c8e6" stroke-width="2"/>`
+    + `<path d="M${x - 12} ${y - 30} q12 7 24 0 l-1 5 q-11 5 -22 0 Z" fill="#c8423c"/><path d="M${x + 6} ${y - 27} l4 12 l5 -2 l-4 -11 Z" fill="#c8423c"/>`
+    + `<path d="M${x - 10} ${y - 52} h20 v-3 h-4 v-12 h-12 v12 h-4 Z" fill="#2b2440"/><rect x="${x - 6}" y="${y - 58}" width="12" height="3" fill="#c8423c"/>`
+    + face(x, y - 44, .9, false)
+    + `<path d="M${x} ${y - 41} l9 2 -9 2 Z" fill="#f08a3c"/>`
+    + `<circle cx="${x}" cy="${y - 18}" r="1.8" fill="${INK}"/><circle cx="${x}" cy="${y - 10}" r="1.8" fill="${INK}"/>`
+    + `<path d="M${x - 16} ${y - 26} l-14 -10 M${x - 25} ${y - 32} l-3 -7" stroke="#5b3a2a" stroke-width="2.5" stroke-linecap="round" fill="none"/>`
+    + `<path d="M${x + 16} ${y - 26} l14 -9 M${x + 25} ${y - 31} l4 -6" stroke="#5b3a2a" stroke-width="2.5" stroke-linecap="round" fill="none"/>`;
+}
+
+function bunny(x, y) {
+  return `<ellipse cx="${x - 6}" cy="${y - 38}" rx="5" ry="13" fill="#fbf7f2" stroke="${INK}" stroke-width="1.8" transform="rotate(-12 ${x - 6} ${y - 38})"/>`
+    + `<ellipse cx="${x - 6}" cy="${y - 38}" rx="2" ry="8" fill="#f6b9c0" transform="rotate(-12 ${x - 6} ${y - 38})"/>`
+    + `<ellipse cx="${x + 7}" cy="${y - 37}" rx="5" ry="13" fill="#fbf7f2" stroke="${INK}" stroke-width="1.8" transform="rotate(14 ${x + 7} ${y - 37})"/>`
+    + `<ellipse cx="${x + 7}" cy="${y - 37}" rx="2" ry="8" fill="#f6b9c0" transform="rotate(14 ${x + 7} ${y - 37})"/>`
+    + `<ellipse cx="${x}" cy="${y - 10}" rx="15" ry="12" fill="#fbf7f2" stroke="${INK}" stroke-width="1.8"/>`
+    + `<circle cx="${x}" cy="${y - 22}" r="11" fill="#fbf7f2" stroke="${INK}" stroke-width="1.8"/>`
+    + face(x, y - 22, .8, false) + `<path d="M${x - 1.5} ${y - 19.5} h3 l-1.5 1.8 Z" fill="#e7709a"/>`
+    + `<circle cx="${x + 14}" cy="${y - 6}" r="4.5" fill="#fff" stroke="${INK}" stroke-width="1.5"/>`;
+}
+
+function sled(x, y) {
+  return `<path d="M${x - 26} ${y - 4} h46 q8 0 8 -8" fill="none" stroke="#b87a14" stroke-width="3" stroke-linecap="round"/>`
+    + `<path d="M${x - 20} ${y - 4} v-6 M${x + 12} ${y - 4} v-6" stroke="#b87a14" stroke-width="3"/>`
+    + `<rect x="${x - 26}" y="${y - 15}" width="44" height="7" rx="3" fill="#c8423c" stroke="${INK}" stroke-width="1.6"/>`
+    + `<rect x="${x - 18}" y="${y - 35}" width="20" height="20" rx="3" fill="#2f7d64" stroke="${INK}" stroke-width="1.6"/><path d="M${x - 8} ${y - 35} v20 M${x - 18} ${y - 25} h20" stroke="#f2c14e" stroke-width="3"/>`
+    + `<path d="M${x - 8} ${y - 35} q-7 -8 -9 -1 q4 3 9 1 q7 -8 9 -1 q-4 3 -9 1" fill="#f2c14e" stroke="${INK}" stroke-width="1.2"/>`
+    + `<rect x="${x + 3}" y="${y - 28}" width="13" height="13" rx="2" fill="#e7709a" stroke="${INK}" stroke-width="1.6"/><path d="M${x + 9.5} ${y - 28} v13" stroke="#fff" stroke-width="2.5"/>`
+    + `<path d="M${x - 19} ${y - 36} q10 -5 20 0" fill="none" stroke="${SNOW}" stroke-width="4" stroke-linecap="round"/>`
+    + `<path d="M${x + 22} ${y - 10} q14 -6 22 -18" fill="none" stroke="#c8423c" stroke-width="2" stroke-linecap="round"/>`;
+}
+
+function fenceBird(x, y) {
+  let s = '';
+  for (const dx of [-30, 0, 30]) s += `<rect x="${x + dx - 4}" y="${y - 30}" width="8" height="30" rx="2" fill="#7a5640"/><ellipse cx="${x + dx}" cy="${y - 31}" rx="6" ry="3.5" fill="${SNOW}"/>`;
+  s += `<rect x="${x - 36}" y="${y - 22}" width="72" height="5" rx="2" fill="#8d6650"/><rect x="${x - 36}" y="${y - 12}" width="72" height="5" rx="2" fill="#8d6650"/>`
+    + `<path d="M${x - 36} ${y - 22} q36 -5 72 0" fill="none" stroke="${SNOW}" stroke-width="3" stroke-linecap="round"/>`;
+  // a little robin on the middle post
+  s += `<ellipse cx="${x}" cy="${y - 42}" rx="10" ry="9" fill="#7a5640" stroke="${INK}" stroke-width="1.6"/>`
+    + `<path d="M${x - 7} ${y - 40} q7 9 14 0 q-2 -6 -7 -6 q-5 0 -7 6 Z" fill="#e2603f"/>`
+    + `<path d="M${x + 9} ${y - 44} l6 1.5 -6 1.5 Z" fill="#f2a53c"/>`
+    + `<circle cx="${x + 4}" cy="${y - 46}" r="1.5" fill="${INK}"/><circle cx="${x + 3}" cy="${y - 42}" r="1.8" fill="#f19aa4" opacity=".75"/>`
+    + `<path d="M${x - 9} ${y - 44} l-8 -4 l2 6 Z" fill="#5b3f30"/>`;
+  return s;
+}
+
+function fox(x, y) {
+  return `<path d="M${x + 12} ${y - 8} q22 -2 20 -22 q-2 -8 -8 -4 q4 14 -14 18 Z" fill="#e2763a" stroke="${INK}" stroke-width="1.6"/><path d="M${x + 30} ${y - 30} q-4 -4 -6 -2 q3 4 4 8 q3 -2 2 -6 Z" fill="#fff"/>`
+    + `<ellipse cx="${x}" cy="${y - 12}" rx="14" ry="12" fill="#e2763a" stroke="${INK}" stroke-width="1.6"/><ellipse cx="${x}" cy="${y - 9}" rx="7" ry="8" fill="#fff4e6"/>`
+    + `<path d="M${x - 13} ${y - 28} l-3 -14 l11 7 Z M${x + 13} ${y - 28} l3 -14 l-11 7 Z" fill="#e2763a" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`
+    + `<path d="M${x - 15} ${y - 30} q15 -10 30 0 q-2 12 -15 15 q-13 -3 -15 -15 Z" fill="#e2763a" stroke="${INK}" stroke-width="1.6"/>`
+    + `<path d="M${x - 9} ${y - 22} q9 10 18 0 q-4 7 -9 7 q-5 0 -9 -7 Z" fill="#fff4e6"/>`
+    + face(x, y - 27, .75, false) + `<circle cx="${x}" cy="${y - 18}" r="2" fill="${INK}"/>`;
+}
+
+function mailbox(x, y) {
+  return `<rect x="${x - 3}" y="${y - 30}" width="6" height="30" fill="#5b3a2a"/>`
+    + `<path d="M${x - 16} ${y - 30} v-14 a16 12 0 0 1 32 0 v14 Z" fill="#c8423c" stroke="${INK}" stroke-width="1.8"/>`
+    + `<path d="M${x - 17} ${y - 46} q4 -12 17 -12 q13 0 17 12 q-8 -3 -17 -2 q-9 -1 -17 2 Z" fill="${SNOW}"/>`
+    + `<path d="M${x + 16} ${y - 44} v-14 h10 v6 h-10" fill="#f2c14e" stroke="${INK}" stroke-width="1.5"/>`
+    + `<rect x="${x - 12}" y="${y - 40}" width="14" height="9" rx="1.5" fill="#fffdf7" stroke="${INK}" stroke-width="1.2" transform="rotate(-8 ${x - 5} ${y - 36})"/><path d="M${x - 12} ${y - 40} l7 5 7 -6" fill="none" stroke="${INK}" stroke-width="1" transform="rotate(-8 ${x - 5} ${y - 36})"/>`;
+}
+
+function penguin(x, y) {
+  return `<ellipse cx="${x}" cy="${y - 18}" rx="14" ry="18" fill="#2b2f4f" stroke="${INK}" stroke-width="1.6"/>`
+    + `<ellipse cx="${x}" cy="${y - 14}" rx="9" ry="13" fill="#fbf7f2"/>`
+    + `<circle cx="${x}" cy="${y - 36}" r="11" fill="#2b2f4f" stroke="${INK}" stroke-width="1.6"/><ellipse cx="${x}" cy="${y - 34}" rx="7.5" ry="6.5" fill="#fbf7f2"/>`
+    + face(x, y - 36, .7, false) + `<path d="M${x - 3} ${y - 33} h6 l-3 3.5 Z" fill="#f2a53c"/>`
+    + `<path d="M${x - 9} ${y - 44} q9 -10 18 0 Z" fill="#c8423c"/><circle cx="${x}" cy="${y - 49}" r="3.5" fill="#fff"/>`
+    + `<path d="M${x - 12} ${y - 27} q-8 6 -6 14 M${x + 12} ${y - 27} q8 6 6 14" fill="none" stroke="#2b2f4f" stroke-width="5" stroke-linecap="round"/>`
+    + `<ellipse cx="${x - 6}" cy="${y}" rx="5" ry="2.5" fill="#f2a53c"/><ellipse cx="${x + 6}" cy="${y}" rx="5" ry="2.5" fill="#f2a53c"/>`;
+}
+
+const TRAIL_FRIENDS = [
+  lit => drift(60, 86, 46) + pineShape(30, 88, 50) + lamp(74, 86, lit),
+  () => drift(60, 88, 44) + snowman(62, 88) + pineShape(98, 88, 34),
+  () => drift(58, 88, 40, 10) + pineShape(88, 86, 44) + bunny(46, 90),
+  lit => drift(56, 88, 40) + lamp(28, 86, lit) + mailbox(72, 88),
+  () => drift(60, 88, 50) + fenceBird(56, 88),
+  () => drift(56, 88, 44) + pineShape(22, 86, 40) + sled(62, 88),
+  () => drift(60, 88, 44) + pineShape(96, 86, 52) + fox(50, 90),
+  lit => drift(60, 88, 46) + penguin(40, 88) + lamp(84, 86, lit),
+];
+
+/** A little scene by the path: a lamp, a snowman, a bunny, a fox... `n` picks
+ *  one so the walk never repeats; lamps are lit once the trail reaches them. */
+export function trailFriend(n, lit) {
+  const defs = `<defs><radialGradient id="dc-lamp"><stop offset="0" stop-color="#ffd27a" stop-opacity=".7"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>`;
+  return svg('0 0 120 100', defs + TRAIL_FRIENDS[n % TRAIL_FRIENDS.length](lit), 'trail-friend');
+}
+
 /** The big tree at the end of the trail. Lit once Christmas Eve opens. */
 export function bigTree(lit) {
   const bauble = ['#c8423c', '#f2c14e', '#4a7fd4', '#e7709a', '#f2f2f2', '#c8423c', '#f2c14e', '#4a7fd4'];

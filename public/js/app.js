@@ -12,7 +12,7 @@ import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js';
 import * as story from './story.js';
 import { showWelcome, whenLine } from './welcome.js';
-import { village, trailPines, bigTree, icon, storyArt } from './decor.js';
+import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { artFor, artURL } from './art.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
@@ -136,10 +136,13 @@ function snowTrail(today) {
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
           h('div', { class: 'scene' }, icon('flake')),
           h('p', {}, t('storyLater', { n: day })));
-        // a few pines by the path, not at every stop, so the snow can breathe
-    const deco = day % 3 === 0 ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailPines(day)) : null;
+    // a little scene by the path at every other stop (a lamp, a snowman, a
+    // bunny...), so the snow can breathe; lamps light up once the trail reaches them
+    const deco = day % 2 === 0 && day < DAYS ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailFriend(day / 2 - 1, day <= here)) : null;
     stop.append(spot, chapter);
     if (deco) stop.append(deco);
+    // on a wide screen the snowfield is big: one more friend out in the snow beside each stop
+    if (day < DAYS) stop.append(h('span', { class: 'trail-deco wide', 'aria-hidden': 'true' }, trailFriend(day + 3, day <= here)));
     trail.append(stop);
   }
   // the big tree waiting at the end of the trail
@@ -222,8 +225,27 @@ function drawTrail(trail) {
     svg.setAttribute('viewBox', `0 0 ${box.width} ${trail.scrollHeight}`);
     svg.setAttribute('width', box.width);
     svg.setAttribute('height', trail.scrollHeight);
-    svg.innerHTML = `<path class="snow-bank" d="${d}"/><path class="snow-road" d="${d}"/>`
-      + (walked ? `<path class="steps" d="${walked}"/>` : '');
+    svg.innerHTML = `<path class="snow-shade" d="${d}"/><path class="snow-bank" d="${d}"/><path class="snow-road" d="${d}"/>`
+      + (walked ? `<path class="walked" d="${walked}"/>` : '');
+    // little boot prints in the snow, as far as the family has walked
+    const wp = svg.querySelector('.walked');
+    if (wp) {
+      const len = wp.getTotalLength(), gap = 26;
+      let prints = '';
+      for (let l = gap, i = 0; l < len - 8; l += gap, i++) {
+        const a = wp.getPointAtLength(l), b = wp.getPointAtLength(Math.min(len, l + 1));
+        const ang = Math.atan2(b.y - a.y, b.x - a.x), side = i % 2 ? 6 : -6;
+        const x = a.x - Math.sin(ang) * side, y = a.y + Math.cos(ang) * side;
+        // a boot print: sole and heel, as two rotated ellipses in one path
+        const deg = (ang * 180 / Math.PI + 90).toFixed(0), c = Math.cos(ang + Math.PI / 2), sn = Math.sin(ang + Math.PI / 2);
+        const oval = (oy, rx, ry) => {
+          const cx = x - sn * oy, cy = y + c * oy, dx = c * rx, dy = sn * rx;
+          return `M${(cx - dx).toFixed(1)} ${(cy - dy).toFixed(1)}a${rx} ${ry} ${deg} 1 0 ${(2 * dx).toFixed(1)} ${(2 * dy).toFixed(1)}a${rx} ${ry} ${deg} 1 0 ${(-2 * dx).toFixed(1)} ${(-2 * dy).toFixed(1)}`;
+        };
+        prints += oval(-2, 3.2, 4.6) + oval(5, 2.6, 2.4);
+      }
+      wp.outerHTML = `<path class="prints" d="${prints}"/>`;
+    }
   };
   requestAnimationFrame(paint);
   // one observer for the trail on screen (the calendar is redrawn often)
@@ -371,9 +393,57 @@ function door(day, today) {
       return;
     }
     sfx.tap();
-    playDay(day);
+    // a won present: tap it to unwrap it again and see what was inside
+    if (rec.done) openKeepsake(day);
+    else playDay(day);
   });
   return el;
+}
+
+/** Unwrap a won present: it shakes, the lid pops off with confetti, and the
+ *  day's keepsake (the picture from its story chapter) jumps out with the best
+ *  score. It can be unwrapped again and again; it re-wraps itself. */
+function openKeepsake(day) {
+  const rec = store.dayRecord(day);
+  const prize = artURL('prize' + (day % 6));
+  const keep = artFor(story.CHAPTERS[day - 1]?.prop) || 'star';
+  const img = (src, cls) => h('img', { class: cls, src, alt: '', draggable: 'false' });
+  const close = () => { clearTimeout(popT); overlay.remove(); };
+  const box = h('button', { class: 'ks-box', 'aria-label': t('unwrap') },
+    img(prize, 'ks-lid'), img(prize, 'ks-body'),
+    h('span', { class: 'ks-keep' }, img(artURL(keep), 'ks-keep-img')));
+  const words = h('div', { class: 'ks-words' },
+    h('h2', {}, t('keepsake', { n: day })),
+    h('div', { class: 'result-points' }, h('span', { class: 'emoji' }, '⭐'), String(rec.best ?? 0)));
+  let popT = 0;
+  const unwrap = () => {
+    if (box.classList.contains('shaking') || box.classList.contains('open')) return;
+    unlock();
+    box.classList.add('shaking');
+    sfx.tap();
+    popT = setTimeout(() => {
+      box.classList.remove('shaking');
+      box.classList.add('open');
+      card.classList.add('revealed');
+      sfx.pop?.(); sfx.bonus?.();
+      celebrate('confetti', 1600);
+    }, 900);
+  };
+  box.addEventListener('click', () => {
+    if (box.classList.contains('open')) { // wrap it up again for another go
+      box.classList.remove('open'); card.classList.remove('revealed'); sfx.tap();
+      return;
+    }
+    unwrap();
+  });
+  const card = h('div', { class: 'card keepsake' },
+    box, words,
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'big-btn blue emoji', 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); playDay(day); } }, '🔁'),
+      h('button', { class: 'big-btn emoji', 'aria-label': t('done'), onclick: () => { close(); sfx.tap(); } }, '👍')));
+  const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } }, card);
+  document.body.append(overlay);
+  setTimeout(unwrap, 350);
 }
 
 /** The language switch: shows the other language, tapping switches and remembers. */
