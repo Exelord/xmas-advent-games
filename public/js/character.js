@@ -5,7 +5,7 @@ import {
   KINDS, PEOPLE, SKINS, HAIR_STYLES, HAIR_COLORS, EYES, MOUTHS, EXTRAS, SCARVES, HATS as HAT_IDS,
   parseFace, faceCode, faceKey, kindOf, hatId, hatEmoji, avatarEl,
 } from './avatar.js';
-import { t, faceName, nextLang, toggleLang } from './i18n.js';
+import { t, faceName, langPicker } from './i18n.js';
 
 export { faceKey, kindOf, hatEmoji, hatId };
 
@@ -78,15 +78,15 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
 
   // ---- tabs
   const TABS = [
-    { id: 'who', icon: '🐾', label: t('tabWho') },
-    { id: 'look', icon: '💇', label: t('tabLook'), people: true },
-    { id: 'face', icon: '😊', label: t('tabFace') },
-    { id: 'hat', icon: '🎩', label: t('tabHat') },
-    { id: 'scarf', icon: '🧣', label: t('tabScarf') },
+    { id: 'who', icon: '🐾', key: 'tabWho' },
+    { id: 'look', icon: '💇', key: 'tabLook', people: true },
+    { id: 'face', icon: '😊', key: 'tabFace' },
+    { id: 'hat', icon: '🎩', key: 'tabHat' },
+    { id: 'scarf', icon: '🧣', key: 'tabScarf' },
   ];
   let tab = 'who';
   const tabBtns = TABS.map(tb => {
-    const b = h('button', { class: 'maker-tab emoji', 'aria-label': tb.label, onclick: () => { tab = tb.id; sfx?.tap(); redraw(false); } }, tb.icon);
+    const b = h('button', { class: 'maker-tab emoji', 'aria-label': t(tb.key), onclick: () => { tab = tb.id; sfx?.tap(); redraw(false); } }, tb.icon);
     b.tab = tb;
     return b;
   });
@@ -189,15 +189,14 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
   const cancel = canCancel ? h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick: () => { overlay.remove(); onCancel?.(); } }, '↩️') : null;
 
   // language switch, right on the first screen a new player sees
-  const langBtn = h('button', { class: 'round-btn maker-lang' });
-  const paintLang = () => {
-    const next = nextLang();
-    langBtn.textContent = next.label;
-    langBtn.lang = next.code;
-    langBtn.setAttribute('aria-label', t('langSwitch') + ': ' + next.name);
+  const langBtn = langPicker(() => {
+    sfx?.tap();
+    for (const b of tabBtns) b.setAttribute('aria-label', t(b.tab.key));
+    dice.setAttribute('aria-label', t('surpriseMe'));
+    ok.setAttribute('aria-label', t('done'));
+    cancel?.setAttribute('aria-label', t('back'));
     redraw(false);
-  };
-  langBtn.addEventListener('click', () => { sfx?.tap(); toggleLang(); paintLang(); });
+  }, 'maker-lang');
 
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card maker' }, langBtn,
