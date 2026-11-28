@@ -601,7 +601,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
    there the trail winds down a moonlit snowy hill to the big tree. */
 .calendar-wrap { overflow-x: hidden; }
 .trail-head { max-width: 620px; margin: 0 auto; }
-.trail { --village-h: clamp(190px, 54vw, 280px); position: relative; max-width: 620px; margin: 0 auto; padding: 0 0 40px; }
+.trail { --village-h: min(max(clamp(190px, 54vw, 280px), 30vw), 460px); /* >= 30% of the width so the sliced village keeps its moon and roofs */ position: relative; max-width: 620px; margin: 0 auto; padding: 0 0 40px; }
 /* the snowfield, full width behind the trail (static, painted once) */
 .trail::before {
   content: ""; position: absolute; z-index: 0; pointer-events: none;
