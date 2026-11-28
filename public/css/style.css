@@ -708,3 +708,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-row .cheer-btn { width: 52px; height: 52px; font-size: 28px; display: grid; place-items: center; text-decoration: none; }
 .tt-row .tt-done { font-size: 30px; }
 .tt-row .tt-play { width: 60px; min-width: 0; height: 60px; padding: 0; font-size: 30px; }
+
+/* ---------- language picker on the paper cards (see .lang-picker in the languages change) ---------- */
+.lang-opt.on { box-shadow: none; }
+.card .lang-opt { background: #fffdf7; border: 2px solid var(--paper-edge); box-shadow: 0 2px 0 var(--paper-edge); color: var(--ink-soft); font-weight: 650; }
+.card .lang-opt.on { background: #fff6dc; border-color: var(--gold); box-shadow: 0 2px 0 var(--gold); color: var(--ink); }
