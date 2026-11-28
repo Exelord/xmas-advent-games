@@ -7,6 +7,7 @@ import { avatar, characterMaker, displayName } from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
+import { askSetPin, thatsMe } from './pin.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -231,7 +232,7 @@ function toast(m, ...parts) {
 
 // ---------------------------------------------------------------- family onboarding
 
-function familyOnboarding(code = null) {
+function familyOnboarding(code = null, { rejoin = false } = {}) {
   closeOverlays();
   const card = h('div', { class: 'card' });
   const overlay = h('div', { class: 'overlay' }, card);
@@ -285,10 +286,17 @@ function familyOnboarding(code = null) {
       } else offline();
       return;
     }
+    const others = f.members.filter(m => m.id !== store.player()?.id);
+    const rejoinHere = () => thatsMe(card, c, others, {
+      onDone: () => { celebrate('confetti', 2000); close(); },
+      onBack: () => (rejoin && !store.player()) ? home() : preview(c),
+    });
+    if (rejoin && others.length) return rejoinHere();
     card.replaceChildren(
       h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, '🏠'),
       f.family.name ? h('h2', {}, f.family.name) : null,
       h('div', { class: 'join-faces' }, ...f.members.map(m => avatar(m, 64))),
+      others.length ? h('button', { class: 'small-link', onclick: rejoinHere }, '🔑 I already play on another device') : null,
       h('div', { class: 'btn-row' },
         h('button', { class: 'big-btn red emoji', 'aria-label': 'Not now', onclick: close }, '✖️'),
         h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Join family', onclick: async () => {
@@ -301,7 +309,9 @@ function familyOnboarding(code = null) {
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'OK', onclick: close }, '👍')));
   }
 
-  code ? preview(code) : home();
+  if (code) preview(code);
+  else if (rejoin) typeCode();
+  else home();
   document.body.append(overlay);
 }
 
@@ -431,15 +441,19 @@ function totalsLine(t) {
 
 function makeCharacter(firstRun) {
   stopMusic();
-  characterMaker(store.player(), async ch => {
+  const maker = characterMaker(store.player(), async ch => {
     store.savePlayer(ch);
     renderCalendar();
     if (net.familyCode()) net.syncPlayer().then(() => net.refresh()).catch(() => {});
-    if (firstRun) {
-      const code = net.codeFromUrl();
-      familyOnboarding(code);
-    }
+    if (firstRun) askSetPin(() => familyOnboarding(net.codeFromUrl()), { canSkip: true });
   }, { sfx, canCancel: !firstRun, onCancel: () => renderCalendar() });
+  // a new phone, or storage that was wiped: continue as yourself with your PIN
+  if (firstRun) {
+    maker.querySelector('.card')?.append(h('button', { class: 'small-link', onclick: () => {
+      maker.remove();
+      familyOnboarding(net.codeFromUrl(), { rejoin: true });
+    } }, '🔑 I already play on another device'));
+  }
 }
 
 // ---------------------------------------------------------------- family tree, ranking, totals
@@ -550,6 +564,9 @@ function showCredits() {
       h('p', {}, 'Menu music: "Jingle Bells" by James Lord Pierpont (1857), public domain, played by a little built-in synthesizer.'),
       h('p', {}, 'Pictures are your device\'s own emoji.'),
       h('p', {}, 'Your scores are saved in this browser. When you are in a family, your character and the scores that count are shared with your family and the world ranking.'),
+      store.player()?.pin
+        ? h('p', {}, '🔒 Your PIN: ', h('b', {}, store.player().pin), '. Use it with the family code ', h('b', {}, code || '…'), ' to be you again on another device.')
+        : store.player() ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); askSetPin(null); } }, '🔒 set a PIN to play on another device')) : null,
       code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { net.leaveFamily(); close(); renderCalendar(); } }, 'leave family ' + code)) : null,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Close', onclick: close }, '👍')),
     ));
@@ -669,4 +686,6 @@ else if (store.player()) {
   const code = net.codeFromUrl();
   if (code && code !== net.familyCode()) familyOnboarding(code);
   if (net.familyCode()) { net.refresh(); net.connect(); }
+  // players from before PINs existed: ask once per visit
+  if (net.familyCode() && !store.player().pin && !(code && code !== net.familyCode())) askSetPin(null, { canSkip: true });
 }

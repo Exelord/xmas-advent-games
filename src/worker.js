@@ -3,6 +3,7 @@
 //   POST /api/families                 create a family            -> { code, name }
 //   GET  /api/families/:code?player=   family, members, scores, hugs for me
 //   PUT  /api/players/:id              create/update my character (token protects it)
+//   POST /api/players/:id/claim        "that's me": continue as this family member on a new device
 //   POST /api/scores                   submit a finished round
 //   POST /api/hugs                     leave a hug for someone (works when they are offline)
 //   GET  /api/top                      global top players this season
@@ -51,13 +52,25 @@ function seasonOf(d) {
   return d.getUTCMonth() <= 1 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
 }
 
+/** Does this token belong to the player? (their first device, or one added by a claim) */
+async function ownsPlayer(env, p, token) {
+  const hash = await sha256(token);
+  if (p.token_hash === hash) return true;
+  const t = await env.DB.prepare('SELECT 1 FROM player_tokens WHERE token_hash = ? AND player_id = ?').bind(hash, p.id).first();
+  return !!t;
+}
+
 async function authPlayer(env, id, token) {
   if (!id || !token) return null;
   const p = await env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first();
   if (!p) return null;
-  if (p.token_hash !== await sha256(token)) return null;
-  return p;
+  return (await ownsPlayer(env, p, token)) ? p : null;
 }
+
+// Each player's 4-digit PIN, needed to continue as them on a new device.
+const PIN_RE = /^\d{4}$/;
+const pinHash = (id, pin) => sha256('pin:' + id + ':' + pin);
+const TRIES = 5, TRY_WINDOW = 15 * 60000;
 
 function publicPlayer(p) {
   return { id: p.id, name: p.name, face: p.face, hat: p.hat, color: p.color };
@@ -96,7 +109,7 @@ async function handleApi(req, env, url) {
     const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
     const me = url.searchParams.get('player');
     const [members, scores, hugs] = await env.DB.batch([
-      env.DB.prepare('SELECT id, name, face, hat, color, last_seen FROM players WHERE family = ? ORDER BY created').bind(code),
+      env.DB.prepare('SELECT id, name, face, hat, color, last_seen, pin_hash IS NOT NULL AS has_pin FROM players WHERE family = ? ORDER BY created').bind(code),
       env.DB.prepare('SELECT s.player_id, s.day, s.best, s.done FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ?').bind(code, season),
       env.DB.prepare('SELECT from_id, emoji, created FROM hugs WHERE family = ? AND to_id = ? AND created > ? ORDER BY created DESC LIMIT 30').bind(code, me || '', Date.now() - 3 * 86400000),
     ]);
@@ -119,19 +132,51 @@ async function handleApi(req, env, url) {
       hat: cleanText(ch.hat, FACE_MAX) || 'none', color: cleanText(ch.color, 9) || '#e63946',
     };
     const hash = await sha256(body.token);
-    const existing = await env.DB.prepare('SELECT token_hash, family FROM players WHERE id = ?').bind(id).first();
+    const pin = PIN_RE.test(String(body.pin || '')) ? await pinHash(id, body.pin) : null;
+    const existing = await env.DB.prepare('SELECT id, token_hash, family FROM players WHERE id = ?').bind(id).first();
     const now = Date.now();
     if (existing) {
-      if (existing.token_hash !== hash) return bad('not yours', 403);
+      if (!await ownsPlayer(env, existing, body.token)) return bad('not yours', 403);
       await env.DB.prepare('UPDATE players SET family = ?, name = ?, face = ?, hat = ?, color = ?, last_seen = ? WHERE id = ?')
         .bind(family, row.name, row.face, row.hat, row.color, now, id).run();
+      if (pin) await env.DB.prepare('UPDATE players SET pin_hash = ? WHERE id = ?').bind(pin, id).run();
       if (existing.family !== family) await tellRoom(env, existing.family, { type: 'members' });
     } else {
-      await env.DB.prepare('INSERT INTO players (id, family, token_hash, name, face, hat, color, created, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, family, hash, row.name, row.face, row.hat, row.color, now, now).run();
+      await env.DB.prepare('INSERT INTO players (id, family, token_hash, name, face, hat, color, created, last_seen, pin_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, family, hash, row.name, row.face, row.hat, row.color, now, now, pin).run();
     }
     await tellRoom(env, family, { type: 'members' });
     return json({ ok: true, player: { id, ...row } });
+  }
+
+  // "That's me": someone who joins with the family code on a new device (or
+  // after their storage was wiped) picks their own face from the member list
+  // and enters their PIN. The new device gets its own token,
+  // so the old device keeps working too.
+  if (parts[1] === 'players' && parts.length === 4 && parts[3] === 'claim' && method === 'POST') {
+    const id = cleanText(parts[2], 40);
+    const body = await req.json().catch(() => null);
+    if (!body || !id || !body.token || String(body.token).length < 20) return bad('missing fields');
+    const family = cleanCode(body.family);
+    const p = await env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first();
+    if (!p || p.family !== family) return bad('not in this family', 404);
+    if (!p.pin_hash) return bad('no pin', 409);
+    const since = Date.now() - TRY_WINDOW;
+    const tries = await env.DB.prepare('SELECT COUNT(*) AS n FROM claim_tries WHERE player_id = ? AND at > ?').bind(p.id, since).first();
+    if ((tries?.n || 0) >= TRIES) return bad('too many tries', 429);
+    if (!PIN_RE.test(String(body.pin || '')) || await pinHash(p.id, body.pin) !== p.pin_hash) {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO claim_tries (player_id, at) VALUES (?, ?)').bind(p.id, Date.now()),
+        env.DB.prepare('DELETE FROM claim_tries WHERE at < ?').bind(since),
+      ]);
+      return bad('wrong pin', 403);
+    }
+    const hash = await sha256(body.token);
+    if (hash !== p.token_hash) {
+      await env.DB.prepare('INSERT OR IGNORE INTO player_tokens (token_hash, player_id, created) VALUES (?, ?, ?)').bind(hash, p.id, Date.now()).run();
+    }
+    await env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(Date.now(), p.id).run();
+    return json({ ok: true, player: publicPlayer(p) });
   }
 
   // ---- scores
