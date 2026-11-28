@@ -371,9 +371,57 @@ function door(day, today) {
       return;
     }
     sfx.tap();
-    playDay(day);
+    // a won present: tap it to unwrap it again and see what was inside
+    if (rec.done) openKeepsake(day);
+    else playDay(day);
   });
   return el;
+}
+
+/** Unwrap a won present: it shakes, the lid pops off with confetti, and the
+ *  day's keepsake (the picture from its story chapter) jumps out with the best
+ *  score. It can be unwrapped again and again; it re-wraps itself. */
+function openKeepsake(day) {
+  const rec = store.dayRecord(day);
+  const prize = artURL('prize' + (day % 6));
+  const keep = artFor(story.CHAPTERS[day - 1]?.prop) || 'star';
+  const img = (src, cls) => h('img', { class: cls, src, alt: '', draggable: 'false' });
+  const close = () => { clearTimeout(popT); overlay.remove(); };
+  const box = h('button', { class: 'ks-box', 'aria-label': t('unwrap') },
+    img(prize, 'ks-lid'), img(prize, 'ks-body'),
+    h('span', { class: 'ks-keep' }, img(artURL(keep), 'ks-keep-img')));
+  const words = h('div', { class: 'ks-words' },
+    h('h2', {}, t('keepsake', { n: day })),
+    h('div', { class: 'result-points' }, h('span', { class: 'emoji' }, '⭐'), String(rec.best ?? 0)));
+  let popT = 0;
+  const unwrap = () => {
+    if (box.classList.contains('shaking') || box.classList.contains('open')) return;
+    unlock();
+    box.classList.add('shaking');
+    sfx.tap();
+    popT = setTimeout(() => {
+      box.classList.remove('shaking');
+      box.classList.add('open');
+      card.classList.add('revealed');
+      sfx.pop?.(); sfx.bonus?.();
+      celebrate('confetti', 1600);
+    }, 900);
+  };
+  box.addEventListener('click', () => {
+    if (box.classList.contains('open')) { // wrap it up again for another go
+      box.classList.remove('open'); card.classList.remove('revealed'); sfx.tap();
+      return;
+    }
+    unwrap();
+  });
+  const card = h('div', { class: 'card keepsake' },
+    box, words,
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'big-btn blue emoji', 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); playDay(day); } }, '🔁'),
+      h('button', { class: 'big-btn emoji', 'aria-label': t('done'), onclick: () => { close(); sfx.tap(); } }, '👍')));
+  const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } }, card);
+  document.body.append(overlay);
+  setTimeout(unwrap, 350);
 }
 
 /** The language switch: shows the other language, tapping switches and remembers. */
