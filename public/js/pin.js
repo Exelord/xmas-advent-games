@@ -136,65 +136,38 @@ export function thatsMe(card, code, members, { onDone, onBack }) {
   list();
 }
 
-/** Log out of this device. Warns first when there is no PIN to come back with. */
-export function confirmLogout() {
+/** Leave this family: my profile, presents and scores there are deleted
+ *  (joining again starts fresh). A clear warning first, then my PIN if I set one. */
+export function confirmLeave() {
   const card = h('div', { class: 'card' });
   const overlay = h('div', { class: 'overlay' }, card);
   const me = store.player();
-  const bye = () => { net.logout(); location.href = location.pathname; };
-  const back = h('button', { class: 'big-btn emoji', 'aria-label': t('stay'), onclick: () => overlay.remove() }, '↩️');
-  if (me && !me.pin && net.familyCode()) {
-    fill(card, 
-      h('div', { class: 'pin-head' }, avatar(me, 72), h('span', { class: 'emoji pin-lock' }, '⚠️')),
-      h('p', {}, t('noPinWarn')),
-      h('div', { class: 'btn-row' },
-        h('button', { class: 'big-btn emoji pulse', 'aria-label': t('setPin'), onclick: () => { overlay.remove(); askSetPin(confirmLogout); } }, '🔒'),
-        h('button', { class: 'big-btn red emoji', 'aria-label': t('logOutAnyway'), onclick: bye }, '🚪')),
-      h('button', { class: 'small-link', onclick: () => overlay.remove() }, t('stay')));
-  } else {
-    const code = net.familyCode();
-    fill(card, 
-      h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🚪')),
-      h('p', {}, code
-        ? t('logOutAsk', { code })
-        : t('logOutAskSolo')),
-      h('div', { class: 'btn-row' }, back, h('button', { class: 'big-btn red emoji', 'aria-label': t('logOut'), onclick: bye }, '🚪')));
-  }
-  document.body.append(overlay);
-}
-
-/** Start over: delete my presents and scores (my character stays). Needs my PIN if I set one. */
-export function confirmReset(onDone) {
-  const card = h('div', { class: 'card' });
-  const overlay = h('div', { class: 'overlay' }, card);
-  const me = store.player();
-  const msg = h('p', {}, t('resetAsk'));
-  const done = () => {
-    sfx.whoosh();
-    fill(card, h('div', { class: 'big-icon emoji' }, '✨'),
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('ok'), onclick: () => { overlay.remove(); onDone?.(); } }, '👍')));
-  };
+  const code = net.familyCode();
+  const msg = h('p', {}, t('leaveAsk', { code: code || '' }));
+  const bye = () => { sfx.whoosh(); location.href = location.pathname; };
   const fail = e => e.status === 429 ? t('pinTooMany')
     : e.status === 403 ? t('pinWrong')
     : t('serverDown');
-  const cancel = h('button', { class: 'big-btn emoji', 'aria-label': t('keepProgress'), onclick: () => overlay.remove() }, '↩️');
-  if (me?.pin && net.familyCode()) {
-    msg.textContent += ' ' + t('pinConfirm');
-    fill(card, 
-      h('div', { class: 'pin-head' }, avatar(me, 72), h('span', { class: 'emoji pin-lock' }, '🗑️')),
-      msg,
-      pinPad(async pin => {
-        try { await net.resetProgress(pin); done(); return true; } catch (e) { msg.textContent = fail(e); return false; }
-      }),
-      h('div', { class: 'btn-row' }, cancel));
+  const stay = h('button', { class: 'big-btn emoji', 'aria-label': t('stay'), onclick: () => overlay.remove() }, '↩️');
+  const head = h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '👋'));
+  if (me?.pin && code) {
+    // step 1: are you sure? step 2: PIN
+    fill(card, head, msg,
+      h('div', { class: 'btn-row' }, stay,
+        h('button', { class: 'big-btn red emoji', 'aria-label': t('leaveFamily', { code }), onclick: () => {
+          msg.textContent = t('pinConfirm');
+          fill(card, head, msg,
+            pinPad(async pin => {
+              try { await net.leaveForGood(pin); bye(); return true; } catch (e) { msg.textContent = fail(e); return false; }
+            }),
+            h('div', { class: 'btn-row' }, stay));
+        } }, '👋')));
   } else {
-    fill(card, 
-      h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🗑️')),
-      msg,
-      h('div', { class: 'btn-row' }, cancel,
-        h('button', { class: 'big-btn red emoji', 'aria-label': t('startOver'), onclick: async () => {
-          try { await net.resetProgress(); done(); } catch (e) { msg.textContent = fail(e); }
-        } }, '🗑️')));
+    fill(card, head, msg,
+      h('div', { class: 'btn-row' }, stay,
+        h('button', { class: 'big-btn red emoji', 'aria-label': t('leaveFamily', { code: code || '' }), onclick: async () => {
+          try { await net.leaveForGood(); bye(); } catch (e) { msg.textContent = fail(e); }
+        } }, '👋')));
   }
   document.body.append(overlay);
 }

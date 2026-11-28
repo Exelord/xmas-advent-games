@@ -8,7 +8,7 @@ import * as characters from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
-import { askSetPin, thatsMe, confirmLogout, confirmReset } from './pin.js';
+import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, nextLang, toggleLang, onLangChange } from './i18n.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
@@ -63,7 +63,7 @@ function renderCalendar() {
   const soundBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('sound'), onclick: () => { unlock(); const l = cycleLevel(); soundBtn.textContent = SOUND_ICONS[l]; l >= 2 ? startMusic() : stopMusic(); } }, SOUND_ICONS[level()]);
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
-    h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => makeCharacter() }, avatar(me, 54)),
+    h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 54)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), t('calendarTitle'), h('span', { class: 'flake' }, '❄')),
     h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: showRanking }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
@@ -90,7 +90,7 @@ function renderCalendar() {
   else if (sleeps > 0) {
     wrap.append(h('div', { class: 'countdown', title: t('sleeps') }, h('span', { class: 'emoji' }, '🌙'), String(sleeps), h('span', { class: 'emoji' }, '💤')));
   }
-  wrap.append(grid, h('div', { class: 'footer-links' }, h('a', { href: '#', onclick: e => { e.preventDefault(); showCredits(); } }, t('credits')), ' · ', langLink()));
+  wrap.append(grid);
 
   app.replaceChildren(h('div', { class: 'screen' }, top, wrap));
   renderDevBar();
@@ -210,11 +210,6 @@ function door(day, today) {
 }
 
 /** The language switch: shows the other language, tapping switches and remembers. */
-function langLink() {
-  const next = nextLang();
-  return h('a', { href: '#', lang: next.code, 'aria-label': t('langSwitch') + ': ' + next.name, onclick: e => { e.preventDefault(); sfx.tap(); toggleLang(); } }, next.name);
-}
-
 onLangChange(() => refreshCalendar());
 
 // ---------------------------------------------------------------- family switcher
@@ -685,26 +680,32 @@ function showFinale() {
   document.body.append(overlay);
 }
 
-function showCredits() {
-  const close = () => overlay.remove();
+/** My profile (tap my own face): my character and everything about my
+ *  account here. Each action is a big picture button with a short label. */
+function showProfile() {
+  const me = store.player();
+  if (!me) return;
   const code = net.familyCode();
+  const famName = net.familyData()?.family?.name;
+  const close = () => overlay.remove();
+  const then = fn => () => { sfx.tap(); close(); fn(); };
+  const action = (icon, label, onclick, cls = '') => h('button', { class: 'profile-action ' + cls, onclick },
+    h('span', { class: 'emoji' }, icon), h('span', {}, label));
+  const next = nextLang();
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
-    h('div', { class: 'card', style: { textAlign: 'left' } },
-      h('h2', {}, t('creditsTitle')),
-      h('p', {}, t('credits1')),
-      h('p', {}, t('credits2')),
-      h('p', {}, t('credits3')),
-      h('p', {}, t('credits4')),
-      store.player()?.pin
-        ? h('p', {}, '🔒 ', t('yourPin', { pin: store.player().pin, code: code || '…' }))
-        : store.player() ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); askSetPin(null); } }, '🔒 ' + t('setPinLink'))) : null,
-      code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); familyOnboarding(null, { switching: true }); } }, '🏠 ' + t('addFamily')), ' ' + t('addFamilyNote')) : null,
-      store.player() ? h('p', {},
-        h('button', { class: 'small-link', onclick: () => { close(); confirmReset(() => renderCalendar()); } }, '🗑️ ' + t('startOver')),
-        ' · ',
-        h('button', { class: 'small-link', onclick: () => { close(); confirmLogout(); } }, '🚪 ' + t('logOut'))) : null,
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍')),
-    ));
+    h('div', { class: 'card profile' },
+      h('div', { class: 'profile-me' }, avatar(me, 96)),
+      h('h2', {}, displayName(me)),
+      code ? h('p', { class: 'profile-fam' }, '🏠 ', famName || t('yourFamily'), ' · ', h('b', {}, code)) : '',
+      me.pin ? h('p', { class: 'profile-pin' }, '🔒 PIN ', h('b', {}, me.pin)) : '',
+      h('div', { class: 'profile-actions' },
+        action('✏️', t('editCharacter'), then(() => makeCharacter())),
+        code ? action('🔗', t('inviteFamily'), then(() => inviteCard(code))) : '',
+        action('🔒', me.pin ? t('changePin') : t('setPin'), then(() => askSetPin(() => renderCalendar()))),
+        action('🌐', next.name, () => { sfx.tap(); toggleLang(); close(); showProfile(); }),
+        action('🏠', t('addFamily'), then(() => familyOnboarding(null, { switching: true }))),
+        code ? action('👋', t('leaveFamily', { code }), then(() => confirmLeave()), 'warn') : ''),
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍'))));
   document.body.append(overlay);
 }
 
