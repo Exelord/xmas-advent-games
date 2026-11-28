@@ -1,0 +1,242 @@
+// Talking to the family server: REST for families/scores, a WebSocket for the
+// live room. Everything degrades gracefully: if the server can't be reached
+// the calendar still works on this device alone.
+
+import * as store from './store.js';
+import { isPreview } from './preview.js';
+
+const LS = 'xmas-advent:family:v1';
+const listeners = new Map();
+
+let fam = loadFam();          // { code, token }
+let family = null;            // last GET /api/families/:code
+let online = [];              // [{ id, state, day, score }]
+let ws = null;
+let wsRetry = 0;
+let wsTimer = null;
+let myStatus = { state: 'calendar', day: null, score: 0 };
+
+function loadFam() {
+  try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; }
+}
+function saveFam() {
+  try { localStorage.setItem(LS, JSON.stringify(fam)); } catch { /* ignore */ }
+}
+
+function token() {
+  if (!fam.token) {
+    const b = crypto.getRandomValues(new Uint8Array(24));
+    fam.token = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    saveFam();
+  }
+  return fam.token;
+}
+
+export function on(type, fn) {
+  if (!listeners.has(type)) listeners.set(type, new Set());
+  listeners.get(type).add(fn);
+  return () => listeners.get(type).delete(fn);
+}
+function emit(type, data) {
+  for (const fn of listeners.get(type) || []) {
+    try { fn(data); } catch (e) { console.error(e); }
+  }
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, {
+    ...opts,
+    headers: { 'content-type': 'application/json' },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
+  return data;
+}
+
+const tz = () => -new Date().getTimezoneOffset();
+
+// ---------------------------------------------------------------- family
+
+export function familyCode() { return fam.code || null; }
+export function familyData() { return family; }
+export function onlineList() { return online; }
+export function isOnline(id) { return online.some(o => o.id === id); }
+export function statusOf(id) { return online.find(o => o.id === id) || null; }
+
+export function inviteLink(code = fam.code) {
+  const u = new URL(location.href);
+  u.search = '';
+  u.hash = '';
+  u.searchParams.set('family', code);
+  return u.toString();
+}
+
+/** Family code from the page URL (?family=ABC123), if any. */
+export function codeFromUrl() {
+  const c = new URLSearchParams(location.search).get('family');
+  return c ? c.toUpperCase().replace(/[^A-Z0-9]/g, '') : null;
+}
+
+export async function peekFamily(code) {
+  return api('/families/' + encodeURIComponent(code));
+}
+
+export async function createFamily(name) {
+  const f = await api('/families', { method: 'POST', body: { name } });
+  await joinFamily(f.code);
+  return f;
+}
+
+export async function joinFamily(code) {
+  fam.code = code;
+  saveFam();
+  await syncPlayer();
+  await refresh();
+  connect();
+}
+
+export function leaveFamily() {
+  fam.code = null;
+  saveFam();
+  family = null;
+  online = [];
+  ws?.close();
+  emit('family', null);
+}
+
+/** Send my character to the server (create or update). */
+export async function syncPlayer() {
+  const p = store.player();
+  if (!p || !fam.code) return;
+  await api('/players/' + encodeURIComponent(p.id), {
+    method: 'PUT',
+    body: { token: token(), family: fam.code, character: { name: p.name, face: p.face, hat: p.hat, color: p.color } },
+  });
+}
+
+export async function refresh() {
+  if (!fam.code) return null;
+  try {
+    family = await api(`/families/${fam.code}?player=${encodeURIComponent(store.player()?.id || '')}&season=${store.seasonYear()}`);
+    emit('family', family);
+    return family;
+  } catch (e) {
+    if (e.status === 404) leaveFamily();
+    return null;
+  }
+}
+
+export function member(id) {
+  return family?.members.find(m => m.id === id) || null;
+}
+
+export function others() {
+  const me = store.player()?.id;
+  return (family?.members || []).filter(m => m.id !== me);
+}
+
+/** { presents, points } for a family member (counted rounds only). */
+export function memberTotal(id) {
+  let presents = 0, points = 0;
+  for (const r of Object.values(family?.scores?.[id] || {})) { presents += r.d; points += r.b; }
+  return { presents, points };
+}
+
+/** A member's counted record for a day: { b: best points, d: 1 if present opened } or null. */
+export function dayOf(id, day) {
+  return family?.scores?.[id]?.[day] || null;
+}
+
+/** Who in the family opened the present on `day`. */
+export function openedDay(day) {
+  return (family?.members || []).filter(m => family.scores?.[m.id]?.[day]?.d);
+}
+
+/** Who in the family played `day` on its day (opened or not). */
+export function playedDay(day) {
+  return (family?.members || []).filter(m => family.scores?.[m.id]?.[day]);
+}
+
+// ---------------------------------------------------------------- scores & hugs
+
+export async function submitScore(day, points, done) {
+  if (!fam.code || isPreview()) return null;
+  try {
+    const r = await api('/scores', { method: 'POST', body: { playerId: store.player().id, token: token(), day, points, done, tz: tz() } });
+    if (r.counted && family) {
+      const me = store.player().id;
+      (family.scores[me] ||= {})[day] = { b: r.best, d: r.done ? 1 : 0 };
+      emit('family', family);
+    }
+    return r;
+  } catch { return null; }
+}
+
+export async function topPlayers() {
+  try { return (await api('/top?season=' + store.seasonYear())).top; } catch { return []; }
+}
+
+/** Cheer someone: live if they are online, otherwise saved as a hug for later. */
+export function cheer(to, emoji) {
+  if (to && !isOnline(to) && fam.code) {
+    api('/hugs', { method: 'POST', body: { playerId: store.player().id, token: token(), to, emoji } }).catch(() => {});
+    return 'saved';
+  }
+  send({ type: 'cheer', to, emoji });
+  return 'live';
+}
+
+// ---------------------------------------------------------------- live room
+
+function send(msg) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+}
+
+export function setStatus(state, day = null, score = 0) {
+  if (myStatus.state === state && myStatus.day === day && myStatus.score === score) return;
+  myStatus = { state, day, score };
+  send({ type: 'status', ...myStatus });
+}
+
+export function connect() {
+  if (!fam.code || !store.player() || isPreview()) return;
+  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  clearTimeout(wsTimer);
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = `${proto}//${location.host}/api/live/${fam.code}?player=${encodeURIComponent(store.player().id)}&token=${token()}`;
+  try { ws = new WebSocket(url); } catch { return; }
+  ws.onopen = () => {
+    wsRetry = 0;
+    send({ type: 'status', ...myStatus });
+    emit('connection', true);
+  };
+  ws.onmessage = ev => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.type === 'presence') {
+      online = msg.online;
+      if (online.some(o => !member(o.id))) refresh();
+      emit('presence', online);
+    } else if (msg.type === 'members') {
+      refresh();
+    } else if (msg.type === 'scored') {
+      if (msg.counted && family) { (family.scores[msg.from] ||= {})[msg.day] = { b: msg.best, d: msg.isDone ? 1 : 0 }; emit('family', family); }
+      emit('scored', msg);
+    } else if (msg.type === 'cheer') {
+      emit('cheer', msg);
+    }
+  };
+  ws.onclose = () => {
+    emit('connection', false);
+    online = [];
+    emit('presence', online);
+    if (!fam.code) return;
+    wsRetry = Math.min(wsRetry + 1, 6);
+    wsTimer = setTimeout(connect, 1000 * 2 ** wsRetry);
+  };
+}
+
+// keep the connection warm on mobile networks
+setInterval(() => send({ type: 'ping' }), 25000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); refresh(); } });

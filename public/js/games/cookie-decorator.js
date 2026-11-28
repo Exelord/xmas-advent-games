@@ -1,6 +1,7 @@
 // Day 7: Cookie Decorator. Pick a topping at the bottom and tap the cookie to
 // stamp it. Every stamp scores; matching the picture card earns a bonus.
 import { h, randInt, shuffle } from '../fx.js';
+import * as sc from '../scenes.js';
 
 const TOPPINGS = ['❤️', '⭐', '🍬'];
 
@@ -8,8 +9,12 @@ export default {
   title: 'Cookie Decorator',
   icon: '🍪',
   stars: [15, 40, 70],
+  goal: { n: 3, icon: '🍪' },
+  music: 'godrest',
   background: 'linear-gradient(180deg, #5b3a29, #3d2519)',
   setup(api) {
+    api.stage.style.background = 'repeating-conic-gradient(#b8323f 0 25%, #f3e6d3 0 50%) 0 0 / 64px 64px';
+    sc.layerShade(api.stage);
     let selected = 0;
     let stamps = [];
     let want = null;
@@ -95,6 +100,7 @@ export default {
 
     function serve(matched) {
       busy = true;
+      api.goalStep();
       if (matched) { api.sfx.bonus(); api.addPoints(5, cookie.x, cookie.y - cookie.r * 0.5, '#ffd84d'); }
       else api.sfx.whoosh();
       let t = 0;

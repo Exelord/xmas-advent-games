@@ -6,8 +6,9 @@ together: they see who is online, cheer each other on live, and decorate a
 shared family tree with their points.
 
 - **No reading needed:** big tap targets, picture buttons, 45 second rounds, points only go up.
-- **Scores count on the day:** the best round played on a game's own day counts. Replays later are just for fun.
-- **Families:** share a link to join. Live presence and cheers run through a Durable Object per family.
+- **Goals open presents:** each game has a goal; reaching it on the game's own day opens that day's present 🎁. The ranking counts presents first, points second. Replays later are just for fun.
+- **Families:** share a link to join. See who is online and playing, send cheers and hugs (kept for later if they're offline), and decorate a shared family tree: one bauble per present.
+- **Carols:** every game has its own public-domain carol, played by a tiny built-in tracker synth.
 
 ## Stack
 
@@ -31,8 +32,9 @@ real scores.
 
 ### Adding a game
 
-Create `public/js/games/<name>.js` exporting `{ title, icon, stars, setup(api) }`
-(see `public/js/engine.js` for the API) and register it in `public/js/games/index.js`.
+Read **[docs/GAMES.md](docs/GAMES.md)**: the game API, design rules, music
+format and the list of all 24 days. Each game is one file; try it alone at
+`/dev.html?day=N`.
 
 ## Credits
 

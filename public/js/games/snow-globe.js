@@ -1,12 +1,18 @@
 // Day 1: Snow Globe. Tap the globe to shake it; golden stars drift in the
 // snow. Tap a star to catch it.
 import { h, rand } from '../fx.js';
+import * as sc from '../scenes.js';
 
 export default {
   title: 'Snow Globe',
   icon: '🔮',
   stars: [8, 20, 35],
+  goal: { n: 8, icon: '⭐' },
+  music: 'silent',
   setup(api) {
+    sc.sky(api.stage, '#160f2e', '#3a2350');
+    sc.bokeh(api.stage, 16);
+    sc.hearthGlow(api.stage);
     const R = () => Math.min(api.W, api.H * 0.86) * 0.44;
     const C = () => ({ x: api.W / 2, y: api.H * 0.46 });
 
@@ -72,6 +78,7 @@ export default {
       stars.splice(stars.indexOf(s), 1);
       api.sfx.chime();
       api.addPoints(1, s.x, s.y);
+      api.goalStep();
       s.remove();
     }
 

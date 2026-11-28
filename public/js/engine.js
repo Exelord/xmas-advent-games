@@ -12,14 +12,23 @@ import { sfx } from './audio.js';
 
 const SLOP = 28; // extra px around every target: near misses count
 
-export function runGame(game, stageHost, { onQuit, onFinish, onPoints, footer, badge }) {
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, footer, badge }) {
   const duration = (game.duration ?? 45) * 1000;
+  const goal = game.goal || { n: 10, icon: '⭐' };
+  let goalCount = 0;
+  let done = false;
 
   const timerFill = h('i');
   const scoreNum = h('span', {}, '0');
   const scorePill = h('div', { class: 'pill score-pill' }, h('span', { class: 'emoji' }, '⭐'), scoreNum);
   const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': 'Home', onclick: () => quit() }, '🏠');
-  const top = h('div', { class: 'game-top' }, homeBtn, h('div', { class: 'timer' }, timerFill), badge || null, scorePill);
+  const goalFill = h('i');
+  const goalNum = h('span', { class: 'goal-num' }, '0/' + goal.n);
+  const goalPill = h('div', { class: 'goal-pill', 'aria-label': 'Goal' },
+    h('span', { class: 'emoji goal-icon' }, goal.icon), h('div', { class: 'goal-bar' }, goalFill), goalNum);
+  const top = h('div', { class: 'game-top' }, homeBtn,
+    h('div', { class: 'top-mid' }, h('div', { class: 'timer' }, timerFill), goalPill),
+    badge || null, scorePill);
   const stage = h('div', { class: 'stage' });
   if (game.background) stage.style.background = game.background;
   stageHost.replaceChildren(top, stage);
@@ -116,6 +125,25 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, footer, b
         sparkle(stage, x, y, n >= 5 ? 18 : 10);
       }
     },
+    /** Count progress toward this game's goal (reaching it opens the day's present). */
+    goalStep(k = 1) {
+      if (!running) return;
+      goalCount = Math.min(goal.n, goalCount + k);
+      goalNum.textContent = goalCount + '/' + goal.n;
+      goalFill.style.transform = `scaleX(${goalCount / goal.n})`;
+      goalPill.classList.remove('bump'); void goalPill.offsetWidth; goalPill.classList.add('bump');
+      if (!done && goalCount >= goal.n) {
+        done = true;
+        goalPill.classList.add('done');
+        sfx.win();
+        const b = h('div', { class: 'goal-banner emoji' }, '🎁');
+        stage.append(b);
+        setTimeout(() => b.remove(), 1800);
+        sparkle(stage, W / 2, H / 2, 24);
+        onGoal?.();
+      }
+    },
+    get goalDone() { return done; },
     sparkle: (x, y, n, c) => sparkle(stage, x, y, n, c),
     ripple: (x, y) => ripple(stage, x, y),
     float: (x, y, t, c) => floatText(stage, x, y, t, c),
@@ -204,11 +232,12 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, footer, b
     finished = true;
     endHandlers.forEach(fn => fn());
     cleanup();
-    sfx.win();
-    onFinish(score);
+    if (!done) sfx.soft(); else sfx.bonus();
+    onFinish(score, done);
   }
 
   function quit() {
+    if (finished) return;
     finished = true;
     running = false;
     cleanup();

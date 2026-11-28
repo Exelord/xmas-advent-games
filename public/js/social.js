@@ -3,7 +3,6 @@
 // return real players who are online, and the ranking can come from the server.
 // Keep this interface when swapping the provider:
 //   getCrowd(n)   -> [{ id, name, face, hat, color }]
-//   getRanking()  -> [{ id, name, face, hat, color, total, days, me }]
 
 import { FACES, HATS, COLORS, FACE_NAMES } from './character.js';
 import { h } from './fx.js';
@@ -23,15 +22,9 @@ export function getCrowd(n = 5) {
     const face = FACES[Math.floor(rnd() * FACES.length)];
     if (used.has(face)) continue;
     used.add(face);
-    out.push({ id: 'npc' + out.length, face, name: FACE_NAMES[face], hat: HATS[1 + Math.floor(rnd() * (HATS.length - 1))], color: COLORS[Math.floor(rnd() * COLORS.length)] });
+    out.push({ npc: true, id: 'npc' + out.length, face, name: FACE_NAMES[face], hat: HATS[1 + Math.floor(rnd() * (HATS.length - 1))], color: COLORS[Math.floor(rnd() * COLORS.length)] });
   }
   return out;
-}
-
-export function getRanking() {
-  const p = store.player();
-  if (!p) return [];
-  return [{ ...p, total: store.total(), days: store.daysCounted(), me: true }];
 }
 
 // ---------------------------------------------------------------- crowd strip
@@ -42,10 +35,13 @@ const CHEERS = ['👏', '🎉', '❤️', '⭐', '🙌', '😄', '🥳', '✨'];
 export function createCrowd(avatarFn, members, size = 46) {
   const el = h('div', { class: 'crowd', 'aria-hidden': 'true' });
   const people = members.map((m, i) => {
-    const p = h('div', { class: 'crowd-member', style: { animationDelay: -(i * 0.37) + 's' } }, avatarFn(m, size));
+    const p = h('div', { class: 'crowd-member' + (m.dim ? ' dim' : ''), style: { animationDelay: -(i * 0.37) + 's' } }, avatarFn(m, size));
+    p.dataset.id = m.id;
+    p.npc = !!m.npc;
     el.append(p);
     return p;
   });
+  const awake = () => people.filter(p => !p.classList.contains('dim'));
   let lastCheer = 0;
 
   function bubble(p, emoji) {
@@ -62,24 +58,43 @@ export function createCrowd(avatarFn, members, size = 46) {
   function cheer(big = false) {
     const t = performance.now();
     if (big) {
-      people.forEach((p, i) => setTimeout(() => { jump(p); bubble(p, CHEERS[(i + Math.floor(t)) % CHEERS.length]); }, i * 60));
+      awake().forEach((p, i) => setTimeout(() => { jump(p); if (p.npc) bubble(p, CHEERS[(i + Math.floor(t)) % CHEERS.length]); }, i * 60));
       lastCheer = t;
       return;
     }
     if (t - lastCheer < 350) return;
     lastCheer = t;
-    const p = people[Math.floor(Math.random() * people.length)];
+    const a = awake();
+    if (!a.length) return;
+    const p = a[Math.floor(Math.random() * a.length)];
     jump(p);
-    if (Math.random() < 0.6) bubble(p, CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+    if (p.npc && Math.random() < 0.6) bubble(p, CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+  }
+
+  /** A real cheer from a family member: they jump with a big emoji. */
+  function react(id, emoji) {
+    const p = people.find(q => q.dataset.id === id);
+    if (!p) return false;
+    p.classList.remove('dim');
+    jump(p);
+    const b = h('div', { class: 'crowd-bubble big emoji' }, emoji);
+    p.append(b);
+    setTimeout(() => b.remove(), 1600);
+    return true;
+  }
+
+  function setAwake(ids) {
+    for (const p of people) if (!p.npc) p.classList.toggle('dim', !ids.includes(p.dataset.id));
   }
 
   // now and then someone waves, so the crowd feels alive
   const idle = setInterval(() => {
-    if (performance.now() - lastCheer > 2500) {
-      const p = people[Math.floor(Math.random() * people.length)];
+    const a = awake().filter(p => p.npc);
+    if (a.length && performance.now() - lastCheer > 2500) {
+      const p = a[Math.floor(Math.random() * a.length)];
       bubble(p, Math.random() < 0.5 ? '👋' : '😊');
     }
   }, 2200);
 
-  return { el, cheer, destroy: () => clearInterval(idle) };
+  return { el, cheer, react, setAwake, destroy: () => clearInterval(idle) };
 }

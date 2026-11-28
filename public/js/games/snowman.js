@@ -1,6 +1,7 @@
 // Day 4: Build a Snowman. Every tap adds a piece. A finished snowman is worth
 // 10 points and waddles off to make room for the next one.
 import { h, pick } from '../fx.js';
+import * as sc from '../scenes.js';
 
 const HATS = ['🎩', '👒', '🧢', '👑', '🎓'];
 const SCARVES = ['#e63946', '#2a9d8f', '#457bf5', '#ff8c42', '#c056e0'];
@@ -10,7 +11,13 @@ export default {
   title: 'Build a Snowman',
   icon: '⛄',
   stars: [20, 60, 120],
+  goal: { n: 3, icon: '⛄' },
+  music: 'wewish',
   setup(api) {
+    sc.sky(api.stage, '#0a1638', '#2c4a8a');
+    sc.stars(api.stage, 50);
+    sc.moon(api.stage, '74%', '8%', 64);
+    sc.village(api.stage, '15%');
     const ground = h('div', { style: {
       position: 'absolute', left: 0, right: 0, bottom: 0, height: '18%',
       background: 'linear-gradient(180deg, #ffffff, #dce9f7)', borderRadius: '50% 50% 0 0 / 30% 30% 0 0', pointerEvents: 'none',
@@ -84,6 +91,7 @@ export default {
 
     function finishMan() {
       built++;
+      api.goalStep();
       api.sfx.bonus();
       const r = man.getBoundingClientRect(), s = api.stage.getBoundingClientRect();
       api.addPoints(10, r.left - s.left + r.width / 2, r.top - s.top + r.height * 0.3, '#ffd84d');

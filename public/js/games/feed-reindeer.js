@@ -1,13 +1,19 @@
 // Day 5: Feed the Reindeer. Carrots pop up in the snow; tap one and the
 // reindeer trots over to munch it. Golden apples are worth 5.
 import { rand } from '../fx.js';
+import * as sc from '../scenes.js';
 
 export default {
   title: 'Feed the Reindeer',
   icon: '🦌',
   stars: [12, 35, 65],
+  goal: { n: 10, icon: '🥕' },
+  music: 'wenceslas',
   background: 'linear-gradient(180deg, #1d3b6e 0%, #31588f 35%, #e8f1fb 36%, #ffffff 100%)',
   setup(api) {
+    sc.stars(api.stage, 30, 30);
+    sc.aurora(api.stage);
+    sc.moon(api.stage, '8%', '6%', 50);
     // a few trees for scenery
     for (let i = 0; i < 4; i++) {
       const t = api.sprite({ emoji: '🌲', size: rand(50, 80), x: (i + 0.5) * api.W / 4 + rand(-30, 30), y: api.H * 0.33, z: 0 });
@@ -50,6 +56,7 @@ export default {
       target.x = f.x; target.y = f.y;
       if (f.data.gold) { api.sfx.bonus(); api.addPoints(5, f.x, f.y, '#ffd84d'); }
       else { api.sfx.chime(); api.addPoints(1, f.x, f.y); }
+      api.goalStep();
       f.data.eaten = true;
       f.data.fly = 0;
       eaten.push(f);

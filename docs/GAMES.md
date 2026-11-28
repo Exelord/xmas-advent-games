@@ -1,0 +1,159 @@
+# Making a game for the Advent calendar
+
+This is everything you need to build one day's game. Each game is **one file**
+in `public/js/games/`, already named in `public/js/games/index.js`. Create that
+file and the door picks it up; you don't need to touch any other file.
+
+## Who plays
+
+A whole family spread across the country, from a 2 year old to grandparents.
+They play on phones, tablets and laptops, sometimes on the same day, and cheer
+each other on live. So every game must be:
+
+- **One tap.** A tap (or click) anywhere near a target counts (the engine adds
+  28px of slack around every target). Dragging may be offered, never required.
+- **No reading.** Pictures, motion and sound only. Numbers are fine.
+- **Forgiving.** Nothing ever takes points away. Missing is just a soft sound.
+  Targets stay at least ~3 seconds at the start and speed up over the round.
+- **A clear goal a toddler can reach in 45 seconds** by tapping eagerly, while
+  an adult can keep going for a high score. The goal is the main thing: reaching
+  it on the game's own day opens that day's present 🎁. Points are the extra.
+- **Magical and nostalgic.** A warm, snowy, storybook Christmas: soft lights,
+  twinkling stars, a cosy scene that is clearly different from the other days.
+  Use the helpers in `public/js/scenes.js` and add your own CSS-drawn pieces.
+- **Musical.** Every game has its own public-domain carol (see Music below).
+
+## The game module
+
+```js
+// public/js/games/elf-peekaboo.js
+import { rand, pick } from '../fx.js';
+import * as sc from '../scenes.js';
+
+export default {
+  title: 'Elf Peekaboo',      // for people reading code; never shown as text in the game
+  icon: '🧝',                 // shown on the opened door and in the family strip
+  goal: { n: 10, icon: '🧝' }, // reach n goal steps to open the present
+  stars: [10, 30, 60],        // points for a "good", "great", "amazing" round (used for celebration)
+  music: 'wenceslas',         // a carol from carols.js, or your own song object
+  duration: 45,               // seconds; leave at 45 unless there is a reason
+  setup(api) {
+    sc.sky(api.stage, '#0a1638', '#2c4a8a');
+    sc.stars(api.stage);
+    // build the scene, create sprites, register loops and timers
+  },
+};
+```
+
+`setup(api)` runs once, before the countdown. Loops and timers you register run
+on the **game clock**, which only ticks during the 45 second round, so it is
+safe to schedule things in `setup`.
+
+## The api
+
+| | |
+|---|---|
+| `api.stage` | the play area element (position: relative). Append backdrop elements here. |
+| `api.W`, `api.H` | stage size in px (updates on resize) |
+| `api.sprite({ emoji, html, size, x, y, r, z, tap })` | a positioned element. Set `s.x`, `s.y`, `s.scale`, `s.rot`, `s.opacity`; it renders every frame. `tap(sprite, x, y)` makes it a target; `r` is its hit radius (default size/2). `s.data` is yours. `s.remove()` deletes it. |
+| `api.loop(dt => {})` | every frame while the round runs (`dt` in seconds) |
+| `api.after(ms, fn)`, `api.every(ms \| () => ms, fn, firstDelay)` | timers on the game clock |
+| `api.time`, `api.timeLeft`, `api.progress` | seconds elapsed, seconds left, 0..1 through the round (use `progress` to speed up) |
+| `api.addPoints(n, x, y, color)` | add points with a floating `+n` and sparkles at x,y |
+| `api.goalStep(k = 1)` | one step toward the goal. The engine shows the meter, celebrates when it fills, opens the present and tells the family. |
+| `api.goalDone` | true once the goal is reached |
+| `api.hint(spriteOrPoint)` | looping 👆 hand over a target until the first hit. Always hint the first target. |
+| `api.onMiss((x, y) => {})` | a tap that hit no target (default: ripple + soft sound) |
+| `api.onTap((x, y) => true)` | sees every tap first; return true to consume it (for "tap anywhere" games) |
+| `api.onEnd(fn)` | cleanup when the round ends (remove window listeners you added) |
+| `api.sparkle(x, y, n)`, `api.ripple(x, y)`, `api.float(x, y, text)` | effects |
+| `api.sfx.*` | synthesized sounds: `tap pop chime note(i) bonus soft whoosh munch burp giggle drum bell sleigh stamp thud tick win`. `chime()` climbs a pentatonic scale, so quick taps make a little tune. |
+
+Every tap should make a sound and a visual, even a miss.
+
+The engine already handles the timer bar, the goal meter, the score, the
+countdown, the family crowd under the stage (they jump when you score and show
+live cheers from relatives), music volume, the result screen, saving and the
+server. Your game only draws and reacts.
+
+## Look
+
+- Backdrops: `sc.sky`, `sc.stars`, `sc.moon`, `sc.aurora`, `sc.village`,
+  `sc.snowGround`, `sc.bokeh`, `sc.garland`, `sc.hearthGlow`, `sc.frostWindow`,
+  `sc.wood`, `sc.spotlights`, `sc.layerShade`. Combine them so your day has its
+  own place: a frozen pond at dusk, a workshop, rooftops under the moon...
+- Draw with emoji and CSS (gradients, clip-path, box-shadow glows). No image
+  files unless they are CC0 (Kenney.nl, OpenGameArt CC0); if you add one, put
+  it in `public/assets/` and credit it in the README.
+- Targets at least 64px; the important ones bigger.
+
+## Music
+
+`music` is a carol name from `public/js/carols.js` (jingle, silent, deck,
+wewish, wenceslas, adeste, noel, godrest), or a song object in the same format
+that your game file defines itself (so you don't need to edit the shared
+file):
+
+```js
+const MY_CAROL = {
+  bpm: 120, beats: 3, style: 'musicbox', // tracker | bells | musicbox
+  bars: [['C', 'E4:1 E4:1 G4:1'], ['G', 'D4:3'] /* [chord, "note:beats ..."], R = rest */],
+};
+```
+
+Only public-domain carols (traditional, or composed before 1900): for example
+Up on the Housetop, Jolly Old St Nicholas, O Christmas Tree, Joy to the World,
+Hark the Herald, Away in a Manger, Good Christian Men Rejoice, The Holly and the
+Ivy, I Saw Three Ships, Here We Come A-Wassailing, Ding Dong Merrily on High.
+Write the melody yourself from the tune; don't copy modern arrangements. The
+sound should be cheerful and retro, like a 90s Christmas computer game.
+
+## Try it
+
+```sh
+npm install
+npm run db:local
+npm run dev            # http://localhost:8787
+```
+
+Open **http://localhost:8787/dev.html?day=9** to run your game alone (add
+`&fast` for a 15 second round). No scores are saved there. To see it in the
+calendar, open `/?preview`, enter the preview passphrase, and pick a date.
+
+Before opening a PR, check that:
+
+1. A toddler mashing the screen reaches the goal in 45 seconds most of the time.
+2. A focused adult can still find more points after the goal.
+3. It works at phone size (390×800) and desktop, with touch and mouse.
+4. There are no console errors.
+
+## The 24 days
+
+| Day | File | Game | How it plays | Goal |
+|---|---|---|---|---|
+| 1 | snow-globe.js | Snow Globe | Tap to shake the globe; catch the golden stars in the snow | 8 stars ✅ built |
+| 2 | bauble-pop.js | Bauble Pop | Baubles float up; tap to pop (gold = 5 points) | 15 baubles ✅ built |
+| 3 | light-tree.js | Light the Tree | Tap dark bulbs to light them; they flicker off later | 14 bulbs ✅ built |
+| 4 | snowman.js | Build a Snowman | Each tap adds a piece | 3 snowmen ✅ built |
+| 5 | feed-reindeer.js | Feed the Reindeer | Tap carrots; the reindeer trots over and munches | 10 carrots ✅ built |
+| 6 | present-peek.js | Present Peek | Gifts ride a belt; tap to unwrap a toy (same toy twice = bonus) | 12 gifts ✅ built |
+| 7 | cookie-decorator.js | Cookie Decorator | Pick a topping, tap the cookie; match the card for a bonus | 3 cookies ✅ built |
+| 8 | jingle-band.js | Jingle Band | Tap the instrument that lights up on the beat; you play Jingle Bells | 15 beats ✅ built |
+| 9 | elf-peekaboo.js | Elf Peekaboo | Elves peek out from behind presents, trees and chimneys; tap them and they giggle | 10 elves |
+| 10 | gingerbread-house.js | Gingerbread House | Candies float by; tap one to stick it on the house | fill the house (12 candies) |
+| 11 | star-map.js | Star Map | The next star pulses; tap stars in order to draw a tree or bell in the sky | 3 shapes |
+| 12 | bird-feeder.js | Bird Feeder | Tap the feeder to drop seeds; winter birds land and sing (robin is rare, 5 points) | 10 birds |
+| 13 | aurora-painter.js | Aurora Painter | Tap or drag to paint northern-light ribbons through floating sparkles | 25 sparkles |
+| 14 | snowflake-catch.js | Snowflake Catch | Tap where the mitten should go; missed flakes land softly | 15 flakes |
+| 15 | sleigh-hop.js | Sleigh Hop | Tap to hop the sleigh over soft hills; grab presents mid-air | 10 presents |
+| 16 | penguin-slide.js | Penguin Slide | Tap to send a penguin belly-sliding down the ice to scoop fish | 10 fish |
+| 17 | matching-mittens.js | Matching Mittens | Memory match, 4 to 8 cards, then a new board; no penalty | 6 pairs |
+| 18 | cocoa-tower.js | Cocoa Tower | Tap to drop marshmallows into a swaying mug | 10 marshmallows |
+| 19 | ornament-sort.js | Ornament Sort | Tap an ornament; it flies to its colour branch or bounces back gently | 12 ornaments |
+| 20 | snowball-toss.js | Snowball Toss | Tap to throw; wobbly snowmen plop over with a puff | 10 snowmen |
+| 21 | ice-skater.js | Ice Skater | Tap as the skater glides over glowing marks to twirl | 12 twirls |
+| 22 | toy-workshop.js | Toy Workshop | Toys roll along a belt; tap to add the missing wheel or ear | 10 toys |
+| 23 | chimney-drop.js | Chimney Drop | Fly over rooftops; tap to drop gifts, chimneys gently pull them in | 10 gifts |
+| 24 | christmas-eve-flight.js | Christmas Eve Flight | Santa's flight over the sleeping village: light windows, drop gifts. Ends with the season's family tree | 24 windows |
+
+Goals are suggestions; tune them so a 2 year old gets there.

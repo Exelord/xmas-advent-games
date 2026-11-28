@@ -13,7 +13,7 @@ const KEY = isPreview() ? 'xmas-advent:dev:v1' : 'xmas-advent:v1';
 export const DAYS = 24;
 
 function blank() {
-  return { version: 2, player: null, scores: {}, settings: { sound: 2 } };
+  return { version: 3, player: null, scores: {}, settings: { sound: 2 } };
 }
 
 let state = load();
@@ -23,7 +23,7 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      if (s && s.version === 2) return { ...blank(), ...s };
+      if (s && s.version === 3) return { ...blank(), ...s };
     }
   } catch { /* private mode or corrupt: start fresh */ }
   return blank();
@@ -96,35 +96,41 @@ export function savePlayer(ch) {
 // ---------------- scores ----------------
 
 export function dayRecord(day) {
-  return state.scores[day] || { best: null, fun: null, plays: 0 };
+  return state.scores[day] || { done: false, best: null, funDone: false, fun: null, plays: 0 };
 }
 
 /**
- * Record a finished round. Returns what happened so the result screen can say it.
- * { counted, newBest, best, fun }
+ * Record a finished round. `done` = the game's goal was reached.
+ * On the game's own day it counts: the present opens and the best score is kept.
+ * Later it is just for fun.
+ * Returns { counted, opened (present newly opened), newBest, best, done }.
  */
-export function recordRound(day, points) {
-  const r = (state.scores[day] ||= { best: null, fun: null, plays: 0 });
+export function recordRound(day, points, done) {
+  const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
   r.plays++;
   const counted = isScoringDay(day);
-  let newBest = false;
+  let newBest = false, opened = false;
   if (counted) {
+    if (done && !r.done) { r.done = true; opened = true; }
     if (r.best === null || points > r.best) { r.best = points; newBest = true; }
   } else {
+    if (done) r.funDone = true;
     if (r.fun === null || points > r.fun) { r.fun = points; newBest = true; }
   }
   save();
-  return { counted, newBest, best: r.best, fun: r.fun };
+  return { counted, opened, newBest, best: r.best, done: r.done };
 }
 
+/** Presents opened (goals reached on their own day). */
+export function presents() {
+  return Object.values(state.scores).filter(r => r.done).length;
+}
+
+/** Points from counted rounds (the tiebreaker). */
 export function total() {
   let t = 0;
   for (const k in state.scores) if (state.scores[k].best) t += state.scores[k].best;
   return t;
-}
-
-export function daysCounted() {
-  return Object.values(state.scores).filter(r => r.best !== null).length;
 }
 
 // ---------------- settings ----------------

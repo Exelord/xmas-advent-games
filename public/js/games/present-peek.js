@@ -2,6 +2,7 @@
 // bounces out. Two of the same toy in a row earns a bonus. (Sharp eyes will
 // notice each toy always comes in the same colour of wrapping.)
 import { h, pick } from '../fx.js';
+import * as sc from '../scenes.js';
 
 const TOYS = [
   { toy: '🧸', hue: 0 },     // red wrap
@@ -14,7 +15,12 @@ export default {
   title: 'Present Peek',
   icon: '🎁',
   stars: [12, 35, 60],
+  goal: { n: 12, icon: '🧸' },
+  music: 'adeste',
   setup(api) {
+    sc.wood(api.stage, '#4a2c1c');
+    sc.garland(api.stage);
+    sc.hearthGlow(api.stage);
     const beltY = () => api.H * 0.62;
     const belt = h('div', { style: {
       position: 'absolute', left: 0, right: 0, height: '70px',
@@ -55,6 +61,7 @@ export default {
       if (match) { api.sfx.bonus(); api.addPoints(1 + 5, g.x, g.y - 40, '#ffd84d'); }
       else { api.sfx.chime(); api.addPoints(1, g.x, g.y - 40); }
       last = g.data.toy;
+      api.goalStep();
       g.remove();
     }
 

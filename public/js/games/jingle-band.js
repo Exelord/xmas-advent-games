@@ -1,6 +1,8 @@
 // Day 8: Jingle Band. On every beat one instrument lights up. Tap the lit one
 // to score; any tap still plays its sound.
 import { pick } from '../fx.js';
+import * as sc from '../scenes.js';
+import { carolNotes, playBell } from '../audio.js';
 
 const INSTR = [
   { emoji: '🔔', play: s => s.bell(), color: '#ffd23f' },
@@ -12,8 +14,11 @@ export default {
   title: 'Jingle Band',
   icon: '🥁',
   stars: [15, 40, 65],
+  goal: { n: 15, icon: '🎵' },
   background: 'radial-gradient(ellipse at 50% 100%, #6d2a6e, #2a1240 70%)',
   setup(api) {
+    sc.spotlights(api.stage);
+    sc.garland(api.stage);
     const pads = INSTR.map((ins, i) => {
       const s = api.sprite({
         html: `<div style="width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);transition:box-shadow .1s, background .1s">${ins.emoji}</div>`,
@@ -38,6 +43,8 @@ export default {
     addEventListener('resize', layout);
     api.onEnd(() => removeEventListener('resize', layout));
 
+    const tune = carolNotes('jingle');
+    let noteIdx = 0;
     let lit = -1;
     let scored = false;
     let nextBeat = 1.0;
@@ -60,7 +67,10 @@ export default {
       p.scale = 0.85;
       if (i === lit && !scored) {
         scored = true;
+        // every good tap plays the next note of Jingle Bells: you are the band
+        playBell(tune[noteIdx++ % tune.length]);
         api.addPoints(1, p.x, p.y - p.r);
+        api.goalStep();
         api.sparkle(p.x, p.y, 10);
       } else api.ripple(p.x, p.y);
     }

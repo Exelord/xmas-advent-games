@@ -2,9 +2,10 @@ import { h, celebrate, startBackgroundSnow } from './fx.js';
 import * as store from './store.js';
 import { unlock, sfx, cycleLevel, level, startMusic, stopMusic } from './audio.js';
 import { runGame } from './engine.js';
-import { gameFor } from './games/index.js';
+import { gameFor, loadGames, isLoaded } from './games/index.js';
 import { avatar, characterMaker, displayName } from './character.js';
-import { getCrowd, getRanking, createCrowd } from './social.js';
+import { getCrowd, createCrowd } from './social.js';
+import * as net from './net.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -12,47 +13,54 @@ const DAYS = store.DAYS;
 // a fixed jumble, like a real advent calendar
 const DOOR_ORDER = [7, 1, 18, 12, 3, 22, 15, 9, 24, 5, 20, 2, 11, 17, 6, 14, 23, 4, 10, 19, 13, 8, 21, 16];
 const SOUND_ICONS = ['🔇', '🔈', '🔊'];
+const CHEER_EMOJI = ['👏', '❤️', '🎉', '🤗', '⭐', '😘'];
 
-let current = null; // running game handle
+let view = 'calendar'; // calendar | game
+let crowd = null;      // crowd of the running game
+let topTotal = null;
 
 startBackgroundSnow(document.getElementById('snow'));
 
 // first touch anywhere wakes up audio (browsers require a gesture)
 addEventListener('pointerdown', () => {
   unlock();
-  if (level() >= 2 && !current) startMusic();
+  if (level() >= 2 && view === 'calendar') startMusic();
 }, { once: true });
 
-function starsFor(game, points) {
-  const s = game.stars || [10, 30, 60];
-  return points >= s[2] ? 3 : points >= s[1] ? 2 : 1;
-}
-
-function starString(n) {
-  return '⭐'.repeat(n) + '☆'.repeat(3 - n);
+function closeOverlays() {
+  document.querySelectorAll('.overlay').forEach(o => o.remove());
 }
 
 // ---------------------------------------------------------------- calendar
 
 function renderCalendar() {
-  current = null;
+  view = 'calendar';
+  crowd = null;
   const me = store.player();
   if (!me) return makeCharacter(true);
   if (level() >= 2) startMusic();
+  net.setStatus('calendar');
 
   const soundBtn = h('button', { class: 'round-btn emoji', 'aria-label': 'Sound', onclick: () => { unlock(); const l = cycleLevel(); soundBtn.textContent = SOUND_ICONS[l]; l >= 2 ? startMusic() : stopMusic(); } }, SOUND_ICONS[level()]);
+  topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': 'My character', onclick: () => makeCharacter(false) }, avatar(me, 54)),
-    h('div', { class: 'title' }, 'Advent Games'),
-    h('button', { class: 'pill', 'aria-label': 'Score and ranking', onclick: showRanking }, h('span', { class: 'emoji' }, '🏆'), String(store.total())),
+    h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), 'ADVENT', h('span', { class: 'flake' }, '❄')),
+    h('button', { class: 'pill', 'aria-label': 'Presents and family tree', onclick: showRanking }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
   );
+
+  // fetch the games behind open doors; redraw once they arrive
+  const open = [];
+  for (let d = 1; d <= DAYS; d++) if (store.isUnlocked(d) && !isLoaded(d)) open.push(d);
+  if (open.length) loadGames(open).then(() => refreshCalendar());
 
   const today = store.todayDoor();
   const grid = h('div', { class: 'calendar' });
   for (const day of DOOR_ORDER) grid.append(door(day, today));
 
   const wrap = h('div', { class: 'calendar-wrap' });
+  wrap.append(familyStrip());
   const sleeps = store.sleepsUntilStart();
   if (sleeps > 0) {
     wrap.append(h('div', { class: 'countdown' }, h('span', { class: 'emoji' }, '🌙'), String(sleeps), h('span', { class: 'emoji' }, '💤')));
@@ -61,6 +69,14 @@ function renderCalendar() {
 
   app.replaceChildren(h('div', { class: 'screen' }, top, wrap));
   renderDevBar();
+}
+
+function refreshCalendar() {
+  if (view !== 'calendar' || document.querySelector('.overlay')) return;
+  const scroll = document.querySelector('.calendar-wrap')?.scrollTop || 0;
+  renderCalendar();
+  const w = document.querySelector('.calendar-wrap');
+  if (w) w.scrollTop = scroll;
 }
 
 function door(day, today) {
@@ -77,25 +93,25 @@ function door(day, today) {
   el.append(h('span', { class: 'num' }, day));
   if (unlocked && played && game) {
     el.append(h('span', { class: 'icon emoji' }, game.icon));
-    if (rec.best !== null) el.append(h('span', { class: 'stars emoji' }, '⭐'.repeat(starsFor(game, rec.best))));
-    else el.append(h('span', { class: 'stars emoji' }, '🎈'));
+    if (rec.done) { el.classList.add('opened'); el.append(h('span', { class: 'stars emoji' }, '🎁')); }
+    else if (rec.funDone) el.append(h('span', { class: 'stars emoji' }, '🎈'));
   } else if (!unlocked) {
     el.append(h('span', { class: 'lock emoji' }, '❄️'));
   }
+  // faces of family members who already opened this door
+  const meId = store.player()?.id;
+  const faces = net.openedDay(day).filter(m => m.id !== meId).slice(0, 3);
+  if (faces.length) el.append(h('span', { class: 'door-faces' }, ...faces.map(m => avatar(m, 24))));
+  // someone is playing this door right now
+  if (net.onlineList().some(o => o.state === 'playing' && o.day === day && o.id !== meId)) el.classList.add('live');
 
   el.addEventListener('click', () => {
     unlock();
-    if (!unlocked) {
+    if (!unlocked || !game) {
       sfx.locked();
       el.classList.remove('wobble');
       void el.offsetWidth;
       el.classList.add('wobble');
-      return;
-    }
-    if (!game) {
-      sfx.locked();
-      el.classList.add('wobble');
-      setTimeout(() => el.classList.remove('wobble'), 500);
       return;
     }
     sfx.tap();
@@ -104,97 +120,371 @@ function door(day, today) {
   return el;
 }
 
+// ---------------------------------------------------------------- family strip
+
+function familyStrip() {
+  const strip = h('div', { class: 'family-strip' });
+  if (!net.familyCode()) {
+    strip.append(h('button', { class: 'fam-join', 'aria-label': 'Family', onclick: () => familyOnboarding() },
+      h('span', { class: 'emoji' }, '👨‍👩‍👧‍👦'), h('span', { class: 'emoji plus' }, '➕')));
+    return strip;
+  }
+  const others = net.others();
+  // online first
+  others.sort((a, b) => Number(net.isOnline(b.id)) - Number(net.isOnline(a.id)));
+  for (const m of others) {
+    const st = net.statusOf(m.id);
+    const b = h('button', { class: 'fam-member' + (st ? ' online' : ''), 'aria-label': displayName(m), onclick: () => memberCard(m) }, avatar(m, 54));
+    b.dataset.id = m.id;
+    if (st?.state === 'playing' && st.day) {
+      const g = gameFor(st.day);
+      b.append(h('span', { class: 'fam-badge emoji' }, g?.icon || '🎮'), h('span', { class: 'fam-score' }, '⭐' + st.score));
+    }
+    b.append(h('span', { class: 'fam-name' }, displayName(m)));
+    strip.append(b);
+  }
+  strip.append(h('button', { class: 'fam-invite round-btn emoji', 'aria-label': 'Invite family', onclick: () => inviteCard(net.familyCode()) }, '➕'));
+  return strip;
+}
+
+function memberCard(m) {
+  sfx.tap();
+  const live = h('div', { class: 'member-live' });
+  const paint = () => {
+    const st = net.statusOf(m.id);
+    if (!st) live.replaceChildren(h('span', { class: 'emoji' }, '💤'));
+    else if (st.state === 'playing' && st.day) live.replaceChildren(h('span', { class: 'emoji' }, gameFor(st.day)?.icon || '🎮'), h('b', {}, '⭐ ' + st.score));
+    else live.replaceChildren(h('span', { class: 'emoji' }, '🟢'));
+  };
+  paint();
+  const off = net.on('presence', paint);
+  const pic = h('div', { class: 'member-pic' }, avatar(m, 120));
+  const buttons = h('div', { class: 'cheer-row' }, ...CHEER_EMOJI.map(e => h('button', { class: 'cheer-btn emoji', onclick: ev => {
+    const how = net.cheer(m.id, e);
+    sfx.chime();
+    flyEmoji(e, ev.clientX, ev.clientY, pic);
+    if (how === 'saved') live.replaceChildren(h('span', { class: 'emoji' }, '📮'), h('span', { class: 'emoji' }, e));
+  } }, e)));
+  const close = () => { off(); overlay.remove(); };
+  const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
+    h('div', { class: 'card' },
+      pic,
+      h('h2', {}, displayName(m)),
+      totalsLine(net.memberTotal(m.id)),
+      live,
+      buttons,
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Close', onclick: close }, '👍'))));
+  document.body.append(overlay);
+}
+
+/** An emoji that flies from (x,y) to the target element. */
+function flyEmoji(emoji, x, y, target, size = 48) {
+  const r = target.getBoundingClientRect();
+  const f = h('div', { class: 'fly-emoji emoji', style: { left: x + 'px', top: y + 'px', fontSize: size + 'px' } }, emoji);
+  document.body.append(f);
+  f.animate([
+    { transform: 'translate(-50%, -50%) scale(.6)', opacity: 1 },
+    { transform: `translate(calc(-50% + ${(r.left + r.width / 2 - x) / 2}px), calc(-50% + ${(r.top - y) / 2 - 80}px)) scale(1.4)`, opacity: 1 },
+    { transform: `translate(calc(-50% + ${r.left + r.width / 2 - x}px), calc(-50% + ${r.top + r.height / 2 - y}px)) scale(.8)`, opacity: 0 },
+  ], { duration: 900, easing: 'ease-in-out' }).onfinish = () => f.remove();
+}
+
+/** A friendly pop-up at the bottom: avatar + message parts. */
+function toast(m, ...parts) {
+  let box = document.querySelector('.toasts');
+  if (!box) { box = h('div', { class: 'toasts' }); document.body.append(box); }
+  const t = h('div', { class: 'toast' }, m ? avatar(m, 48) : null, ...parts);
+  box.append(t);
+  setTimeout(() => t.classList.add('out'), 3800);
+  setTimeout(() => t.remove(), 4300);
+}
+
+// ---------------------------------------------------------------- family onboarding
+
+function familyOnboarding(code = null) {
+  closeOverlays();
+  const card = h('div', { class: 'card' });
+  const overlay = h('div', { class: 'overlay' }, card);
+  const close = () => { overlay.remove(); renderCalendar(); };
+
+  function home() {
+    card.replaceChildren(
+      h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '👨‍👩‍👧‍👦'),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'big-btn emoji', 'aria-label': 'Start a family', onclick: create }, '🏠✨'),
+        h('button', { class: 'big-btn blue emoji', 'aria-label': 'Join with a code', onclick: () => typeCode() }, '🔗')),
+      h('button', { class: 'small-link', onclick: close }, 'play alone for now'));
+  }
+
+  async function create() {
+    sfx.tap();
+    const name = h('input', { class: 'name-input', maxlength: 30, placeholder: 'family name (optional)', autocomplete: 'off' });
+    const go = h('button', { class: 'big-btn emoji', 'aria-label': 'Create', onclick: async () => {
+      go.disabled = true;
+      try {
+        const f = await net.createFamily(name.value);
+        sfx.bonus();
+        overlay.remove();
+        inviteCard(f.code, true);
+      } catch {
+        offline();
+      }
+    } }, '✅');
+    card.replaceChildren(h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🏠✨'), name,
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: home }, '↩️'), go));
+  }
+
+  function typeCode() {
+    sfx.tap();
+    const input = h('input', { class: 'name-input code-input', maxlength: 12, placeholder: 'ABC123', autocomplete: 'off', autocapitalize: 'characters' });
+    const go = h('button', { class: 'big-btn emoji', 'aria-label': 'Join', onclick: () => preview(input.value.toUpperCase().replace(/[^A-Z0-9]/g, '')) }, '✅');
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+    card.replaceChildren(h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🔗'), input,
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: home }, '↩️'), go));
+    setTimeout(() => input.focus(), 50);
+  }
+
+  async function preview(c) {
+    if (!c) return;
+    card.replaceChildren(h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+    let f;
+    try { f = await net.peekFamily(c); } catch (e) {
+      if (e.status === 404) {
+        card.replaceChildren(h('div', { class: 'big-icon emoji' }, '🤔'), h('p', {}, 'That family code was not found.'),
+          h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: home }, '↩️')));
+      } else offline();
+      return;
+    }
+    card.replaceChildren(
+      h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, '🏠'),
+      f.family.name ? h('h2', {}, f.family.name) : null,
+      h('div', { class: 'join-faces' }, ...f.members.map(m => avatar(m, 64))),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'big-btn red emoji', 'aria-label': 'Not now', onclick: close }, '✖️'),
+        h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Join family', onclick: async () => {
+          try { await net.joinFamily(c); sfx.bonus(); celebrate('confetti', 2000); close(); } catch { offline(); }
+        } }, '✅')));
+  }
+
+  function offline() {
+    card.replaceChildren(h('div', { class: 'big-icon emoji' }, '📡'), h('p', {}, 'Could not reach the family server. You can keep playing and try again later.'),
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'OK', onclick: close }, '👍')));
+  }
+
+  code ? preview(code) : home();
+  document.body.append(overlay);
+}
+
+function inviteCard(code, fresh = false) {
+  const link = net.inviteLink(code);
+  const close = () => { overlay.remove(); renderCalendar(); };
+  const status = h('div', { class: 'emoji', style: { fontSize: '32px', minHeight: '40px' } });
+  const share = async () => {
+    sfx.tap();
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Advent Games', text: 'Play the family advent calendar with us! 🎄', url: link }); return; } catch { /* cancelled */ }
+    }
+    try { await navigator.clipboard.writeText(link); status.textContent = '📋✅'; } catch { status.textContent = link; }
+  };
+  const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
+    h('div', { class: 'card' },
+      h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, fresh ? '🎉' : '💌'),
+      h('p', {}, 'Send this link to the family. Everyone who opens it joins your family calendar.'),
+      h('div', { class: 'family-code' }, code),
+      h('div', { class: 'invite-link' }, link),
+      status,
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'big-btn blue emoji', 'aria-label': 'Share link', onclick: share }, '📤'),
+        h('button', { class: 'big-btn emoji', 'aria-label': 'Done', onclick: close }, '👍'))));
+  document.body.append(overlay);
+}
+
 // ---------------------------------------------------------------- game
 
 function playDay(day) {
   const game = gameFor(day);
+  view = 'game';
   stopMusic();
+  if (game.music && level() >= 2) startMusic(game.music, { quiet: true });
+  closeOverlays();
   const screen = h('div', { class: 'screen with-crowd' });
   app.replaceChildren(screen);
-  const crowd = createCrowd(avatar, getCrowd(innerWidth < 500 ? 5 : 7));
-  current = runGame(game, screen, {
+  document.querySelector('.devbar')?.remove();
+
+  // the crowd: family if there is one, friendly strangers otherwise
+  const fam = net.others();
+  let members;
+  if (fam.length) {
+    const max = innerWidth < 500 ? 6 : 9;
+    members = fam.slice().sort((a, b) => Number(net.isOnline(b.id)) - Number(net.isOnline(a.id))).slice(0, max)
+      .map(m => ({ ...m, dim: !net.isOnline(m.id) }));
+  } else members = getCrowd(innerWidth < 500 ? 5 : 7);
+  crowd = createCrowd(avatar, members);
+  const offPresence = net.on('presence', list => crowd?.setAwake(list.map(o => o.id)));
+
+  let lastStatus = 0;
+  let score = 0;
+  net.setStatus('playing', day, 0);
+  const handle = runGame(game, screen, {
     footer: crowd.el,
     badge: h('div', { class: 'game-me' }, avatar(store.player(), 50)),
-    onPoints: n => crowd.cheer(n >= 5),
-    onQuit: () => { crowd.destroy(); sfx.tap(); renderCalendar(); },
-    onFinish: points => { crowd.cheer(true); setTimeout(() => crowd.destroy(), 1500); showResult(day, game, points); },
+    onPoints: n => {
+      score += n;
+      crowd.cheer(n >= 5);
+      const t = performance.now();
+      if (t - lastStatus > 600) { lastStatus = t; net.setStatus('playing', day, score); }
+    },
+    onQuit: () => { offPresence(); crowd.destroy(); sfx.tap(); renderCalendar(); },
+    onGoal: () => { crowd.cheer(true); net.setStatus('playing', day, score); },
+    onFinish: (points, done) => {
+      offPresence();
+      crowd.cheer(true);
+      const c = crowd;
+      setTimeout(() => c.destroy(), 1500);
+      net.setStatus('result', day, points);
+      showResult(day, game, points, done);
+    },
   });
+  return handle;
 }
 
-function showResult(day, game, points) {
-  const res = store.recordRound(day, points);
-  const stars = starsFor(game, points);
-  const starsEl = h('div', { class: 'result-stars emoji' },
-    ...[0, 1, 2].map(i => h('span', { class: i < stars ? '' : 'off' }, '⭐')));
+function showResult(day, game, points, done) {
+  const res = store.recordRound(day, points, done);
+  if (res.counted) net.submitScore(day, points, done);
+
+  const hero = done
+    ? h('div', { class: 'result-present' + (res.opened ? ' opening' : '') }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji toy' }, game.icon))
+    : h('div', { class: 'result-present not-yet' }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji lockline' }, '🔁'));
+
   const note = h('div', { class: 'result-note' });
-  if (res.counted) {
-    note.append(h('span', { class: 'tag' }, '✅ ', 'counts today'));
-    if (res.newBest) note.append(h('span', { class: 'tag best' }, '🏅 best'));
-    else note.append(h('span', { class: 'tag best' }, '🏅 ', String(res.best)));
-  } else {
-    note.append(h('span', { class: 'tag fun' }, '🎈 just for fun'));
+  if (done && res.counted) note.append(h('span', { class: 'tag' }, '✅ ', res.opened ? 'present opened!' : 'already open'));
+  else if (done) note.append(h('span', { class: 'tag fun' }, '🎈 just for fun'));
+  else note.append(h('span', { class: 'tag fun' }, '🔁 ', 'so close, try again!'));
+
+  // how the family did on this door
+  const famRow = h('div', { class: 'result-family' });
+  for (const m of net.playedDay(day)) {
+    if (m.id === store.player().id) continue;
+    const r = net.dayOf(m.id, day);
+    famRow.append(h('div', { class: 'rf' }, avatar(m, 40), h('span', { class: 'emoji' }, r.d ? '🎁' : '…')));
   }
 
-  const finale = res.counted && day === DAYS;
+  const finale = res.opened && day === DAYS;
   const close = () => overlay.remove();
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card' },
-      h('div', { class: 'big-icon emoji' }, game.icon),
-      starsEl,
-      h('div', { class: 'result-points' }, String(points)),
+      hero,
+      h('div', { class: 'result-points' }, h('span', { class: 'emoji' }, '⭐'), String(points), res.counted && !res.newBest ? h('small', {}, ' 🏅' + res.best) : null),
       note,
+      famRow.childElementCount ? famRow : null,
       h('div', { class: 'btn-row' },
-        h('button', { class: 'big-btn blue emoji', 'aria-label': 'Play again', onclick: () => { close(); sfx.tap(); playDay(day); } }, '🔁'),
+        h('button', { class: 'big-btn blue emoji' + (done ? '' : ' pulse'), 'aria-label': 'Play again', onclick: () => { close(); sfx.tap(); playDay(day); } }, '🔁'),
         finale
-          ? h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Grand total', onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎁')
-          : h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Home', onclick: () => { close(); sfx.tap(); renderCalendar(); } }, '🏠'),
+          ? h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Grand total', onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
+          : h('button', { class: 'big-btn emoji' + (done ? ' pulse' : ''), 'aria-label': 'Home', onclick: () => { close(); sfx.tap(); renderCalendar(); } }, '🏠'),
       ),
     ),
   );
   document.body.append(overlay);
-  if (stars === 3 || res.newBest) celebrate('confetti', 2500);
+  if (res.opened) celebrate('confetti', 3000);
+}
+
+function totalsLine(t) {
+  return h('div', { class: 'member-total' }, h('span', { class: 'emoji' }, '🎁'), String(t.presents), h('small', {}, h('span', { class: 'emoji' }, ' ⭐'), String(t.points)));
 }
 
 // ---------------------------------------------------------------- character
 
 function makeCharacter(firstRun) {
   stopMusic();
-  characterMaker(store.player(), ch => { store.savePlayer(ch); renderCalendar(); }, {
-    sfx,
-    canCancel: !firstRun,
-    onCancel: () => renderCalendar(),
-  });
+  characterMaker(store.player(), async ch => {
+    store.savePlayer(ch);
+    renderCalendar();
+    if (net.familyCode()) net.syncPlayer().then(() => net.refresh()).catch(() => {});
+    if (firstRun) {
+      const code = net.codeFromUrl();
+      familyOnboarding(code);
+    }
+  }, { sfx, canCancel: !firstRun, onCancel: () => renderCalendar() });
 }
 
-// ---------------------------------------------------------------- ranking & total
+// ---------------------------------------------------------------- family tree, ranking, totals
 
 function giftGrid() {
   const grid = h('div', { class: 'gift-grid' });
   for (let d = 1; d <= DAYS; d++) {
     const r = store.dayRecord(d);
-    if (r.best !== null) grid.append(h('div', { class: 'gift-slot got', style: { animationDelay: d * 0.03 + 's' } }, h('span', { class: 'emoji' }, '🎁'), String(r.best)));
+    if (r.done) grid.append(h('div', { class: 'gift-slot got', style: { animationDelay: d * 0.03 + 's' } }, h('span', { class: 'emoji' }, '🎁'), String(r.best)));
     else grid.append(h('div', { class: 'gift-slot' }, String(d)));
   }
   return grid;
 }
 
+/** The shared family tree: every present anyone opens hangs a bauble in their colour. */
+function familyTree() {
+  const data = net.familyData();
+  const meId = store.player()?.id;
+  const members = data?.members?.length ? data.members : (store.player() ? [store.player()] : []);
+  const counts = members.map(m => ({ m, n: data && m.id !== meId ? net.memberTotal(m.id).presents : store.presents() }));
+  const sum = counts.reduce((a, b) => a + b.n, 0);
+  const spots = [];
+  for (let row = 0; row < 9; row++) {
+    const v = 0.93 - row * 0.095;
+    const count = Math.max(1, Math.round(11 - row * 1.2));
+    for (let i = 0; i < count; i++) spots.push([0.5 + (count === 1 ? 0 : (i / (count - 1) - 0.5) * v * 0.82), v]);
+  }
+  const order = spots.map((sp, i) => [sp, (i * 37) % spots.length]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  const colors = [];
+  // interleave members so everyone's baubles mix on the tree
+  const left = counts.map(c => c.n);
+  while (colors.length < Math.min(sum, order.length) && left.some(n => n > 0)) {
+    counts.forEach((c, i) => { if (left[i] > 0 && colors.length < order.length) { colors.push(c.m.color); left[i]--; } });
+  }
+  const tree = h('div', { class: 'fam-tree' }, h('div', { class: 'fam-tree-shape' }), h('div', { class: 'fam-tree-trunk' }));
+  const today = store.todayDoor();
+  const everyone = today && members.length > 1 && members.every(m => (m.id === meId ? store.dayRecord(today).done : net.dayOf(m.id, today)?.d));
+  tree.append(h('div', { class: 'fam-tree-star emoji' + (everyone ? ' lit' : '') }, '⭐'));
+  colors.forEach((c, i) => {
+    const [x, y] = order[i];
+    tree.append(h('i', { class: 'fam-bauble', style: { left: x * 100 + '%', top: y * 100 + '%', background: `radial-gradient(circle at 35% 30%, #fff 0 12%, ${c} 45%)`, animationDelay: i * 0.03 + 's' } }));
+  });
+  return h('div', { class: 'fam-tree-wrap' }, tree, h('div', { class: 'fam-tree-total' }, h('span', { class: 'emoji' }, '🎁'), String(sum)));
+}
+
 function showRanking() {
   sfx.tap();
+  const data = net.familyData();
   const list = h('ol', { class: 'rank-list' });
   const medals = ['🥇', '🥈', '🥉'];
-  getRanking().forEach((p, i) => {
-    list.append(h('li', { class: p.me ? 'me' : '' },
+  const meId = store.player().id;
+  const mine = { presents: store.presents(), points: store.total() };
+  const rows = data ? data.members.map(m => ({ ...m, t: m.id === meId ? mine : net.memberTotal(m.id) })) : [{ ...store.player(), t: mine }];
+  rows.sort((a, b) => b.t.presents - a.t.presents || b.t.points - a.t.points);
+  rows.forEach((p, i) => {
+    list.append(h('li', { class: p.id === meId ? 'me' : '' },
       h('span', { class: 'pos emoji' }, medals[i] || String(i + 1)),
       avatar(p, 44),
       h('span', { class: 'nm' }, displayName(p)),
-      h('span', { class: 'pts' }, String(p.total))));
+      h('span', { class: 'pts' }, h('span', { class: 'emoji' }, '🎁'), String(p.t.presents), h('small', {}, ' ⭐' + p.t.points))));
   });
+
+  const world = h('ol', { class: 'rank-list world' });
+  const worldBtn = h('button', { class: 'small-link', onclick: async () => {
+    worldBtn.remove();
+    const top = await net.topPlayers();
+    top.forEach((p, i) => world.append(h('li', { class: p.id === meId ? 'me' : '' },
+      h('span', { class: 'pos emoji' }, medals[i] || String(i + 1)), avatar(p, 36), h('span', { class: 'nm' }, displayName(p)), h('span', { class: 'pts' }, h('span', { class: 'emoji' }, '🎁'), String(p.presents), h('small', {}, ' ⭐' + p.total)))));
+    if (!top.length) world.append(h('li', {}, h('span', { class: 'emoji' }, '🌍'), '—'));
+  } }, '🌍 whole world');
+
   const close = () => overlay.remove();
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'card' },
-      h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, '🏆'),
+      familyTree(),
       list,
+      h('div', { style: { marginTop: '14px' } }, avatar(store.player(), 44)),
       giftGrid(),
+      worldBtn, world,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Close', onclick: close }, '👍')),
     ));
   document.body.append(overlay);
@@ -207,9 +497,9 @@ function showFinale() {
   const close = () => { stop(); overlay.remove(); };
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card' },
-      h('div', { class: 'under-tree' }, h('div', { class: 'tree emoji' }, '🎄')),
+      familyTree(),
       giftGrid(),
-      h('div', { class: 'grand-total' }, String(store.total())),
+      h('div', { class: 'grand-total' }, h('span', { class: 'emoji' }, '🎁'), `${store.presents()}/${DAYS}`, h('small', {}, ' ⭐' + store.total())),
       h('div', { class: 'finale-me' }, avatar(me, 90)),
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Close', onclick: close }, '👍')),
     ));
@@ -218,16 +508,83 @@ function showFinale() {
 
 function showCredits() {
   const close = () => overlay.remove();
+  const code = net.familyCode();
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'card', style: { textAlign: 'left' } },
       h('h2', {}, 'Credits'),
       h('p', {}, 'Games, code and sounds are original and made for this calendar. All sound effects are generated live in your browser.'),
       h('p', {}, 'Menu music: "Jingle Bells" by James Lord Pierpont (1857), public domain, played by a little built-in synthesizer.'),
       h('p', {}, 'Pictures are your device\'s own emoji.'),
-      h('p', {}, 'Scores are saved only in this browser on this device.'),
+      h('p', {}, 'Your scores are saved in this browser. When you are in a family, your character and the scores that count are shared with your family and the world ranking.'),
+      code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { net.leaveFamily(); close(); renderCalendar(); } }, 'leave family ' + code)) : null,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Close', onclick: close }, '👍')),
     ));
   document.body.append(overlay);
+}
+
+// ---------------------------------------------------------------- live events
+
+net.on('family', () => {
+  if (topTotal) topTotal.textContent = String(store.presents());
+  refreshCalendar();
+  showHugs();
+});
+
+net.on('presence', () => refreshCalendar());
+
+net.on('scored', msg => {
+  const m = net.member(msg.from);
+  if (!m || msg.from === store.player()?.id) return;
+  const g = gameFor(msg.day);
+  if (view === 'game') { crowd?.react(m.id, '🎉'); return; }
+  if (msg.done && msg.counted) toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('span', { class: 'emoji big' }, '🎁'));
+  else toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('b', {}, '⭐ ' + msg.points));
+  sfx.chime();
+});
+
+net.on('cheer', msg => {
+  const me = store.player()?.id;
+  const from = net.member(msg.from);
+  if (!from || msg.from === me) return;
+  if (msg.to === me || !msg.to) {
+    if (view === 'game' && crowd) {
+      crowd.react(from.id, msg.emoji);
+      sfx.chime();
+    } else {
+      toast(from, h('span', { class: 'emoji big' }, msg.emoji));
+      sfx.bonus();
+    }
+  } else if (view === 'calendar') {
+    // someone cheered someone else: show it on the family strip
+    const target = document.querySelector(`.fam-member[data-id="${msg.to}"]`);
+    const src = document.querySelector(`.fam-member[data-id="${msg.from}"]`);
+    if (target) {
+      const r = (src || target).getBoundingClientRect();
+      flyEmoji(msg.emoji, r.left + r.width / 2, r.top + r.height / 2, target, 34);
+    }
+  }
+});
+
+/** Hugs left while I was away. */
+function showHugs() {
+  const data = net.familyData();
+  if (!data?.hugs?.length || view !== 'calendar' || document.querySelector('.overlay')) return;
+  let seen = 0;
+  try { seen = Number(localStorage.getItem('xmas-advent:hugs-seen')) || 0; } catch { /* ignore */ }
+  const fresh = data.hugs.filter(x => x.created > seen);
+  if (!fresh.length) return;
+  try { localStorage.setItem('xmas-advent:hugs-seen', String(Math.max(...fresh.map(x => x.created)))); } catch { /* ignore */ }
+  const close = () => overlay.remove();
+  const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
+    h('div', { class: 'card' },
+      h('div', { class: 'big-icon emoji' }, '📮'),
+      h('div', { class: 'hug-list' }, ...fresh.slice(0, 12).map(x => {
+        const m = net.member(x.from_id);
+        return h('div', { class: 'hug' }, m ? avatar(m, 56) : null, h('span', { class: 'emoji' }, x.emoji));
+      })),
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Thanks', onclick: close }, '🥰'))));
+  document.body.append(overlay);
+  sfx.win();
 }
 
 // ---------------------------------------------------------------- preview (dev)
@@ -246,7 +603,7 @@ function renderDevBar() {
   sel.addEventListener('change', () => { setPreviewDate(sel.value); renderCalendar(); });
   const bar = h('div', { class: 'devbar' },
     h('b', {}, 'PREVIEW'), sel,
-    h('button', { onclick: () => { if (confirm('Clear all preview data?')) { store.resetAll(); location.reload(); } } }, 'clear test data'),
+    h('button', { onclick: () => { store.resetAll(); location.reload(); } }, 'clear test data'),
     h('button', { onclick: () => { exitPreview(); location.href = location.pathname; } }, 'exit'),
   );
   document.body.append(bar);
@@ -254,7 +611,7 @@ function renderDevBar() {
 
 function askPreviewPass() {
   const input = h('input', { class: 'name-input', type: 'password', placeholder: 'passphrase', autocomplete: 'off' });
-  const msg = h('p', {}, 'Preview mode lets you test future days. Test scores are kept apart from real ones.');
+  const msg = h('p', {}, 'Preview mode lets you test future days. Test scores are kept apart from real ones and never shared.');
   const go = async () => {
     if (await unlockPreview(input.value)) { location.href = location.pathname; }
     else { msg.textContent = 'Not quite. Try again.'; input.value = ''; input.focus(); }
@@ -273,3 +630,8 @@ function askPreviewPass() {
 
 renderCalendar();
 if (previewRequested() && !isPreview()) askPreviewPass();
+else if (store.player()) {
+  const code = net.codeFromUrl();
+  if (code && code !== net.familyCode()) familyOnboarding(code);
+  if (net.familyCode()) { net.refresh(); net.connect(); }
+}

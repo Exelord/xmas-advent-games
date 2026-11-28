@@ -1,5 +1,6 @@
 // Day 2: Bauble Pop. Baubles float up; tap to pop. Gold ones are worth 5.
 import { rand, pick } from '../fx.js';
+import * as sc from '../scenes.js';
 
 const COLORS = ['#e63946', '#2a9d8f', '#457bf5', '#c056e0', '#ff8c42', '#3cc46b'];
 
@@ -17,7 +18,12 @@ export default {
   title: 'Bauble Pop',
   icon: '🎈',
   stars: [15, 40, 70],
+  goal: { n: 15, icon: '🎈' },
+  music: 'deck',
   setup(api) {
+    sc.sky(api.stage, '#08263a', '#0f3d4f');
+    sc.bokeh(api.stage, 22);
+    sc.garland(api.stage);
     const live = [];
 
     function spawn(first = false) {
@@ -36,6 +42,7 @@ export default {
       api.sfx.pop();
       if (s.data.gold) { api.sfx.bonus(); api.addPoints(5, s.x, s.y, '#ffd84d'); }
       else { api.sfx.chime(); api.addPoints(1, s.x, s.y); }
+      api.goalStep();
       s.remove();
     }
 

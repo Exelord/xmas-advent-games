@@ -98,11 +98,11 @@ async function handleApi(req, env, url) {
     const me = url.searchParams.get('player');
     const [members, scores, hugs] = await env.DB.batch([
       env.DB.prepare('SELECT id, name, face, hat, color, last_seen FROM players WHERE family = ? ORDER BY created').bind(code),
-      env.DB.prepare('SELECT s.player_id, s.day, s.best FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ?').bind(code, season),
+      env.DB.prepare('SELECT s.player_id, s.day, s.best, s.done FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ?').bind(code, season),
       env.DB.prepare('SELECT from_id, emoji, created FROM hugs WHERE family = ? AND to_id = ? AND created > ? ORDER BY created DESC LIMIT 30').bind(code, me || '', Date.now() - 3 * 86400000),
     ]);
     const byPlayer = {};
-    for (const s of scores.results) (byPlayer[s.player_id] ||= {})[s.day] = s.best;
+    for (const s of scores.results) (byPlayer[s.player_id] ||= {})[s.day] = { b: s.best, d: s.done ? 1 : 0 };
     return json({ family: fam, season, members: members.results, scores: byPlayer, hugs: hugs.results });
   }
 
@@ -147,16 +147,19 @@ async function handleApi(req, env, url) {
     const local = localDate(body.tz);
     const counted = local.getUTCMonth() === 11 && local.getUTCDate() === day;
     const season = seasonOf(local);
-    let best = null;
+    const done = body.done ? 1 : 0;
+    let best = null, isDone = false;
     if (counted) {
-      await env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, plays, updated) VALUES (?, ?, ?, ?, 1, ?)
-        ON CONFLICT (player_id, season, day) DO UPDATE SET best = MAX(best, excluded.best), plays = plays + 1, updated = excluded.updated`)
-        .bind(p.id, season, day, points, Date.now()).run();
-      best = (await env.DB.prepare('SELECT best FROM scores WHERE player_id = ? AND season = ? AND day = ?').bind(p.id, season, day).first())?.best ?? points;
+      await env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, done, plays, updated) VALUES (?, ?, ?, ?, ?, 1, ?)
+        ON CONFLICT (player_id, season, day) DO UPDATE SET best = MAX(best, excluded.best), done = MAX(done, excluded.done), plays = plays + 1, updated = excluded.updated`)
+        .bind(p.id, season, day, points, done, Date.now()).run();
+      const row = await env.DB.prepare('SELECT best, done FROM scores WHERE player_id = ? AND season = ? AND day = ?').bind(p.id, season, day).first();
+      best = row?.best ?? points;
+      isDone = !!row?.done;
     }
     await env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(Date.now(), p.id).run();
-    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, counted, best });
-    return json({ counted, best, season });
+    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!done, counted, best, isDone });
+    return json({ counted, best, done: isDone, season });
   }
 
   // ---- hugs (kept for when the other person comes online)
@@ -174,8 +177,8 @@ async function handleApi(req, env, url) {
   // ---- global top
   if (parts[1] === 'top' && method === 'GET') {
     const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
-    const top = await env.DB.prepare(`SELECT p.id, p.name, p.face, p.hat, p.color, SUM(s.best) AS total
-      FROM scores s JOIN players p ON p.id = s.player_id WHERE s.season = ? GROUP BY p.id ORDER BY total DESC LIMIT 20`).bind(season).all();
+    const top = await env.DB.prepare(`SELECT p.id, p.name, p.face, p.hat, p.color, SUM(s.done) AS presents, SUM(s.best) AS total
+      FROM scores s JOIN players p ON p.id = s.player_id WHERE s.season = ? GROUP BY p.id ORDER BY presents DESC, total DESC LIMIT 20`).bind(season).all();
     return json({ season, top: top.results });
   }
 
@@ -218,7 +221,7 @@ export default {
  * Messages to clients:
  *   { type: 'presence', online: [{ id, state, day, score }] }
  *   { type: 'cheer', from, to, emoji }
- *   { type: 'scored', from, day, points, counted, best }
+ *   { type: 'scored', from, day, points, done, counted, best, isDone }
  *   { type: 'members' }     (someone joined or changed their character)
  */
 export class FamilyRoom extends DurableObject {

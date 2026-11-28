@@ -23,7 +23,7 @@ function applyLevel() {
   if (!ctx) return;
   const l = level();
   sfxGain.gain.value = l >= 1 ? 0.9 : 0;
-  musicGain.gain.value = l >= 2 ? 0.22 : 0;
+  musicGain.gain.value = l >= 2 ? (musicQuiet ? 0.5 : 0.9) : 0;
 }
 
 /** Must be called from a user gesture at least once (browsers block autoplay). */
@@ -120,68 +120,165 @@ export const sfx = {
   locked() { tone({ freq: 300, type: 'sine', dur: 0.12, vol: 0.15 }); tone({ freq: 250, type: 'sine', dur: 0.15, vol: 0.15, when: 0.12 }); },
 };
 
-// ---------------- menu music ----------------
+// ---------------- music ----------------
+// A tiny tracker: carols are written as bars of "note:beats" with one chord per
+// bar, then arranged with a lead, bells, an oom-pah bass, arpeggios and drums,
+// in the bouncy style of 90s Christmas games. All carols are public domain.
 
-const N = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, G3: 196, C3: 130.81, F3: 174.61, D3: 146.83 };
-// Jingle Bells chorus: [note, beats]
-const MELODY = [
-  ['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['E5', 1], ['E5', 2],
-  ['E5', 1], ['G5', 1], ['C5', 1.5], ['D5', 0.5], ['E5', 4],
-  ['F5', 1], ['F5', 1], ['F5', 1.5], ['F5', 0.5], ['F5', 1], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
-  ['E5', 1], ['D5', 1], ['D5', 1], ['E5', 1], ['D5', 2], ['G5', 2],
-  ['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['E5', 1], ['E5', 2],
-  ['E5', 1], ['G5', 1], ['C5', 1.5], ['D5', 0.5], ['E5', 4],
-  ['F5', 1], ['F5', 1], ['F5', 1.5], ['F5', 0.5], ['F5', 1], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
-  ['G5', 1], ['G5', 1], ['F5', 1], ['D5', 1], ['C5', 4],
-  [null, 4],
-];
-// one bass note per bar (4 beats)
-const BASS = ['C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'D3', 'G3', 'C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G3', 'C3', null];
+import { SONGS } from './carols.js';
 
-let musicTimer = null;
-let musicStart = 0;
-let musicPos = 0;
-const BEAT = 60 / 120;
+const NOTE_INDEX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function noteFreq(n) {
+  const m = /^([A-G])([#b]?)(\d)$/.exec(n);
+  if (!m) return null;
+  let semi = NOTE_INDEX[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+  const midi = (Number(m[3]) + 1) * 12 + semi;
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+const CHORD_ROOT = { C: 0, 'C#': 1, Db: 1, D: 2, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
+function chordNotes(ch, octave) {
+  const m = /^([A-G][#b]?)(m?)/.exec(ch);
+  const root = CHORD_ROOT[m[1]];
+  const third = m[2] ? 3 : 4;
+  const base = (octave + 1) * 12 + root;
+  return [base, base + third, base + 7].map(x => 440 * 2 ** ((x - 69) / 12));
+}
 
-function scheduleMusic() {
-  if (!ctx) return;
-  const ahead = ctx.currentTime + 0.4;
-  const total = MELODY.reduce((s, m) => s + m[1], 0);
-  while (musicStart + musicPos * BEAT < ahead) {
-    // find event at musicPos
-    let acc = 0;
-    const loopPos = musicPos % total;
-    const loopBase = musicPos - loopPos;
-    for (const [n, b] of MELODY) {
-      if (Math.abs(acc - loopPos) < 1e-6) {
-        const when = musicStart + (loopBase + acc) * BEAT - ctx.currentTime;
-        if (n) bellNote(N[n], Math.max(0, when), 0.28, musicGain, b * BEAT * 1.6);
-        if (acc % 4 === 0) {
-          const bn = BASS[acc / 4];
-          if (bn) tone({ freq: N[bn], type: 'triangle', dur: BEAT * 3.5, vol: 0.25, attack: 0.02, when: Math.max(0, when), out: musicGain });
-        }
-        musicPos = loopBase + acc + b;
-        break;
-      }
-      acc += b;
+function compile(song) {
+  const events = [];
+  const bpb = song.beats || 4;
+  let t = 0;
+  song.bars.forEach(([chord, mel], bi) => {
+    const start = bi * bpb;
+    // melody
+    let mt = start;
+    for (const tok of mel.trim().split(/\s+/)) {
+      const [n, d] = tok.split(':');
+      const dur = Number(d);
+      if (n !== 'R') events.push({ t: mt, kind: 'lead', f: noteFreq(n), dur });
+      mt += dur;
     }
-    if (acc >= total) musicPos = loopBase + total; // safety
+    // bass: oom-pah
+    const [r, , fifth] = chordNotes(chord, 2);
+    for (let b = 0; b < bpb; b++) {
+      const f = b % 2 === 0 ? r : fifth / 2 * (bpb === 3 ? 2 : 1);
+      events.push({ t: start + b, kind: 'bass', f: b === 0 ? r : (bpb === 3 ? fifth : (b === 2 ? r * 2 : fifth)), dur: 0.45 });
+    }
+    // arpeggio in eighths
+    const tri = chordNotes(chord, 4);
+    for (let e = 0; e < bpb * 2; e++) events.push({ t: start + e / 2, kind: 'arp', f: tri[e % 3] * (e % 6 >= 3 ? 2 : 1), dur: 0.22 });
+    // drums
+    for (let b = 0; b < bpb; b++) {
+      if (b === 0 || (bpb === 4 && b === 2)) events.push({ t: start + b, kind: 'kick' });
+      events.push({ t: start + b + 0.5, kind: 'hat' });
+      if (bpb === 4 && (b === 1 || b === 3)) events.push({ t: start + b, kind: 'snare' });
+    }
+    t = start + bpb;
+  });
+  events.sort((a, b) => a.t - b.t);
+  return { events, length: t };
+}
+const compiled = new Map();
+
+let music = null; // { song, data, start, idx, loop, timer }
+
+function playEvent(ev, when, style, spb) {
+  const out = musicGain;
+  const d = ev.dur * spb;
+  switch (ev.kind) {
+    case 'lead':
+      if (style === 'musicbox') { bellNote(ev.f, when, 0.32, out, Math.max(0.6, d * 1.5)); }
+      else {
+        tone({ freq: ev.f, type: 'square', dur: Math.max(0.12, d * 0.9), vol: 0.07, attack: 0.01, when, out });
+        bellNote(ev.f * 2, when, style === 'bells' ? 0.16 : 0.07, out, Math.max(0.4, d));
+      }
+      break;
+    case 'bass':
+      tone({ freq: ev.f, type: style === 'musicbox' ? 'sine' : 'triangle', dur: d, vol: style === 'musicbox' ? 0.18 : 0.26, attack: 0.01, when, out });
+      break;
+    case 'arp':
+      tone({ freq: ev.f, type: style === 'musicbox' ? 'sine' : 'triangle', dur: d, vol: style === 'musicbox' ? 0.05 : 0.04, attack: 0.005, when, out });
+      break;
+    case 'kick':
+      if (style !== 'musicbox') tone({ freq: 140, type: 'sine', dur: 0.18, vol: 0.35, slideTo: 45, when, out });
+      break;
+    case 'snare':
+      if (style === 'tracker') noiseTo(out, { dur: 0.1, vol: 0.08, filter: 1800, type: 'highpass', when });
+      break;
+    case 'hat':
+      if (style !== 'musicbox') noiseTo(out, { dur: 0.04, vol: 0.05, filter: 7000, type: 'highpass', when });
+      break;
   }
 }
 
-export function startMusic() {
-  if (!ctx || musicTimer) return;
-  musicStart = ctx.currentTime + 0.1;
-  musicPos = 0;
-  musicTimer = setInterval(scheduleMusic, 120);
+function noiseTo(out, { dur, vol, filter, type, when }) {
+  if (!ctx) return;
+  if (!noiseBuf) noise({ dur: 0.001, vol: 0.0001 });
+  const t = ctx.currentTime + when;
+  const s = ctx.createBufferSource();
+  s.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter();
+  f.type = type; f.frequency.value = filter;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(out);
+  s.start(t); s.stop(t + dur + 0.05);
+}
+
+function scheduleMusic() {
+  if (!ctx || !music) return;
+  const { data, song } = music;
+  const spb = 60 / song.bpm;
+  const ahead = ctx.currentTime + 0.35;
+  for (;;) {
+    const ev = data.events[music.idx];
+    const at = music.start + (music.loop * data.length + ev.t) * spb;
+    if (at > ahead) break;
+    playEvent(ev, Math.max(0, at - ctx.currentTime), song.style, spb);
+    music.idx++;
+    if (music.idx >= data.events.length) { music.idx = 0; music.loop++; }
+  }
+}
+
+/** Play a carol (name from carols.js or a song object). Volume is lower in games. */
+export function startMusic(name = 'jingle', { quiet = false } = {}) {
+  if (!ctx) return;
+  // a carol name from carols.js, or a song object a game brings itself
+  const song = typeof name === 'object' ? name : (SONGS[name] || SONGS.jingle);
+  if (music && music.name === name) { setMusicQuiet(quiet); return; }
+  stopMusic();
+  if (!compiled.has(name)) compiled.set(name, compile(song));
+  music = { name, song, data: compiled.get(name), start: ctx.currentTime + 0.15, idx: 0, loop: 0 };
+  setMusicQuiet(quiet);
+  music.timer = setInterval(scheduleMusic, 100);
   scheduleMusic();
 }
 
+function setMusicQuiet(q) {
+  if (!musicGain) return;
+  musicQuiet = q;
+  applyLevel();
+}
+let musicQuiet = false;
+
 export function stopMusic() {
-  clearInterval(musicTimer);
-  musicTimer = null;
+  if (!music) return;
+  clearInterval(music.timer);
+  music = null;
 }
 
-export function musicPlaying() { return !!musicTimer; }
+export function musicPlaying() { return !!music; }
+
+/** Melody notes of a carol, for games that let you play the tune yourself. */
+export function carolNotes(name) {
+  const song = typeof name === 'object' ? name : SONGS[name];
+  if (!song) return [];
+  const out = [];
+  for (const [, mel] of song.bars) for (const tok of mel.trim().split(/\s+/)) { const [n] = tok.split(':'); if (n !== 'R') out.push(noteFreq(n)); }
+  return out;
+}
+
+export function playBell(freq) { bellNote(freq, 0, 0.3, sfxGain, 1.0); }
 
 export function audioTime() { return ctx ? ctx.currentTime : performance.now() / 1000; }

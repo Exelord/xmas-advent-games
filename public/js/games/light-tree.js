@@ -1,6 +1,7 @@
 // Day 3: Light the Tree. Tap dark bulbs to light them. A fully lit tree gives
 // a bonus, then bulbs start flickering off again.
 import { h, pick, shuffle } from '../fx.js';
+import * as sc from '../scenes.js';
 
 const BULB_COLORS = ['#ff4d4d', '#ffd23f', '#4dd2ff', '#7cff6b', '#ff7ae0', '#ffa94d'];
 const ROWS = [[0.3, 2], [0.47, 3], [0.64, 4], [0.82, 5]];
@@ -9,7 +10,12 @@ export default {
   title: 'Light the Tree',
   icon: '🎄',
   stars: [14, 45, 90],
+  goal: { n: 14, icon: '💡' },
+  music: 'noel',
   setup(api) {
+    sc.sky(api.stage, '#1a1024', '#3b1f24');
+    sc.frostWindow(api.stage, '4%', '8%');
+    sc.hearthGlow(api.stage);
     const tree = h('div', { style: {
       position: 'absolute', pointerEvents: 'none',
       background: 'linear-gradient(180deg, #2fbf71, #157a46 70%, #0f5c34)',
@@ -70,6 +76,7 @@ export default {
       b.scale = 1.3;
       api.sfx.chime();
       api.addPoints(1, b.x, b.y);
+      api.goalStep();
       if (bulbs.every(q => q.data.on)) {
         full = true;
         rounds++;
