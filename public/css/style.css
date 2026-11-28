@@ -67,26 +67,19 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- falling background snow ---------- */
 #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-/* Snow in three depths, each a dotted tile: a slow fall (outer layer) and a
-   gentle side-to-side sway (inner layer). Transform-only, so the phone's
-   compositor does it without waking the page (battery). Each tile height
-   divides 600px, so the fall loops without a jump. */
-#snow .snow-fall { position: absolute; left: -12%; right: -12%; top: -600px; height: calc(100% + 600px); will-change: transform; animation: snow-fall 60s linear infinite; }
-#snow .snow-sway { position: absolute; inset: 0; will-change: transform; animation: snow-sway 7s ease-in-out infinite alternate; }
-#snow .far .snow-sway { opacity: .45;
-  background-image: radial-gradient(circle, #fff 0 .9px, rgba(255,255,255,.4) 1.4px, transparent 2px), radial-gradient(circle, #fff 0 .7px, rgba(255,255,255,.3) 1.2px, transparent 1.7px);
-  background-size: 97px 100px, 71px 60px; background-position: 13px 21px, 52px 37px; }
-#snow .mid .snow-sway { opacity: .7; animation-duration: 5.5s;
-  background-image: radial-gradient(circle, #fff 0 1.4px, rgba(255,255,255,.45) 2.2px, transparent 3.2px), radial-gradient(circle, #fff 0 1.1px, rgba(255,255,255,.4) 1.9px, transparent 2.7px);
-  background-size: 173px 150px, 131px 200px; background-position: 41px 64px, 101px 13px; }
-#snow .near .snow-sway { opacity: .9; animation-duration: 4.2s;
-  background-image: radial-gradient(circle, #fff 0 2.2px, rgba(255,255,255,.5) 3.4px, transparent 5px), radial-gradient(circle, rgba(255,255,255,.95) 0 1.8px, rgba(255,255,255,.4) 3px, transparent 4.4px);
-  background-size: 263px 300px, 211px 200px; background-position: 77px 140px, 19px 47px; }
-#snow .far { animation-duration: 95s; }
-#snow .mid { animation-duration: 62s; }
-#snow .near { animation-duration: 40s; }
-@keyframes snow-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 600px, 0); } }
-@keyframes snow-sway { from { transform: translate3d(-14px, 0, 0); } to { transform: translate3d(14px, 0, 0); } }
+/* PERFORMANCE: the snow is ONE layer (a dotted tile with three flake sizes)
+   moving with ONE transform-only animation. The keyframes zigzag a little
+   on the way down, so it drifts like snow, not straight like rain. Keep it a
+   single small layer: several full-screen layers made phones lag and heat.
+   The tile height (300px) divides the fall (600px), so it loops seamlessly. */
+#snow .snow-fall { position: absolute; left: -24px; right: -24px; top: -600px; height: calc(100% + 600px); will-change: transform;
+  background-image: radial-gradient(circle, rgba(255,255,255,.95) 0 2px, rgba(255,255,255,.45) 3px, transparent 4.2px), radial-gradient(circle, rgba(255,255,255,.8) 0 1.3px, rgba(255,255,255,.35) 2.1px, transparent 3px), radial-gradient(circle, rgba(255,255,255,.6) 0 .8px, transparent 1.6px);
+  background-size: 241px 300px, 157px 150px, 89px 100px; background-position: 61px 40px, 17px 97px, 44px 13px;
+  opacity: .8; animation: snow-fall 48s linear infinite; }
+@keyframes snow-fall {
+  0% { transform: translate3d(0, 0, 0); } 12.5% { transform: translate3d(14px, 75px, 0); } 25% { transform: translate3d(0, 150px, 0); }
+  37.5% { transform: translate3d(-14px, 225px, 0); } 50% { transform: translate3d(0, 300px, 0); } 62.5% { transform: translate3d(14px, 375px, 0); }
+  75% { transform: translate3d(0, 450px, 0); } 87.5% { transform: translate3d(-14px, 525px, 0); } 100% { transform: translate3d(0, 600px, 0); } }
 
 #app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
 
@@ -417,6 +410,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* ---------- characters ---------- */
 .avatar { position: relative; flex: 0 0 auto; }
 .av-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
+/* PERFORMANCE: no filters on the main page (each one is an extra paint surface while scrolling) */
+.calendar-wrap .av-svg, .topbar .av-svg { filter: none; }
 .av-eyes { animation: blink 6s infinite; }
 /* no blinking on the calendar: it keeps the phone redrawing (battery) */
 .calendar-wrap .av-eyes, .topbar .av-eyes { animation: none; }
@@ -662,7 +657,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .story .scene span { display: inline-block; }
 /* only today's chapter (and the intro) moves, to save battery */
 .stop.here .story .scene span { animation: bob 2.4s ease-in-out infinite; }
-.story .scene .art .icon { width: 36px; height: 36px; display: block; filter: drop-shadow(0 2px 1px rgba(90, 60, 20, .18)); }
+.story .scene .art .icon { width: 36px; height: 36px; display: block; }
 /* the day's picture in a little round frame, like a sticker in the storybook */
 .story .scene .prop { margin-left: auto; width: 48px; height: 48px; display: grid; place-items: center; font-size: 27px; border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #fffdf7, var(--paper-2)); box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--paper-edge), 0 3px 0 2px rgba(180, 140, 70, .25); }
@@ -685,7 +680,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   border: 1px solid rgba(255,255,255,.75); box-shadow: inset 0 0 0 4px rgba(255,255,255,.18), 0 6px 14px rgba(20, 30, 70, .14);
   text-align: center; color: #26336a; padding: 12px 14px; }
 .story.frosted .scene { justify-content: center; margin-bottom: 4px; }
-.story.frosted .icon-flake { width: 26px; height: 26px; filter: drop-shadow(0 1px 1px rgba(40, 60, 120, .35)); }
+.story.frosted .icon-flake { width: 26px; height: 26px; }
 .story.frosted p { font-family: var(--serif); font-style: italic; font-size: 15px; font-weight: 500; color: #26336a; }
 
 .stop { position: relative; display: grid; grid-template-columns: minmax(104px, 132px) 1fr; gap: 16px; align-items: center; margin-bottom: 38px; z-index: 1; }
@@ -711,7 +706,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .stop .door.played .num { font-size: 18px; }
 .stop.mid .door .num { font-size: clamp(56px, 16vw, 96px); }
 .stop.mid .door.played .num { font-size: clamp(40px, 11vw, 64px); }
-.walker { position: absolute; z-index: 3; bottom: -18px; right: -16px; animation: bob 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 4px rgba(20, 30, 70, .4)); pointer-events: none; }
+.walker { position: absolute; z-index: 3; bottom: -18px; right: -16px; animation: bob 1.6s ease-in-out infinite; pointer-events: none; }
 .walker .avatar { border-radius: 50%; box-shadow: 0 0 0 3px #fff8e6; }
 .stop.right .walker { right: auto; left: -16px; }
 .stop.mid .walker { right: 6%; bottom: -18px; }

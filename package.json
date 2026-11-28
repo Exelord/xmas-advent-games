@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:local": "wrangler d1 migrations apply xmas-advent-games --local"
+    "db:local": "wrangler d1 migrations apply xmas-advent-games --local",
+    "perf": "node tests/perf-budget.cjs"
   },
   "devDependencies": {
     "wrangler": "^4.40.0"
