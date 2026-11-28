@@ -48,6 +48,9 @@ function cleanText(s, max) {
 // Door N opens on December N at 18:00 CET (17:00 UTC) for everyone, and its
 // rounds count for 24 hours, until the next door opens.
 const DAY_MS = 86400000;
+// A round started just before the next door opened (45 s plus the countdown)
+// still finishes inside its door's window.
+const ROUND_GRACE_MS = 2 * 60 * 1000;
 const doorOpens = (season, day) => Date.UTC(season, 11, day, 17);
 
 function seasonOf(d) {
@@ -256,7 +259,7 @@ async function handleApi(req, env, url) {
     // fully whenever they are played.
     const famRow = await env.DB.prepare('SELECT created FROM families WHERE code = ?').bind(p.family).first();
     const counted = nowUtc >= opens;
-    const onTime = counted && (nowUtc < opens + DAY_MS || opens < (famRow?.created || 0));
+    const onTime = counted && (nowUtc < opens + DAY_MS + ROUND_GRACE_MS || opens < (famRow?.created || 0));
     const done = body.done && onTime ? 1 : 0;
     let best = null, isDone = false;
     if (counted) {
@@ -457,7 +460,7 @@ export class FamilyRoom extends DurableObject {
       // (doors that opened before the family was started count whenever played)
       const opens = doorOpens(seasonOf(new Date(now)), day);
       this.famStart ??= (await this.ctx.storage.get('famStart')) || 0;
-      if (now < opens || (now >= opens + DAY_MS && opens >= this.famStart)) return;
+      if (now < opens || (now >= opens + DAY_MS + ROUND_GRACE_MS && opens >= this.famStart)) return;
       const key = a.id + ':jar';
       if (now - (this.lastSent.get(key) || 0) < 200) return;
       this.lastSent.set(key, now);
