@@ -11,7 +11,8 @@
 // Battery: two composited snow layers, a gentle bob on the faces, no filters.
 
 import { h } from './fx.js';
-import { t, lang, nextLang, toggleLang } from './i18n.js';
+import { t, lang, langPicker } from './i18n.js';
+import { village } from './decor.js';
 import { avatarSvg } from './avatar.js';
 import * as store from './store.js';
 
@@ -33,22 +34,6 @@ const SAMPLE_FAMILY = [
   { face: '🧑3002104', hat: 'santa', color: '#d2473f', size: 'big' },
   { face: '🦌', hat: 'none', color: '#a8650f', size: 'small' },
 ];
-
-export const village = () => {
-  // a moonlit hill with a few houses, lit windows and pines (400 x 160, slices to any width)
-  const pine = (x, y, s, c = '#1f3f63') => `<path d="M${x} ${y - 30 * s} L${x + 11 * s} ${y - 10 * s} L${x + 6 * s} ${y - 10 * s} L${x + 14 * s} ${y} L${x - 14 * s} ${y} L${x - 6 * s} ${y - 10 * s} L${x - 11 * s} ${y - 10 * s}Z" fill="${c}"/><path d="M${x} ${y - 30 * s} L${x + 5 * s} ${y - 21 * s} L${x - 5 * s} ${y - 21 * s}Z" fill="#eef3fb" opacity=".8"/>`;
-  const house = (x, y, w, hgt, roof = '#7a2f35') => `<rect x="${x}" y="${y - hgt}" width="${w}" height="${hgt}" fill="#2b3a6e"/><path d="M${x - 4} ${y - hgt} L${x + w / 2} ${y - hgt - w * .45} L${x + w + 4} ${y - hgt}Z" fill="${roof}"/><path d="M${x - 5} ${y - hgt + 1} L${x + w / 2} ${y - hgt - w * .45 + 1} L${x + w + 5} ${y - hgt + 1}" fill="none" stroke="#eef3fb" stroke-width="3" stroke-linecap="round"/><rect x="${x + w * .2}" y="${y - hgt * .7}" width="${w * .22}" height="${hgt * .3}" rx="1" fill="#ffd27a"/><rect x="${x + w * .58}" y="${y - hgt * .7}" width="${w * .22}" height="${hgt * .3}" rx="1" fill="#ffd27a"/>`;
-  const svg = `<svg class="village" viewBox="0 0 400 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <path d="M0 92 C60 70 120 78 170 88 C230 100 300 66 400 80 L400 160 L0 160Z" fill="#5e77b4" opacity=".55"/>
-    ${pine(28, 92, .9, '#24406e')}${pine(372, 84, 1, '#24406e')}${pine(352, 88, .7, '#24406e')}
-    <path d="M0 112 C70 96 140 104 200 108 C270 112 330 96 400 104 L400 160 L0 160Z" fill="#8fa5d3"/>
-    ${house(70, 110, 30, 22)}${house(108, 108, 22, 18, '#2f6a52')}${house(286, 106, 34, 24, '#7a2f35')}${house(328, 104, 22, 16, '#a8650f')}
-    ${pine(52, 112, .8)}${pine(152, 110, 1.1)}${pine(170, 112, .75)}${pine(262, 108, .9)}${pine(364, 106, 1.05)}
-    <path d="M0 128 C90 116 160 122 210 124 C280 126 330 118 400 122 L400 160 L0 160Z" fill="#eef3fb"/>
-    <path d="M0 140 C120 132 260 134 400 138 L400 160 L0 160Z" fill="#dfe7f6"/>
-  </svg>`;
-  return h('div', { html: svg, style: { position: 'absolute', inset: '0' } });
-};
 
 const tree = () => h('div', { html: `<svg class="tree" viewBox="0 0 120 150" aria-hidden="true">
   <circle class="glow" cx="60" cy="22" r="20" fill="#ffd27a" opacity=".35"/>
@@ -92,7 +77,7 @@ export function showWelcome({ invite = null, onStart, onJoinCode, onJoin } = {})
 
   function primary(cls = '') {
     return invite
-      ? h('button', { class: 'btn green ' + cls, onclick: onJoin }, t('wJoin'))
+      ? h('button', { class: 'btn ' + cls, onclick: onJoin }, t('wJoin'))
       : h('button', { class: 'btn ' + cls, onclick: onStart }, t('wStart'));
   }
 
@@ -112,17 +97,17 @@ export function showWelcome({ invite = null, onStart, onJoinCode, onJoin } = {})
     const page = h('div', { class: 'page' },
       h('div', { class: 'bar' },
         h('span', { class: 'brand' }, '🎄 ' + t('appTitle')),
-        h('button', { class: 'lang-btn', lang: nextLang().code, onclick: () => { toggleLang(); render(); } }, '🌐 ' + nextLang().name)),
+        langPicker(() => render(), 'welcome-lang')),
 
       h('header', { class: 'hero' },
-        h('div', { class: 'stars' }), h('div', { class: 'moon' }),
+        h('div', { class: 'stars' }),
         h('div', { class: 'wrap' },
           h('p', { class: 'kicker' }, invite ? t('wInvited') : t('wKicker')),
           h('h1', { class: 'title-font' }, invite?.name || t('wTitle')),
           h('p', { class: 'lead' }, t('wLead')),
           h('div', { class: 'cta-row' },
             primary(),
-            invite ? null : h('button', { class: 'btn ghost', onclick: onJoinCode }, '🔗 ' + t('wJoinCode')),
+            invite ? null : h('button', { class: 'btn blue', onclick: onJoinCode }, '🔗 ' + t('wJoinCode')),
             h('p', { class: 'when', html: '<span class="emoji">🚪</span><span>' + whenLine() + '</span>' }))),
         h('div', { class: 'scene' }, village(), familyRow)),
 
