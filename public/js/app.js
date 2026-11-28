@@ -581,6 +581,20 @@ function familyOnboarding(code = null, { switching = false } = {}) {
   document.body.append(overlay);
 }
 
+/** My PIN in the profile: hidden as dots until I tap the eye. */
+function pinLine(pin) {
+  const value = h('b', {}, '•'.repeat(pin.length));
+  let shown = false;
+  const eye = h('button', { class: 'pin-eye emoji', type: 'button', 'aria-label': t('showPin'), 'aria-pressed': 'false', onclick: e => {
+    e.stopPropagation();
+    shown = !shown;
+    value.textContent = shown ? pin : '•'.repeat(pin.length);
+    eye.textContent = shown ? '🙈' : '👁️';
+    eye.setAttribute('aria-pressed', String(shown));
+  } }, '👁️');
+  return h('p', { class: 'profile-pin' }, '🔒 PIN ', value, ' ', eye);
+}
+
 function inviteCard(code, fresh = false) {
   const link = net.inviteLink(code);
   const close = () => { overlay.remove(); renderCalendar(); };
@@ -865,7 +879,7 @@ function showProfile() {
       h('div', { class: 'profile-me' }, avatar(me, 96)),
       h('h2', {}, displayName(me)),
       code ? h('p', { class: 'profile-fam' }, '🏠 ', famName || t('yourFamily'), ' · ', h('b', {}, code)) : '',
-      me.pin ? h('p', { class: 'profile-pin' }, '🔒 PIN ', h('b', {}, me.pin)) : '',
+      me.pin ? pinLine(me.pin) : '',
       h('div', { class: 'profile-actions' },
         action('✏️', t('editCharacter'), then(() => makeCharacter())),
         code ? action('🔗', t('inviteFamily'), then(() => inviteCard(code))) : '',
