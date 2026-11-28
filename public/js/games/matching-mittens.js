@@ -40,7 +40,7 @@ function mittenSVG(fill, dark, motif) {
     <div style="position:absolute;left:16%;top:6%;width:56%;height:68%;border-radius:48% 48% 22% 22% / 40% 40% 18% 18%;background:${knit};box-shadow:inset -5px -6px 0 rgba(0,0,0,.14), inset 4px 4px 0 rgba(255,255,255,.12)"></div>
     <div style="position:absolute;left:16%;top:47%;width:56%;height:9%;background:repeating-linear-gradient(135deg, rgba(255,255,255,.85) 0 4px, transparent 4px 8px);opacity:.75"></div>
     <div style="position:absolute;left:12%;top:70%;width:64%;height:24%;border-radius:10px;background:repeating-linear-gradient(90deg, #fffdf8 0 5px, #e3e9f2 5px 8px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.08), 0 3px 6px rgba(0,0,0,.25)"></div>
-    ${motif ? `<div style="position:absolute;left:16%;top:12%;width:56%;height:34%;display:grid;place-items:center;font-size:.32em;filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))">${motif}</div>` : ''}`;
+    ${motif ? `<div class="mm-motif" style="position:absolute;left:16%;top:12%;width:56%;height:34%;display:grid;place-items:center;font-size:.32em;filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))">${motif}</div>` : ''}`;
 }
 
 const BACK = mittenSVG('#efe6d6', '#cbbfa8', '<span style="opacity:.45;font-size:.8em">❄</span>');
@@ -167,6 +167,18 @@ export default {
       const deck = shuffle([...wools, ...wools]);
       cards = deck.map((w, i) => makeCard(w, i));
       layout();
+      // one pair on every board is knitted with a relative's face
+      const fam = api.family?.members || [];
+      if (fam.length) {
+        const m = fam[(board - 1) % fam.length];
+        cards.filter(c => c.data.wool === wools[0]).forEach(c => {
+          const spot = [...c.el.querySelectorAll('.mm-motif')].pop();
+          const face = api.family.avatar(m, Math.round(c.size * 0.34));
+          spot.replaceChildren(face);
+          spot.style.fontSize = '';
+          c.data.member = m;
+        });
+      }
       // mittens drop in onto the line one after another
       busy = true;
       // the first board is already hanging when the round starts
@@ -242,6 +254,7 @@ export default {
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 20;
       api.sfx.bonus();
       api.addPoints(helped ? 2 : 3, mx, my, helped ? undefined : '#ffd84d');
+      if (a.data.member) api.float(mx, my - 70, '🤗');
       api.goalStep();
       // the two mittens fly together, hug with a little heart, then hop into the basket
       [a, b].forEach((c, k) => {
@@ -294,6 +307,41 @@ export default {
 
     api.onMiss((x, y) => { api.ripple(x, y); api.sfx.tap(); api.sparkle(x, y, 4, ['#ffffff', '#dfe8ff']); });
 
+    // A cheer from a relative sends a golden mitten with their face drifting
+    // across the sky. Tap it and it finds a pair for you (+3 and a goal step).
+    const helpers = [];
+    api.family?.onCheer(m => {
+      const fromLeft = Math.random() < 0.5;
+      const g = api.sprite({ html: mittenSVG('#ffd84d', '#e0a520', ''), size: 92, x: fromLeft ? -50 : api.W + 50, y: api.H * rand(0.12, 0.5), z: 7, tap: useHelper });
+      g.el.style.filter = 'drop-shadow(0 0 16px rgba(255, 215, 90, .95))';
+      const face = api.family.avatar(m, 34);
+      Object.assign(face.style, { position: 'absolute', left: '22px', top: '14px' });
+      g.el.append(face);
+      g.data = { vx: (fromLeft ? 1 : -1) * rand(55, 75), by: g.y, ph: rand(0, 6) };
+      helpers.push(g);
+      api.sfx.bell();
+    });
+    function useHelper(g) {
+      helpers.splice(helpers.indexOf(g), 1);
+      api.sparkle(g.x, g.y, 16, ['#ffd84d', '#ffffff']);
+      api.sfx.giggle();
+      const pairOk = !busy && cards.some(c => !c.data.done && !c.data.flying);
+      const target = pairOk && cards.find(c => !c.data.done && !c.data.flying);
+      const twin = target && cards.find(c => c !== target && !c.data.done && !c.data.flying && c.data.wool === target.data.wool);
+      g.remove();
+      if (target && twin) {
+        closeOpen();
+        turn(target, true); turn(twin, true);
+        target.data.helped = twin.data.helped = false; // a gift from family counts as a perfect pair
+        open = [target, twin];
+        busy = true;
+        api.after(350, () => { busy = false; match(target, twin); });
+      } else {
+        api.addPoints(3, g.x, g.y, '#ffd84d');
+        api.goalStep();
+      }
+    }
+
     // Build the first board right away so it's on the line before the countdown.
     newBoard();
 
@@ -307,6 +355,13 @@ export default {
         if (p >= 1) { tweens.splice(i, 1); tw.done?.(); }
       }
       basket.scale += (1 - basket.scale) * Math.min(1, dt * 8);
+      for (let i = helpers.length - 1; i >= 0; i--) {
+        const g = helpers[i];
+        g.x += g.data.vx * dt;
+        g.y = g.data.by + Math.sin(t * 2 + g.data.ph) * 18;
+        g.rot = Math.sin(t * 3 + g.data.ph) * 0.2;
+        if (g.x < -80 || g.x > api.W + 80) { helpers.splice(i, 1); g.remove(); }
+      }
       for (const c of cards) {
         if (c.data.flying || c.data.done) continue;
         // mittens sway gently in the breeze; a helper twin wiggles

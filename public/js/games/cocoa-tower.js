@@ -84,7 +84,26 @@ export default {
     let mugX = 0, mugV = 0, phase = 0, wobble = 0;
     let caught = 0;
 
+    // A cheer from a relative puts their face on a big pink marshmallow: the
+    // next one under the cloud. It's worth 3 extra points and sits on the tower.
+    const faceQueue = [];
+    api.family?.onCheer(m => {
+      faceQueue.push(m);
+      api.sfx.bell();
+      if (held && !held.data.member) { held.remove(); held = newMallow(); held.scale = 0.3; }
+    });
+
     function newMallow() {
+      if (faceQueue.length) {
+        const m = faceQueue.shift();
+        const s = api.sprite({ html: MALLOW_HTML('#ff9ec4'), size: MALLOW_W, z: 5 });
+        const face = api.family.avatar(m, 34);
+        Object.assign(face.style, { position: 'absolute', left: (MALLOW_W - 34) / 2 + 'px', top: (MALLOW_W - 34) / 2 - 4 + 'px' });
+        s.el.append(face);
+        s.el.style.filter = 'drop-shadow(0 0 10px rgba(255, 150, 200, .9))';
+        s.data = { member: m };
+        return s;
+      }
       const star = caught > 0 && Math.random() < 0.15;
       const s = api.sprite(star
         ? { emoji: '⭐', size: 50, z: 5 }
@@ -139,7 +158,8 @@ export default {
         wobble = Math.max(wobble, 0.4);
         return;
       }
-      api.addPoints(perfect ? 2 : 1, s.x, s.y - 30, perfect ? '#ffd84d' : undefined);
+      if (s.data.member) { api.sfx.bonus(); api.float(s.x, s.y - 60, '💖'); }
+      api.addPoints((perfect ? 2 : 1) + (s.data.member ? 3 : 0), s.x, s.y - 30, perfect || s.data.member ? '#ffd84d' : undefined);
       s.scale = 1;
       s.data.squash = 1;
       tower.push({ s, off: clamp(off, -mugW() * 0.35, mugW() * 0.35) });
