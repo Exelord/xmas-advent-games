@@ -2,6 +2,7 @@
 // a bonus, then bulbs start flickering off again.
 import { h, pick, shuffle } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artURL } from '../art.js';
 
 const BULB_COLORS = ['#ff4d4d', '#ffd23f', '#4dd2ff', '#7cff6b', '#ff7ae0', '#ffa94d'];
 const ROWS = [[0.3, 2], [0.47, 3], [0.64, 4], [0.82, 5]];
@@ -32,7 +33,7 @@ export default {
       for (let i = 0; i < n; i++) {
         const u = n === 1 ? 0 : (i / (n - 1) - 0.5) * v * 0.78;
         const color = BULB_COLORS[ci++ % BULB_COLORS.length];
-        const b = api.sprite({ html: '<div class="bulb"></div>', size: 54, z: 4, tap: tapBulb });
+        const b = api.sprite({ html: `<div class="bulb"><img class="bulb-face" src="${artURL('faceSleepy')}" alt="" draggable="false"></div>`, size: 54, z: 4, tap: tapBulb });
         b.data = { u, v, color, on: false };
         bulbs.push(b);
       }
@@ -64,6 +65,8 @@ export default {
       const d = b.el.firstChild;
       d.style.background = b.data.on ? `radial-gradient(circle at 35% 30%, #fff 0 10%, ${b.data.color} 45%)` : 'radial-gradient(circle at 35% 30%, #888 0 8%, #3b3b4a 60%)';
       d.style.boxShadow = b.data.on ? `0 0 18px 6px ${b.data.color}` : 'inset 0 -4px 6px rgba(0,0,0,.4)';
+      const f = d.firstChild, want = b.data.on ? 'faceHappy' : 'faceSleepy';
+      if (f && f.dataset.k !== want) { f.dataset.k = want; f.src = artURL(want); f.style.opacity = b.data.on ? 1 : 0.55; }
     }
     bulbs.forEach(paint);
 

@@ -2,6 +2,7 @@
 // reindeer trots over to munch it. Golden apples are worth 5.
 import { rand } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artHTML } from '../art.js';
 
 export default {
   title: 'Feed the Reindeer',
@@ -20,7 +21,7 @@ export default {
       t.opacity = 0.9;
     }
 
-    const deer = api.sprite({ html: '<span style="display:inline-block;transition:transform .2s">🦌</span>', size: 96, x: api.W / 2, y: api.H * 0.62, z: 5, tap: tapDeer });
+    const deer = api.sprite({ html: `<span style="display:inline-block;transition:transform .2s;line-height:0">${artHTML('reindeer', 104)}</span>`, size: 96, x: api.W / 2, y: api.H * 0.62, z: 5, tap: tapDeer });
     const face = deer.el.firstChild;
     const target = { x: deer.x, y: deer.y };
     let munching = 0;

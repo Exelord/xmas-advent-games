@@ -1,6 +1,7 @@
 // Day 2: Bauble Pop. Baubles float up; tap to pop. Gold ones are worth 5.
 import { rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artURL } from '../art.js';
 
 const COLORS = ['#e63946', '#2a9d8f', '#457bf5', '#c056e0', '#ff8c42', '#3cc46b'];
 
@@ -11,6 +12,7 @@ export function baubleHTML(color, size) {
       background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.95) 0 8%, ${color} 30%, color-mix(in srgb, ${color} 60%, #000) 100%);
       box-shadow:inset 0 -6px 12px rgba(0,0,0,.25)"></div>
     <div style="position:absolute;left:12%;right:12%;top:52%;height:${size * 0.08}px;border-radius:4px;background:rgba(255,255,255,.35)"></div>
+    <img src="${artURL('faceHappy')}" alt="" draggable="false" style="position:absolute;left:22%;top:34%;width:56%;height:56%">
   </div>`;
 }
 

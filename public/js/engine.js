@@ -66,7 +66,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       this.el = h('div', { class: 'sprite emoji ' + cls });
       // emoji we have a storybook drawing for are drawn (art.js), the rest stay emoji
       const art = html == null ? artFor(emoji) : null;
-      if (art) { html = artHTML(art, size); this._shown = emoji; }
+      if (art) { html = artHTML(art, size * 1.15); this._shown = emoji; }
       if (html != null) this.el.innerHTML = html; else this.el.textContent = emoji;
       this.size = size;
       this.el.style.fontSize = size + 'px';
@@ -87,7 +87,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       if (this._shown === emoji) return this;
       this._shown = emoji;
       const art = artFor(emoji);
-      if (art) this.el.innerHTML = artHTML(art, this.size); else this.el.textContent = emoji;
+      if (art) this.el.innerHTML = artHTML(art, this.size * 1.15); else this.el.textContent = emoji;
       return this;
     }
     /** a happy squash and stretch, like jelly (on every tap) */

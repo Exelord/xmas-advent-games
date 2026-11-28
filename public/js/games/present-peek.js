@@ -3,6 +3,7 @@
 // notice each toy always comes in the same colour of wrapping.)
 import { h, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artHTML } from '../art.js';
 
 const TOYS = [
   { toy: '🧸', hue: 0 },     // red wrap
@@ -44,8 +45,9 @@ export default {
     let made = 0;
     function spawn(x, member = null) {
       const t = pick(TOYS);
-      const g = api.sprite({ emoji: '🎁', size: member ? 100 : 84, x: x ?? -50, y: beltY() - 50, z: 3, tap: open });
-      g.el.style.filter = member ? 'drop-shadow(0 0 14px #ffd84d)' : `hue-rotate(${t.hue}deg) drop-shadow(0 4px 3px rgba(0,0,0,.3))`;
+      const size = member ? 100 : 84;
+      const wrap = member ? 'prize4' : { 0: 'gift', 110: 'giftGreen', 200: 'giftBlue', 280: 'giftPurple' }[t.hue];
+      const g = api.sprite({ html: artHTML(wrap, size * 1.15), size, x: x ?? -50, y: beltY() - 50, z: 3, tap: open });
       g.data = { ...t, gift: !!member };
       // every third present carries a relative's face: a present from them (or for them)
       if (member || ++made % 3 === 0) api.family?.wear(g, member || undefined, { size: member ? 48 : 36, dy: 10 });

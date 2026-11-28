@@ -825,3 +825,4 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .art-img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
 .floater.drawn-float { line-height: 0; text-shadow: none; }
 .floater.drawn-float .art-img { width: 46px; height: 46px; display: block; }
+.bulb .bulb-face { position: absolute; left: 12%; top: 16%; width: 76%; height: 76%; pointer-events: none; }

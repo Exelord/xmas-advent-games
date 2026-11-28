@@ -2,6 +2,9 @@
 // 10 points and waddles off to make room for the next one.
 import { h, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artFor, artURL } from '../art.js';
+
+const drawnImg = (name, size) => h('img', { src: artURL(name), alt: '', draggable: 'false', style: { width: size + 'px', height: size + 'px', display: 'block' } });
 
 const HATS = ['🎩', '👒', '🧢', '👑', '🎓'];
 const SCARVES = ['#e63946', '#2a9d8f', '#457bf5', '#ff8c42', '#c056e0'];
@@ -78,7 +81,7 @@ export default {
           const face = h('div', { style: { position: 'absolute', left: '50%', bottom: y3 + 'px', width: b3 + 'px', height: b3 + 'px', marginLeft: -b3 / 2 + 'px', animation: 'pop .35s cubic-bezier(.2,1.6,.4,1)' } });
           const eye = l => h('div', { style: { position: 'absolute', top: '32%', left: l, width: '13%', height: '13%', borderRadius: '50%', background: '#1a1a1a' } });
           face.append(eye('28%'), eye('59%'));
-          face.append(h('div', { class: 'emoji', style: { position: 'absolute', top: '42%', left: '44%', fontSize: b3 * 0.32 + 'px', transform: 'rotate(-35deg)' } }, '🥕'));
+          face.append(h('div', { class: 'emoji', style: { position: 'absolute', top: '42%', left: '44%', fontSize: b3 * 0.32 + 'px', transform: 'rotate(-35deg)', lineHeight: 0 } }, drawnImg('nose', b3 * 0.36)));
           for (let i = 0; i < 5; i++) {
             const a = Math.PI * (0.2 + i * 0.15);
             face.append(h('div', { style: { position: 'absolute', left: 50 - Math.cos(a) * 22 - 3 + '%', top: 62 + Math.sin(a) * 10 + '%', width: '7%', height: '7%', borderRadius: '50%', background: '#333' } }));
@@ -87,7 +90,7 @@ export default {
           api.sfx.giggle();
           break;
         }
-        case 4: man.append(h('div', { class: 'emoji', style: { position: 'absolute', left: '50%', bottom: y3 + b3 * 0.72 + 'px', fontSize: b3 * 0.75 + 'px', transform: 'translateX(-50%)', animation: 'pop .35s cubic-bezier(.2,1.6,.4,1)' } }, pick(HATS)));
+        case 4: man.append(h('div', { class: 'emoji', style: { position: 'absolute', left: '50%', bottom: y3 + b3 * 0.72 + 'px', fontSize: b3 * 0.75 + 'px', transform: 'translateX(-50%)', animation: 'pop .35s cubic-bezier(.2,1.6,.4,1)', lineHeight: 0 } }, drawnImg(artFor(pick(HATS)), b3 * 0.8)));
           api.sfx.pop();
           break;
         case 5: {
