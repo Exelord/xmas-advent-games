@@ -1,11 +1,27 @@
-// Day 21: Ice Skater. You glide a figure-eight across a frozen pond at dusk.
-// Glowing marks wait on the ice; tap when you skate over one to twirl and
-// draw a frost flower. Your family skates on the pond with you, twirls when
-// you do, and spins with joy when they cheer you live.
+// Day 21: Ice Skater. Timing on a path. You glide a figure-eight across a
+// frozen pond at dusk. Glowing marks wait on the ice; tap when your blades are
+// over one to twirl and draw a frost flower. A tap right on the mark is a
+// "perfect" twirl (a bell, a star) and builds the combo; an early or late tap
+// inside the ring still twirls and counts for the goal, but starts the combo
+// again. Your family skates on the pond with you, twirls when you do, and
+// spins with joy when they cheer you live.
+// Rising challenge (after the present is open): you skate faster, the rings
+// and the perfect spot shrink, marks come closer together, double marks (two
+// rings) need two quick taps, and the figure changes: a trefoil (3 stars), a
+// four-leaf clover (4 stars) and a pretzel loop (5 stars).
 import { h, rand, pick, clamp } from '../fx.js';
+import { challenge } from '../challenge.js';
 import * as sc from '../scenes.js';
 import { avatar, randomCharacter } from '../character.js';
 import { artURL } from '../art.js';
+
+// The figures the skater carves, as functions of u in [0, 2π] giving x, y in [-1, 1].
+const SHAPES = [
+  u => [Math.sin(u), Math.sin(2 * u)],                                        // figure-eight
+  u => { const r = Math.cos(1.5 * u); return [r * Math.sin(u / 2), -r * Math.cos(u / 2)]; }, // trefoil
+  u => { const r = Math.cos(2 * u); return [r * Math.cos(u), r * Math.sin(u)]; },            // four-leaf clover
+  u => [Math.sin(3 * u), Math.sin(2 * u)],                                    // pretzel loop
+];
 
 /** Who skates with you: relatives playing this door right now first, then the rest of the family. */
 function skatingFriends(api, n) {
@@ -21,6 +37,7 @@ export default {
   music: 'holly',
   setup(api) {
     const stage = api.stage;
+    const ch = challenge(api, { per: 5, onLevel: lv => changeShape(ch.pick([0, 0, 1, 2, 3])) });
     const dpr = Math.min(1.25, window.devicePixelRatio || 1); // soft scenery: no need for full retina
     const layer = (style, ...kids) => { const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', ...style } }, ...kids); stage.append(el); return el; };
 
@@ -72,11 +89,10 @@ export default {
 
     // ---------------------------------------------------------------- the path
     // A figure-eight around the pond, sampled so the skater moves at an even pace.
-    let path = [], total = 1, cx = 0, cy = 0, rx = 0, ry = 0, portrait = false;
+    let path = [], total = 1, cx = 0, cy = 0, rx = 0, ry = 0, portrait = false, shape = 0;
     function pointAt(u) {
-      return portrait
-        ? { x: cx + rx * Math.sin(2 * u), y: cy + ry * Math.sin(u) }
-        : { x: cx + rx * Math.sin(u), y: cy + ry * Math.sin(2 * u) };
+      const [X, Y] = SHAPES[shape](u);
+      return portrait ? { x: cx + rx * Y, y: cy + ry * X } : { x: cx + rx * X, y: cy + ry * Y };
     }
     function buildPath() {
       path = [];
@@ -189,23 +205,30 @@ export default {
     let pos = 0;           // skater's distance along the path (px)
     const marks = [];
     let lastMarkL = 0;
-    let combo = 0;
     let twirls = 0;
-    const speed = () => (150 + 95 * api.progress) * clamp(Math.min(api.W, api.H) / 560, 0.75, 1.15);
-    const HIT = () => clamp(SIZE() * 0.95, 58, 78);   // px between skater and mark that still counts
-    const PERFECT = 22;
+    // level 1 (until the present is open) stays gentle: no speeding up with the clock
+    const speed = () => 150 * ch.speed * (api.goalDone ? 1 + 0.12 * api.progress : 1) * clamp(Math.min(api.W, api.H) / 560, 0.75, 1.15);
+    // px between the skater's blades and a mark that still counts, and the perfect spot
+    const HIT = () => clamp(SIZE() * 0.95, 58, 78) * ch.pick([1, 0.9, 0.8, 0.7, 0.62]);
+    const PERFECT = () => ch.pick([24, 20, 17, 14, 12]);
 
-    function addMark(L, gold = false, from = null) {
+    function addMark(L, gold = false, from = null, need = 1) {
       const size = 74;
       const s = api.sprite({ html: '', size, z: 4 });
       const glow = h('div', { style: { position: 'absolute', inset: '14%', borderRadius: '50%', background: gold ? 'radial-gradient(circle, #fff7c2, #ffd23f 45%, rgba(255, 190, 40, 0) 72%)' : 'radial-gradient(circle, #ffffff, #bfe8ff 40%, rgba(120, 200, 255, 0) 72%)', animation: 'flicker 1.2s ease-in-out infinite' } });
       const ring = h('div', { style: { position: 'absolute', inset: 0, borderRadius: '50%', border: `3px solid ${gold ? '#ffe27a' : '#ffffff'}`, boxShadow: `0 0 12px ${gold ? '#ffd23f' : '#9fd8ff'}` } });
       const icon = h('div', { class: 'emoji', style: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: '30px' } }, from ? faceOf(from, 40) : gold ? '❄️' : '✨');
       s.el.append(glow, ring, icon);
+      // a double mark: a second ring inside, two quick taps
+      let ring2 = null;
+      if (need > 1) {
+        ring2 = h('div', { style: { position: 'absolute', inset: '16%', borderRadius: '50%', border: '3px solid #ffb3e6', boxShadow: '0 0 10px #ff9ad5' } });
+        s.el.append(ring2);
+      }
       const p = at(L);
       s.x = p.x; s.y = p.y; s.scale = 0;
       s.data = { ring, gold };
-      const m = { s, L, gold, age: 0 };
+      const m = { s, L, gold, age: 0, need, taps: 0, best: Infinity, ring2 };
       marks.push(m);
       marks.sort((a, b) => a.L - b.L);
       if (!from) lastMarkL = L;
@@ -213,7 +236,7 @@ export default {
     }
 
     function nextGap() {
-      const secs = rand(2.1, 2.6) - api.progress * 0.9;
+      const secs = api.goalDone ? ch.pick([2.2, 1.9, 1.65, 1.45, 1.3]) + rand(-0.2, 0.25) : rand(1.8, 2.3);
       return speed() * secs;
     }
     function fillMarks() {
@@ -225,7 +248,8 @@ export default {
           if (!marks.some(m => Math.hypot(m.s.x - p.x, m.s.y - p.y) < 110)) break;
           L += 60;
         }
-        addMark(L, api.time > 4 && Math.random() < 0.12);
+        const dbl = ch.level >= 2 && Math.random() < ch.pick([0, 0.25, 0.3, 0.35, 0.4]);
+        addMark(L, !dbl && api.time > 4 && Math.random() < 0.12, null, dbl ? 2 : 1);
       }
     }
 
@@ -260,16 +284,20 @@ export default {
       g.restore();
     }
 
+    // perfect: points × level × combo, and the combo grows; early or late: a
+    // twirl all the same (it counts for the goal) but the combo starts again
     function twirl(m, dist) {
       removeMark(m, true);
       twirls++;
-      combo++;
-      const perfect = dist < PERFECT;
-      const pts = m.gold ? 5 : perfect ? 3 : 1;
-      twirlSprite(skater, combo % 5 === 0);
+      const perfect = dist < PERFECT();
+      const dbl = m.need > 1;
+      const base = m.gold ? 5 : dbl ? 4 : 3;
+      if (perfect) ch.hit(base, m.s.x, m.s.y - 30, m.gold ? '#ffd23f' : '#bfe8ff');
+      else { ch.miss(); api.addPoints(m.gold || dbl ? 2 : 1, m.s.x, m.s.y - 30); }
+      const combo = perfect ? ch.combo : 0;
+      twirlSprite(skater, dbl || (combo && combo % 5 === 0));
       api.sfx.whoosh();
       if (m.gold) api.sfx.bonus(); else if (perfect) api.sfx.bell(); else api.sfx.chime();
-      api.addPoints(pts, m.s.x, m.s.y - 30, m.gold ? '#ffd23f' : perfect ? '#bfe8ff' : undefined);
       if (perfect && !m.gold) api.float(m.s.x, m.s.y - 70, '🌟');
       api.sparkle(skater.x, skater.y, 14, m.gold ? ['#ffd23f', '#fff6c8', '#ffffff'] : ['#ffffff', '#bfe8ff', '#9fd8ff', '#ffd6f0']);
       frostFlower(m.s.x, m.s.y, m.gold);
@@ -280,8 +308,8 @@ export default {
         twirlSprite(f.s);
         if (Math.random() < 0.5) bubble(f.s, pick(['❤️', '😄', '✨', '👏']));
       }
-      // five in a row: everyone on the pond spins together
-      if (combo % 5 === 0) {
+      // five perfect in a row: everyone on the pond spins together
+      if (combo && combo % 5 === 0) {
         api.after(250, () => {
           api.sfx.win();
           api.addPoints(5, skater.x, skater.y - 60, '#ff9ad5');
@@ -299,14 +327,57 @@ export default {
         const d = Math.hypot(m.s.x - feet.x, m.s.y - feet.y);
         if (d < bd) { bd = d; best = m; }
       }
-      if (best && bd <= HIT()) twirl(best, bd);
-      else {
+      if (best && bd <= HIT()) {
+        best.best = Math.min(best.best, bd);
+        if (++best.taps < best.need) {
+          // first ring of a double mark: a quick hop, tap again!
+          api.sfx.chime();
+          best.ring2?.remove();
+          best.ring2 = null;
+          skater.scale = 1.15;
+          api.sparkle(best.s.x, best.s.y, 6, ['#ffb3e6', '#ffffff']);
+        } else twirl(best, best.best);
+      } else {
+        ch.miss();
         api.sfx.tap();
         api.sparkle(x, y, 5, ['#ffffff', '#cfeaff']);
         skater.scale = Math.max(skater.scale, 1.08);
       }
       return true;
     });
+
+    // a new figure for the next level: the skater carries on from where they are
+    function changeShape(next) {
+      if (next === shape) return;
+      const here = at(pos);
+      shape = next;
+      buildPath();
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < path.length; i++) {
+        const d = Math.hypot(path[i].x - here.x, path[i].y - here.y);
+        if (d < bd) { bd = d; bi = i; }
+      }
+      pos = path[bi].L;
+      prev = at(pos);
+      while (marks.length) removeMark(marks[0], false);
+      lastMarkL = pos + speed() * 0.6;
+      g.clearRect(0, 0, api.W, api.H);
+      api.sfx.whoosh();
+      twirlSprite(skater, true);
+      api.sparkle(skater.x, skater.y, 16, ['#ffffff', '#bfe8ff', '#ffd6f0']);
+      friends.forEach((f, i) => api.after(i * 120, () => twirlSprite(f.s, true)));
+    }
+
+    // play-test bot: tap when the blades are right over the next mark
+    api.bot = () => {
+      const sp = speed();
+      const m = marks.find(k => k.L - pos > -HIT() * 0.5);
+      if (!m) return null;
+      const ahead = m.L - pos - sp * 0.02;
+      const P = PERFECT();
+      if (m.need > 1 && m.taps === 0) return ahead < P * 0.9 && ahead > -P * 0.2 ? { x: skater.x, y: skater.y, hold: 20, wait: 0 } : null;
+      return Math.abs(ahead) < P * 0.45 ? { x: skater.x, y: skater.y, hold: 30, wait: 120 } : null;
+    };
 
     // ---------------------------------------------------------------- start
     layout();
@@ -377,7 +448,11 @@ export default {
         const ring = clamp(ahead / (sp * 1.2), 0, 1);
         m.s.data.ring.style.transform = `scale(${1 + ring * 0.9})`;
         m.s.data.ring.style.opacity = 0.4 + (1 - ring) * 0.6;
-        if (ahead < -HIT()) { combo = 0; removeMark(m, false); }
+        if (ahead < -HIT()) {
+          // a double mark with one tap still twirls (late), a missed mark just melts
+          if (m.taps > 0) twirl(m, Infinity);
+          else { ch.miss(); removeMark(m, false); }
+        }
       }
       for (let i = fading.length - 1; i >= 0; i--) {
         const s = fading[i];
