@@ -10,6 +10,9 @@ import * as store from './store.js';
 import * as net from './net.js';
 import { t } from './i18n.js';
 
+/** replaceChildren that skips null/false (optional parts of a card) */
+const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
+
 /**
  * A big keypad with 4 dots. Calls onFull(pin) when 4 digits are in, and that
  * returns (or resolves to) true to accept, or false to shake and start over.
@@ -61,14 +64,14 @@ export function askSetPin(onDone, { canSkip = false } = {}) {
   const finish = () => { overlay.remove(); onDone?.(); };
 
   function first() {
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🔒')),
       h('p', {}, t('pinPick')),
       pinPad(pin => { second(pin); return true; }),
       canSkip ? h('button', { class: 'small-link', onclick: finish }, t('later')) : null);
   }
   function second(firstPin) {
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🔁')),
       h('p', {}, t('pinAgain')),
       pinPad(async pin => {
@@ -76,7 +79,7 @@ export function askSetPin(onDone, { canSkip = false } = {}) {
         store.setPin(pin);
         sfx.bonus();
         if (net.familyCode()) await net.syncPlayer().catch(() => {});
-        card.replaceChildren(
+        fill(card, 
           h('div', { class: 'big-icon emoji' }, '🔐✨'),
           h('p', {}, t('pinSaved', { pin })),
           h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('ok'), onclick: finish }, '👍')));
@@ -97,7 +100,7 @@ export function thatsMe(card, code, members, { onDone, onBack }) {
   const pick = m => {
     sfx.tap();
     const msg = h('p', {}, t('pinType'));
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'pin-head' }, avatar(m, 96)),
       m.name ? h('h2', {}, m.name) : null,
       msg,
@@ -118,7 +121,7 @@ export function thatsMe(card, code, members, { onDone, onBack }) {
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick: list }, '↩️')));
   };
   const list = () => {
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'big-icon emoji', style: { fontSize: '56px' } }, '🔑'),
       h('p', {}, t('whichOne')),
       h('div', { class: 'join-faces' }, ...members.map(m => {
@@ -138,7 +141,7 @@ export function confirmLogout() {
   const bye = () => { net.logout(); location.href = location.pathname; };
   const back = h('button', { class: 'big-btn emoji', 'aria-label': t('stay'), onclick: () => overlay.remove() }, '↩️');
   if (me && !me.pin && net.familyCode()) {
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'pin-head' }, avatar(me, 72), h('span', { class: 'emoji pin-lock' }, '⚠️')),
       h('p', {}, t('noPinWarn')),
       h('div', { class: 'btn-row' },
@@ -147,7 +150,7 @@ export function confirmLogout() {
       h('button', { class: 'small-link', onclick: () => overlay.remove() }, t('stay')));
   } else {
     const code = net.familyCode();
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🚪')),
       h('p', {}, code
         ? t('logOutAsk', { code })
@@ -165,7 +168,7 @@ export function confirmReset(onDone) {
   const msg = h('p', {}, t('resetAsk'));
   const done = () => {
     sfx.whoosh();
-    card.replaceChildren(h('div', { class: 'big-icon emoji' }, '✨'),
+    fill(card, h('div', { class: 'big-icon emoji' }, '✨'),
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('ok'), onclick: () => { overlay.remove(); onDone?.(); } }, '👍')));
   };
   const fail = e => e.status === 429 ? t('pinTooMany')
@@ -174,7 +177,7 @@ export function confirmReset(onDone) {
   const cancel = h('button', { class: 'big-btn emoji', 'aria-label': t('keepProgress'), onclick: () => overlay.remove() }, '↩️');
   if (me?.pin && net.familyCode()) {
     msg.textContent += ' ' + t('pinConfirm');
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'pin-head' }, avatar(me, 72), h('span', { class: 'emoji pin-lock' }, '🗑️')),
       msg,
       pinPad(async pin => {
@@ -182,7 +185,7 @@ export function confirmReset(onDone) {
       }),
       h('div', { class: 'btn-row' }, cancel));
   } else {
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🗑️')),
       msg,
       h('div', { class: 'btn-row' }, cancel,

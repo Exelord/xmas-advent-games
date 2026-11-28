@@ -208,6 +208,6 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
       nameInput,
       h('div', { class: 'btn-row' }, cancel, ok)));
   document.body.append(overlay);
-  redraw(false);
+  paintLang();
   return overlay;
 }

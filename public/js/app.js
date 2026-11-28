@@ -10,6 +10,9 @@ import { createFamily } from './family.js';
 import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLogout, confirmReset } from './pin.js';
 import { t, gameTitle, nextLang, toggleLang, onLangChange } from './i18n.js';
+
+/** replaceChildren that skips null/false (optional parts of a card) */
+const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -274,12 +277,13 @@ function familyOnboarding(code = null, { switching = false } = {}) {
   }
 
   function home() {
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '👨‍👩‍👧‍👦'),
       h('div', { class: 'btn-row' },
         h('button', { class: 'big-btn emoji', 'aria-label': t('startFamily'), onclick: create }, '🏠✨'),
         h('button', { class: 'big-btn blue emoji', 'aria-label': t('joinCode'), onclick: () => typeCode() }, '🔗')),
-      switching ? h('div', { class: 'btn-row' }, backBtn(close)) : null);
+      switching ? h('div', { class: 'btn-row' }, backBtn(close)) : null,
+      switching ? null : h('button', { class: 'small-link', lang: nextLang().code, onclick: () => { sfx.tap(); toggleLang(); home(); } }, nextLang().name));
   }
 
   async function create() {
@@ -289,7 +293,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
       go.disabled = true;
       const familyName = name.value;
       profile([], async () => {
-        card.replaceChildren(h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+        fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
         try {
           const f = await net.createFamily(familyName);
           sfx.bonus();
@@ -300,7 +304,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
         }
       });
     } }, '✅');
-    card.replaceChildren(h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🏠✨'), name,
+    fill(card, h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🏠✨'), name,
       h('div', { class: 'btn-row' }, backBtn(home), go));
   }
 
@@ -309,18 +313,18 @@ function familyOnboarding(code = null, { switching = false } = {}) {
     const input = h('input', { class: 'name-input code-input', maxlength: 12, placeholder: 'ABC123', autocomplete: 'off', autocapitalize: 'characters' });
     const go = h('button', { class: 'big-btn emoji', 'aria-label': t('join'), onclick: () => preview(input.value.toUpperCase().replace(/[^A-Z0-9]/g, '')) }, '✅');
     input.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
-    card.replaceChildren(h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🔗'), input,
+    fill(card, h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🔗'), input,
       h('div', { class: 'btn-row' }, backBtn(home), go));
     setTimeout(() => input.focus(), 50);
   }
 
   async function preview(c) {
     if (!c) return;
-    card.replaceChildren(h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+    fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
     let f;
     try { f = await net.peekFamily(c); } catch (e) {
       if (e.status === 404) {
-        card.replaceChildren(h('div', { class: 'big-icon emoji' }, '🤔'), h('p', {}, t('codeNotFound')),
+        fill(card, h('div', { class: 'big-icon emoji' }, '🤔'), h('p', {}, t('codeNotFound')),
           h('div', { class: 'btn-row' }, backBtn(home)));
       } else offline();
       return;
@@ -328,7 +332,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
     if (c === net.familyCode() && store.player()) return close();   // already here
     const others = f.members.filter(m => m.id !== store.player()?.id);
     const join = () => profile(others, async () => {
-      card.replaceChildren(h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+      fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
       try { await net.joinFamily(c); sfx.bonus(); celebrate('confetti', 2000); close(); } catch (e) {
         if (e.status !== 409) return offline();
         // my face is already someone else's in this family: pick another, then join
@@ -341,7 +345,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
       onDone: () => { celebrate('confetti', 2000); close(); },
       onBack: () => preview(c),
     });
-    card.replaceChildren(
+    fill(card, 
       h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, '🏠'),
       f.family.name ? h('h2', {}, f.family.name) : null,
       h('div', { class: 'join-faces' }, ...f.members.map(m => avatar(m, 64))),
@@ -352,7 +356,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
   }
 
   function offline() {
-    card.replaceChildren(h('div', { class: 'big-icon emoji' }, '📡'), h('p', {}, t('offline')),
+    fill(card, h('div', { class: 'big-icon emoji' }, '📡'), h('p', {}, t('offline')),
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('tryAgain'), onclick: home }, '🔄')));
   }
 
