@@ -5,6 +5,7 @@
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { avatar, randomCharacter } from '../character.js';
+import { artURL } from '../art.js';
 
 /** Who skates with you: relatives playing this door right now first, then the rest of the family. */
 function skatingFriends(api, n) {
@@ -29,7 +30,7 @@ export default {
     const duskGlow = layer({ left: '-10%', right: '-10%', height: '30%', zIndex: 0, background: 'radial-gradient(ellipse 60% 100% at 50% 100%, rgba(255, 170, 190, .45), transparent 70%)' });
     const hills = layer({ left: '-5%', right: '-5%', height: '12%', zIndex: 0, background: 'linear-gradient(180deg, #e9f0ff, #c9d8f0)', borderRadius: '50% 50% 0 0 / 100% 100% 0 0', opacity: 0.9 });
     const forest = layer({ left: 0, right: 0, height: '60px', zIndex: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: '42px', filter: 'saturate(.6) brightness(.8)' });
-    for (let i = 0; i < 14; i++) forest.append(h('span', { class: 'emoji', style: { fontSize: rand(30, 50) + 'px', marginBottom: rand(-6, 4) + 'px' } }, '🌲'));
+    for (let i = 0; i < 14; i++) { const t = rand(34, 56); forest.append(h('img', { src: artURL('tree'), alt: '', draggable: 'false', style: { width: t + 'px', height: t + 'px', marginBottom: rand(-6, 4) + 'px' } })); }
     const cottages = layer({ left: '6%', height: '40px', zIndex: 0, display: 'flex', gap: '30px', alignItems: 'flex-end' });
     for (let i = 0; i < 2; i++) {
       const c = h('div', { style: { position: 'relative', width: '38px', height: '26px', background: '#3a2a3e', borderRadius: '2px' } });
@@ -136,7 +137,7 @@ export default {
       const body = h('div', { style: { position: 'relative', width: size + 'px', height: size + 'px', transition: 'transform .15s' } });
       const av = faceOf(ch, size * 0.8);
       Object.assign(av.style, { position: 'absolute', left: size * 0.1 + 'px', top: 0 });
-      body.append(av, h('div', { class: 'emoji', style: { position: 'absolute', left: 0, right: 0, bottom: -size * 0.12 + 'px', textAlign: 'center', fontSize: size * 0.34 + 'px' } }, '⛸️'));
+      body.append(av, h('img', { src: artURL('skate'), alt: '', draggable: 'false', style: { position: 'absolute', left: '50%', bottom: -size * 0.14 + 'px', width: size * 0.4 + 'px', height: size * 0.4 + 'px', transform: 'translateX(-50%)' } }));
       s.el.append(body);
       s.data = { body, spin: 0 };
       return s;
