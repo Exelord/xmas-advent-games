@@ -5,7 +5,8 @@ import { unlock, startMusic, stopMusic } from './audio.js';
 import { runGame } from './engine.js';
 import { GAME_FILES, loadGames, gameFor } from './games/index.js';
 import { avatar, randomCharacter } from './character.js';
-import { getCrowd, createCrowd } from './social.js';
+import { createCrowd } from './social.js';
+import { createFamily } from './family.js';
 
 const app = document.getElementById('app');
 const day = Number(new URLSearchParams(location.search).get('day')) || 1;
@@ -25,16 +26,27 @@ async function play() {
   if (!game) return picker(`No game file yet for day ${day} (expected js/games/${GAME_FILES[day]}).`);
   const screen = h('div', { class: 'screen with-crowd' });
   app.replaceChildren(screen);
-  const crowd = createCrowd(avatar, getCrowd(5));
+  // stand-in relatives who send a cheer every few seconds, so you can test api.family.onCheer
+  const family = createFamily(day, { live: false });
+  const crowd = createCrowd(avatar, family.members);
+  const fakeCheers = setInterval(() => {
+    const ms = family.members;
+    const m = ms[Math.floor(Math.random() * ms.length)];
+    const e = ['👏', '❤️', '🎉', '🤗'][Math.floor(Math.random() * 4)];
+    crowd.react(m.id, e);
+    family._cheer(m.id, e);
+  }, 7000);
   const g = fast ? { ...game, duration: 15 } : game;
   if (game.music) startMusic(game.music, { quiet: true });
   runGame(g, screen, {
+    family,
     footer: crowd.el,
     badge: h('div', { class: 'game-me' }, avatar(randomCharacter(), 50)),
     onPoints: n => crowd.cheer(n >= 5),
     onGoal: () => crowd.cheer(true),
-    onQuit: () => { stopMusic(); picker(); },
+    onQuit: () => { clearInterval(fakeCheers); stopMusic(); picker(); },
     onFinish: (points, done) => {
+      clearInterval(fakeCheers);
       console.log('[game-lab]', { day, points, done });
       document.body.append(h('div', { class: 'overlay' }, h('div', { class: 'card' },
         h('div', { class: 'big-icon emoji' }, done ? '🎁' : '🔁'), h('div', { class: 'result-points' }, '⭐ ' + points),

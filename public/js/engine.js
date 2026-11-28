@@ -12,7 +12,7 @@ import { sfx } from './audio.js';
 
 const SLOP = 28; // extra px around every target: near misses count
 
-export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, footer, badge }) {
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, footer, badge, family }) {
   const duration = (game.duration ?? 45) * 1000;
   const goal = game.goal || { n: 10, icon: '⭐' };
   let goalCount = 0;
@@ -103,6 +103,8 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
     /** 0 at the start of the round, 1 at the end */
     get progress() { return Math.min(1, clock / duration); },
     get running() { return running; },
+    /** the family: faces, live cheers, who else is playing this door (see family.js) */
+    family,
     sfx,
     sprite(opts) { return new Sprite(opts); },
     /** every frame: fn(dtSeconds) */
@@ -241,6 +243,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
     finished = true;
     running = false;
     cleanup();
+    endHandlers.forEach(fn => fn());
     onQuit();
   }
 
