@@ -756,6 +756,27 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .walker .avatar { border-radius: 50%; box-shadow: 0 0 0 3px #fff8e6; }
 .stop.right .walker { right: auto; left: -16px; }
 .stop.mid .walker { right: 6%; bottom: -18px; }
+/* Pip, Moss and Spark on the road by today's door, waiting for the next one.
+   They move only while on screen (.on), with transforms only. */
+.party { position: absolute; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; visibility: hidden; }
+.party.placed { visibility: visible; }
+.party-pals { display: flex; align-items: flex-end; }
+.party .pal { display: block; }
+.party .pal .icon { display: block; width: 46px; height: 46px; }
+.party .pal-spark .icon { width: 32px; height: 32px; margin: 0 0 24px -4px; }
+.party-wait { display: flex; align-items: center; gap: 5px; white-space: nowrap; padding: 5px 11px 5px 7px; border-radius: 999px; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); box-shadow: 0 2px 0 rgba(30, 40, 80, .18); font-size: 13px; font-weight: 800; }
+.party-wait .icon { width: 18px; height: 18px; }
+.party.on .pal-pip .icon { transform-origin: 50% 100%; animation: pal-wave 2.6s ease-in-out infinite; }
+.party.on .pal-moss .icon { animation: pal-bob 2.2s ease-in-out infinite; }
+.party.on .pal-spark .icon { animation: pal-twinkle 1.8s ease-in-out infinite; }
+/* the first time: they come down the road from today's door, a wobble at every step */
+.party.walk .pal { animation: pal-walk 2.6s cubic-bezier(.3, .6, .4, 1) both; }
+@keyframes pal-walk { 0% { transform: translateY(-80px); opacity: 0; } 12% { opacity: 1; } 25% { transform: translate(-4px, -58px) rotate(-6deg); } 40% { transform: translate(3px, -40px) rotate(6deg); } 55% { transform: translate(-3px, -24px) rotate(-5deg); } 70% { transform: translate(2px, -10px) rotate(4deg); } 85% { transform: translateY(-4px); } 100% { transform: none; } }
+@keyframes pal-wave { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-9deg); } 80% { transform: rotate(7deg); } 90% { transform: rotate(-5deg); } }
+@keyframes pal-bob { 50% { transform: translateY(-3px); } }
+@keyframes pal-twinkle { 50% { transform: translateY(-4px) scale(1.12) rotate(10deg); } }
+@media (prefers-reduced-motion: reduce) { .party .pal, .party .pal .icon { animation: none !important; } }
+
 /* little friends along the path: lamps, a snowman, a bunny, a fox... */
 .trail-deco { position: absolute; z-index: 0; bottom: -88px; width: 104px; height: 87px; pointer-events: none; }
 .trail-deco svg { width: 100%; height: 100%; display: block; overflow: visible; }
