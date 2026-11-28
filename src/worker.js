@@ -10,8 +10,9 @@
 //   GET  /api/top                      global top players this season
 //   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
 //
-// Scores only count while the game's door is the newest one: from 18:00 CET on
-// its day until the next door opens. The server checks this, not just the browser.
+// A door's present (and family goals) only count while it is the newest door:
+// from 18:00 CET on its day until the next door opens. Points count any time
+// after the door opens. The server checks this, not just the browser.
 
 import { DurableObject } from 'cloudflare:workers';
 
@@ -237,8 +238,11 @@ async function handleApi(req, env, url) {
     const nowUtc = Date.now();
     const season = seasonOf(new Date(nowUtc));
     const opens = doorOpens(season, day);
-    const counted = nowUtc >= opens && nowUtc < opens + DAY_MS;
-    const done = body.done ? 1 : 0;
+    // points count whenever the door is open; the present (and family goals)
+    // only during the door's own 24 hours, before the next door opens
+    const counted = nowUtc >= opens;
+    const onTime = counted && nowUtc < opens + DAY_MS;
+    const done = body.done && onTime ? 1 : 0;
     let best = null, isDone = false;
     if (counted) {
       await env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, done, plays, updated) VALUES (?, ?, ?, ?, ?, 1, ?)
@@ -249,8 +253,8 @@ async function handleApi(req, env, url) {
       isDone = !!row?.done;
     }
     await env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(Date.now(), p.id).run();
-    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!done, counted, best, isDone });
-    return json({ counted, best, done: isDone, season });
+    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!body.done, counted, onTime, best, isDone });
+    return json({ counted, onTime, best, done: isDone, season });
   }
 
   // ---- hugs (kept for when the other person comes online)
@@ -312,7 +316,9 @@ export default {
  * Messages to clients:
  *   { type: 'presence', online: [{ id, state, day, score }] }
  *   { type: 'cheer', from, to, emoji }
- *   { type: 'scored', from, day, points, done, counted, best, isDone }
+ *   { type: 'scored', from, day, points, done, counted, onTime, best, isDone }
+ *     counted: the points count (door open); onTime: within the door's 24 hours,
+ *     so presents and family goals count; isDone: the present is opened
  *   { type: 'members' }     (someone joined or changed their character)
  */
 export class FamilyRoom extends DurableObject {

@@ -3,11 +3,10 @@
 // Rules:
 //  - Door N opens on December N at 18:00 CET (17:00 UTC), the same moment for
 //    the whole family wherever they live.
-//  - A round "counts" while its door is the newest one: from 18:00 CET on its
-//    day until the next door opens 24 hours later. The best counted round is
-//    kept (not the sum). The server checks this too.
-//  - Replays on later days are "just for fun": we remember the best fun score
-//    but it never adds to the total.
+//  - Reaching a game's goal opens its present only while its door is the
+//    newest one: from 18:00 CET on its day until the next door opens.
+//  - Points count whenever the door is open (also later); the best round is
+//    kept (not the sum). The server checks both.
 
 import { isPreview, previewDate } from './preview.js';
 import * as profiles from './profiles.js';
@@ -161,17 +160,20 @@ export function dayRecord(day) {
 export function recordRound(day, points, done) {
   const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
   r.plays++;
-  const counted = isScoringDay(day);
+  // points count once the door is open; the present only in its own 24 hours
+  const onTime = isScoringDay(day);
+  const counted = isUnlocked(day);
   let newBest = false, opened = false;
   if (counted) {
-    if (done && !r.done) { r.done = true; opened = true; }
+    if (onTime && done && !r.done) { r.done = true; opened = true; }
+    if (!onTime && done) r.funDone = true;
     if (r.best === null || points > r.best) { r.best = points; newBest = true; }
   } else {
     if (done) r.funDone = true;
     if (r.fun === null || points > r.fun) { r.fun = points; newBest = true; }
   }
   save();
-  return { counted, opened, newBest, best: r.best, done: r.done };
+  return { counted, onTime, opened, newBest, best: r.best, done: r.done };
 }
 
 /** Presents opened (goals reached on their own day). */

@@ -525,7 +525,8 @@ function showResult(day, game, points, done) {
     : h('div', { class: 'result-present not-yet' }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji lockline' }, '🔁'));
 
   const note = h('div', { class: 'result-note' });
-  if (done && res.counted) note.append(h('span', { class: 'tag' }, '✅ ', res.opened ? t('presentOpened') : t('alreadyOpen')));
+  if (done && res.onTime) note.append(h('span', { class: 'tag' }, '✅ ', res.opened ? t('presentOpened') : t('alreadyOpen')));
+  else if (done && res.counted) note.append(h('span', { class: 'tag fun' }, '⏰ ' + t('latePoints')));
   else if (done) note.append(h('span', { class: 'tag fun' }, '🎈 ' + t('justForFun')));
   else note.append(h('span', { class: 'tag fun' }, '🔁 ', t('soClose')));
 
@@ -723,7 +724,7 @@ net.on('scored', msg => {
   if (!m || msg.from === store.player()?.id) return;
   const g = gameFor(msg.day);
   if (view === 'game') { crowd?.react(m.id, '🎉'); return; }
-  if (msg.done && msg.counted) toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('span', { class: 'emoji big' }, '🎁'));
+  if (msg.done && msg.onTime) toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('span', { class: 'emoji big' }, '🎁'));
   else toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('b', {}, '⭐ ' + msg.points));
   sfx.chime();
 });
