@@ -116,8 +116,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 }
 .fam-member { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 70px; transition: transform .12s; }
 .fam-member:active { transform: scale(.92); }
-.fam-member .avatar { border-radius: 50%; box-shadow: 0 0 0 3px rgba(246, 236, 214, .25); filter: grayscale(.6) brightness(.75); }
-.fam-member.online .avatar { filter: none; box-shadow: 0 0 0 3px var(--lamp), 0 0 18px 2px rgba(255, 210, 122, .45); }
+.fam-member .avatar { border-radius: 50%; box-shadow: 0 0 0 3px rgba(246, 236, 214, .25); opacity: .6; }
+.fam-member.online .avatar { opacity: 1; box-shadow: 0 0 0 3px var(--lamp), 0 0 18px 2px rgba(255, 210, 122, .45); }
 .fam-member.online::after {
   content: ""; position: absolute; top: 2px; right: 6px; width: 14px; height: 14px; border-radius: 50%;
   background: #4fd18b; border: 3px solid var(--night);
@@ -197,7 +197,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door:has(.ribbon) .num { background: rgba(0,0,0,.3); border-radius: 50%; min-width: 1.5em; line-height: 1.5em; text-align: center; }
 
 /* a faint picture of what is behind the door */
-.door .hint { position: absolute; right: 7%; bottom: 6%; font-size: clamp(16px, 4.6vw, 26px); opacity: .5; filter: saturate(.7); pointer-events: none; }
+.door .hint { position: absolute; right: 7%; bottom: 6%; font-size: clamp(16px, 4.6vw, 26px); opacity: .5; pointer-events: none; }
 .door.locked .hint { display: none; }
 
 
@@ -221,7 +221,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door.eve .num { font-size: clamp(56px, 16vw, 96px); color: #5a2d00; text-shadow: 0 2px 0 #fff4c4; background: none; }
 .door.eve .ribbon::before, .door.eve .ribbon::after { width: 30px; height: 20px; border-width: 6px; top: -6px; }
 .door.eve .hint { font-size: clamp(30px, 8vw, 48px); opacity: .9; filter: none; right: 7%; }
-.door.eve.locked { filter: saturate(.8) brightness(.9); }
+.door.eve.locked::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(40, 50, 90, .14); pointer-events: none; }
 .door.eve.played .num { position: relative; top: auto; left: auto; font-size: clamp(40px, 11vw, 64px); }
 .eve-sparkles i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px #fff6c8; }
 /* the sparkles only twinkle on Christmas Eve itself (battery) */
@@ -241,7 +241,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   position: relative; font-family: var(--serif); font-weight: 700; font-size: clamp(30px, 8.5vw, 54px); line-height: 1;
   color: #fff8e6; text-shadow: 0 2px 0 rgba(0,0,0,.35); font-variation-settings: "SOFT" 100, "WONK" 0;
 }
-.door .icon { position: relative; font-size: clamp(32px, 9vw, 56px); filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+.door .icon { position: relative; font-size: clamp(32px, 9vw, 56px); }
 .door .stars { position: absolute; bottom: 6%; right: 8%; font-size: clamp(16px, 4vw, 24px); }
 /* a little brass keyhole on doors that are still shut */
 .door .keyhole { position: absolute; left: 50%; bottom: 8%; width: 12px; height: 17px; transform: translateX(-50%); border-radius: 50%;
@@ -251,13 +251,14 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door.locked .num { margin-bottom: 14%; }
 .door.locked.shape-house .num { margin-top: 12%; margin-bottom: 0; }
 /* not open yet: frosted over, like a window on a cold night */
-.door.locked { filter: saturate(.55) brightness(.92); }
+/* no filter here (battery): a cool wash of frost painted over the door instead */
+.door.locked { box-shadow: inset 0 0 0 3px rgba(225, 236, 255, .55), inset 0 0 0 5px rgba(0,0,0,.12), 0 5px 0 rgba(10, 16, 40, .3), 0 12px 18px rgba(10, 16, 40, .25); }
 .door.locked::before {
   background:
     radial-gradient(ellipse 75% 70% at 50% 50%, transparent 40%, rgba(225, 236, 255, .55) 100%),
     radial-gradient(circle at 18% 22%, rgba(255,255,255,.5) 0 2px, transparent 3px),
     radial-gradient(circle at 80% 70%, rgba(255,255,255,.45) 0 2px, transparent 3px),
-    linear-gradient(180deg, rgba(200, 220, 255, .18), rgba(200, 220, 255, .32));
+    linear-gradient(180deg, rgba(150, 170, 215, .38), rgba(190, 210, 245, .5));
 }
 .door.locked .num { opacity: .8; }
 .door.played .num { position: absolute; top: 6px; left: 10px; font-size: clamp(15px, 3.8vw, 22px); }
@@ -728,18 +729,18 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* ---------- today's family tree (the shared goal of the day) ---------- */
 .today-tree { display: flex; align-items: center; gap: 14px; margin: 4px auto 12px; padding: 10px 16px 10px 10px; border-radius: 24px; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px rgba(227, 207, 165, .8), 0 4px 0 rgba(0,0,0,.25), 0 12px 24px rgba(0,0,0,.3); font: inherit; cursor: pointer; max-width: 360px; width: calc(100% - 24px); }
 .tt-tree { position: relative; width: 128px; height: 136px; flex: 0 0 auto; }
-.tt-green { position: absolute; inset: 14px 0 0; background: linear-gradient(180deg, #2f7d64, #22604d 60%, #1a4a3e); clip-path: polygon(50% 0, 64% 28%, 57% 28%, 78% 55%, 69% 55%, 100% 100%, 0 100%, 31% 55%, 22% 55%, 43% 28%, 36% 28%); filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
-.tt-star { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); font-size: 30px; filter: grayscale(1) brightness(.55); transition: filter .6s; }
-.tt-tree.all .tt-star { filter: drop-shadow(0 0 14px #ffd84d) drop-shadow(0 0 4px #fff); animation: pulse 1.2s infinite; }
-.tt-bulb { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; filter: grayscale(1) brightness(.45); opacity: .85; transition: filter .5s; }
-.tt-bulb.on { filter: none; opacity: 1; box-shadow: 0 0 0 3px var(--c), 0 0 16px 4px var(--c); animation: twinkle-on 2.4s ease-in-out infinite; }
+.tt-green { position: absolute; inset: 14px 0 0; background: linear-gradient(180deg, #2f7d64, #22604d 60%, #1a4a3e); clip-path: polygon(50% 0, 64% 28%, 57% 28%, 78% 55%, 69% 55%, 100% 100%, 0 100%, 31% 55%, 22% 55%, 43% 28%, 36% 28%); }
+.tt-star { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); font-size: 30px; opacity: .35; transition: opacity .6s; }
+.tt-tree.all .tt-star { opacity: 1; text-shadow: 0 0 14px #ffd84d; animation: pulse 1.2s infinite; }
+.tt-bulb { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; opacity: .4; transition: opacity .5s; }
+.tt-bulb.on { opacity: 1; box-shadow: 0 0 0 3px var(--c), 0 0 16px 4px var(--c); }
 @keyframes twinkle-on { 50% { box-shadow: 0 0 0 3px var(--c), 0 0 24px 8px var(--c); } }
 .tt-gift { position: absolute; right: -8px; bottom: -6px; font-size: 14px; }
 .tt-info { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tt-count { font-size: 22px; font-weight: 800; color: var(--ink-soft); }
 .tt-count b { font-size: 34px; color: var(--gold-ink); font-family: var(--serif); }
 .tt-faces { display: flex; }
-.tt-faces .avatar { filter: grayscale(.8) brightness(.7); }
+.tt-faces .avatar { opacity: .6; }
 .tt-faces .avatar + .avatar { margin-left: -6px; }
 .tt-jar { font-size: 15px; font-weight: 800; color: var(--ink); }
 .tt-nudge, .tt-all { font-size: 30px; }
