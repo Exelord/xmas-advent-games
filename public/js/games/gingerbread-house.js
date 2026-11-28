@@ -1,7 +1,9 @@
 // Day 10: Gingerbread House. A warm kitchen on a snowy evening. Sweets drift
 // past above the table; tap one and it hops onto the gingerbread house and
 // sticks in the icing. Twelve sweets decorate a house: its windows light up,
-// the chimney puffs, and a fresh house is wheeled in. Golden stars are worth 5.
+// the chimney puffs, relatives' faces wave from the windows, and a fresh
+// house is wheeled in. Golden stars are worth 5; a live cheer sends a cookie
+// with that relative's face (3 points).
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 
@@ -46,6 +48,10 @@ function sweetHtml(kind) {
     const c = pick(GUMDROP);
     return `<div style="width:74%;height:66%;margin-top:10%;border-radius:50% 50% 14% 14% / 70% 70% 14% 14%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,${c} 45%,#fff),${c} 55%,color-mix(in srgb,${c} 70%,#000));
       box-shadow:0 3px 5px rgba(0,0,0,.3);background-image:radial-gradient(circle,rgba(255,255,255,.8) 1px,transparent 1.5px),radial-gradient(circle at 35% 30%,color-mix(in srgb,${c} 45%,#fff),${c} 55%,color-mix(in srgb,${c} 70%,#000));background-size:7px 7px,100% 100%"></div>`;
+  }
+  if (kind === 'cookie') {
+    return `<div style="position:absolute;inset:4%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e0a060,#b86b2c 70%,#94501c);
+      box-shadow:inset 0 0 0 4px #b86b2c,inset 0 0 0 7px #fff,0 0 16px 4px rgba(255,216,77,.75)"></div>`;
   }
   if (kind === 'star') return `<div style="filter:drop-shadow(0 0 10px #ffd84d) drop-shadow(0 0 3px #fff)">⭐</div>`;
   return `<div style="filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))">${kind}</div>`;
@@ -145,9 +151,9 @@ export default {
     const sweets = [];
     function sweetSize() { return Math.max(70, Math.min(api.W, api.H) * 0.15); }
     function spawn(opts = {}) {
-      if (sweets.length >= 7) return null;
-      const star = !opts.first && api.time > 4 && Math.random() < 0.07;
-      const kind = star ? 'star' : pickSweet();
+      if (sweets.length >= (opts.kind ? 9 : 7)) return null;
+      const star = !opts.kind && !opts.first && api.time > 4 && Math.random() < 0.07;
+      const kind = opts.kind || (star ? 'star' : pickSweet());
       const size = sweetSize();
       const dir = opts.dir ?? (Math.random() < 0.5 ? 1 : -1);
       const top = api.H * 0.09 + size * 0.4;
@@ -177,7 +183,8 @@ export default {
       s.data.slot = best; s.data.t = 0; s.data.sx = s.x; s.data.sy = s.y;
       s.el.style.zIndex = 8;
       flying.push(s);
-      if (s.data.star) { api.sfx.bell(); api.addPoints(5, s.x, s.y, '#ffd84d'); }
+      if (s.data.cheer) { api.sfx.bonus(); api.addPoints(3, s.x, s.y, '#ffd84d'); }
+      else if (s.data.star) { api.sfx.bell(); api.addPoints(5, s.x, s.y, '#ffd84d'); }
       else { api.sfx.chime(); api.addPoints(1, s.x, s.y); }
       api.sfx.whoosh();
       api.goalStep();
@@ -198,6 +205,18 @@ export default {
       done.el.querySelectorAll('.win').forEach(w => { w.style.background = '#ffcf73'; w.style.boxShadow = 'inset 0 0 0 3px #fff, 0 0 22px 8px rgba(255,190,90,.8)'; });
       const door = done.el.querySelector('.door');
       door.style.background = '#ffb84d'; door.style.boxShadow = 'inset 0 0 0 4px #fff, 0 0 26px 10px rgba(255,180,80,.7)';
+      // the family peeks out of the lit windows and the door
+      const members = api.family?.members || [];
+      if (members.length) {
+        const holes = [...done.el.querySelectorAll('.win'), door];
+        holes.forEach((el, i) => {
+          const m = members[(built * 3 + i) % members.length];
+          const face = api.family.avatar(m, done.size * 0.11);
+          Object.assign(face.style, { position: 'absolute', left: '50%', top: el === door ? '38%' : '50%', transform: 'translate(-50%,-50%)', zIndex: 2 });
+          el.append(face);
+          face.animate([{ transform: 'translate(-50%,10%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 400, delay: 200 + i * 180, fill: 'backwards', easing: 'cubic-bezier(.2,1.6,.4,1)' });
+        });
+      }
       const smoke = done.el.querySelector('.smoke');
       smoke.style.opacity = 1;
       for (let i = 0; i < 3; i++) {
@@ -219,6 +238,19 @@ export default {
     }
 
     newHouse(false);
+
+    // a cheer from a relative sends a big gingerbread cookie with their face
+    // drifting past (3 points)
+    api.family?.onCheer(m => {
+      const s = spawn({ kind: 'cookie' });
+      if (!s) return;
+      s.data.cheer = true;
+      s.data.speed *= 0.7;
+      s.size *= 1.15; s.el.style.width = s.el.style.height = s.size + 'px'; s.r = s.size * 0.5;
+      const face = api.family.avatar(m, s.size * 0.52);
+      Object.assign(face.style, { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)' });
+      s.el.append(face);
+    });
 
     // the first sweet waits just above the house under the hint hand
     const first = spawn({ first: true, x: api.W * 0.5, dir: 1 });

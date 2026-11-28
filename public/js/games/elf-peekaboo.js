@@ -1,7 +1,9 @@
 // Day 9: Elf Peekaboo. A moonlit garden at the North Pole, full of hiding
 // places: fir trees, a snowman, presents, a snowdrift and a cottage chimney.
 // Cheeky elves peek out; tap one and it giggles and leaps out of hiding.
-// Santa peeks out now and then (5 points). Catch five in a row before any
+// Santa peeks out now and then (5 points), and so do the family: a
+// relative in an elf hat is worth 2, and a live cheer makes the cheering
+// relative pop out, glowing, worth 3. Catch five in a row before any
 // elf slips away for a little bonus.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
@@ -159,12 +161,22 @@ export default {
 
     let streak = 0;
 
-    function peek(sp, { santa = false, stay = 3 } = {}) {
+    function peek(sp, { santa = false, stay = 3, member = null, cheer = false } = {}) {
       const size = santa ? elfSize() * 1.08 : elfSize();
-      const elf = api.sprite({ emoji: santa ? '🎅' : pick(ELVES), size, z: 3, tap: () => catchElf(sp) });
+      const elf = api.sprite({ emoji: santa || member ? '' : pick(ELVES), size, z: 3, tap: () => catchElf(sp) });
+      if (santa) elf.set('🎅');
       elf.r = size * 0.6;
+      if (member && api.family) {
+        // a relative playing hide-and-seek, wearing an elf hat
+        const face = api.family.avatar(member, size * 0.86);
+        face.style.position = 'relative';
+        const hat = h('div', { class: 'emoji', style: { position: 'absolute', left: '50%', top: -size * 0.32 + 'px', transform: 'translateX(-50%) rotate(-12deg)', fontSize: size * 0.42 + 'px' } }, '🧝');
+        elf.el.append(face);
+        if (!cheer) face.append(hat);
+        if (cheer) elf.el.style.filter = 'drop-shadow(0 0 12px #ffd84d) drop-shadow(0 0 4px #fff)';
+      }
       if (santa) elf.el.style.filter = 'drop-shadow(0 0 14px #ffd84d) drop-shadow(0 0 4px #fff)';
-      elf.data = { t: 0, stay, age: 0, santa, phase: 'in', blink: rand(0, 6) };
+      elf.data = { t: 0, stay, age: 0, santa, member, cheer, phase: 'in', blink: rand(0, 6) };
       sp.elf = elf;
       const p = elfPose(sp, elf, 0);
       elf.x = p.x; elf.y = p.y;
@@ -186,7 +198,14 @@ export default {
       streak++;
       api.sfx.giggle();
       api.sparkle(sp.x, sp.y - sp.ph * 0.4, 10, ['#ffffff', '#dff1ff', '#ffe27a']);
-      if (elf.data.santa) {
+      if (elf.data.cheer) {
+        api.sfx.bonus();
+        api.addPoints(3, elf.x, elf.y - 30, '#ffd84d');
+        api.float(elf.x, elf.y - 70, '💛');
+      } else if (elf.data.member) {
+        api.sfx.chime();
+        api.addPoints(2, elf.x, elf.y - 30, '#ff9ecb');
+      } else if (elf.data.santa) {
         api.sfx.bell();
         api.addPoints(5, elf.x, elf.y - 30, '#ffd84d');
         api.float(elf.x, elf.y - 70, '🎅');
@@ -225,8 +244,20 @@ export default {
       if (!free.length) return;
       const sp = pick(free);
       const santa = api.time > 5 && Math.random() < 0.08;
-      peek(sp, { santa, stay: 3.2 - api.progress * 1.6 });
+      // now and then a relative hides among the elves (worth 2)
+      const members = api.family?.members || [];
+      const member = !santa && members.length && Math.random() < 0.2 ? pick(members) : null;
+      peek(sp, { santa, member, stay: 3.2 - api.progress * 1.6 });
     }
+    // a cheer from a relative: they pop out of a hiding place, glowing, for a while (3 points)
+    api.family?.onCheer(m => {
+      const free = spots.filter(sp => !sp.elf);
+      const sp = free.length ? pick(free) : pick(spots.filter(sp => sp.elf.data.phase !== 'caught' && !sp.elf.data.cheer));
+      if (!sp) return;
+      if (sp.elf) { sp.elf.remove(); sp.elf = null; }
+      peek(sp, { member: m, cheer: true, stay: 5 });
+    });
+
     api.every(() => 1300 - api.progress * 600, spawn, 900);
 
     api.loop(dt => {
