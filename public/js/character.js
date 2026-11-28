@@ -1,20 +1,17 @@
 // Characters: a face, a hat and a colour, plus an optional name.
 import { h, pick } from './fx.js';
+import { t, faceName, nextLang, toggleLang } from './i18n.js';
 
 export const FACES = ['🦌', '🐧', '🧝', '⛄', '🐻‍❄️', '🦊', '🐰', '🐱', '🐶', '🦉', '🐸', '🐼', '🐯', '🐨', '🐷', '🐵'];
 export const HATS = ['none', 'santa', 'beanie', '🎩', '👑', '🧢', '🎀', '🎓'];
 export const COLORS = ['#e63946', '#2a9d8f', '#457bf5', '#ffb703', '#c056e0', '#ff7aa2', '#3cc46b', '#ff8c42'];
-export const FACE_NAMES = {
-  '🦌': 'Reindeer', '🐧': 'Penguin', '🧝': 'Elf', '⛄': 'Snowman', '🐻‍❄️': 'Polar Bear', '🦊': 'Fox', '🐰': 'Bunny', '🐱': 'Kitty',
-  '🐶': 'Puppy', '🦉': 'Owl', '🐸': 'Froggy', '🐼': 'Panda', '🐯': 'Tiger', '🐨': 'Koala', '🐷': 'Piggy', '🐵': 'Monkey',
-};
 
 export function randomCharacter() {
   return { face: pick(FACES), hat: pick(HATS), color: pick(COLORS), name: '' };
 }
 
 export function displayName(ch) {
-  return ch.name || FACE_NAMES[ch.face] || 'Friend';
+  return ch.name || faceName(ch.face) || t('friend');
 }
 
 function hatEl(hat, size) {
@@ -55,7 +52,7 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
   function redraw() {
     preview.replaceChildren(avatar(ch, 150));
     preview.animate([{ transform: 'scale(1.15) rotate(-4deg)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,1.6,.4,1)' });
-    nameInput.placeholder = FACE_NAMES[ch.face] || '';
+    nameInput.placeholder = faceName(ch.face) || t('yourName');
     for (const row of rows) row.mark();
   }
 
@@ -76,17 +73,32 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
     row('color', COLORS, v => h('span', { class: 'swatch', style: { background: v } })),
   ];
 
-  const dice = h('button', { class: 'round-btn emoji maker-dice', 'aria-label': 'Surprise me', onclick: () => {
+  const dice = h('button', { class: 'round-btn emoji maker-dice', 'aria-label': t('surpriseMe'), onclick: () => {
     Object.assign(ch, randomCharacter(), { name: ch.name });
     sfx?.whoosh();
     redraw();
   } }, '🎲');
 
-  const ok = h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Done', onclick: () => { sfx?.bonus(); overlay.remove(); onDone({ ...ch }); } }, '✅');
-  const cancel = canCancel ? h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: () => { overlay.remove(); onCancel?.(); } }, '↩️') : null;
+  const ok = h('button', { class: 'big-btn emoji pulse', 'aria-label': t('done'), onclick: () => { sfx?.bonus(); overlay.remove(); onDone({ ...ch }); } }, '✅');
+  const cancel = canCancel ? h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick: () => { overlay.remove(); onCancel?.(); } }, '↩️') : null;
+
+  // language switch, right on the first screen a new player sees
+  const langBtn = h('button', { class: 'round-btn maker-lang' });
+  const paintLang = () => {
+    const next = nextLang();
+    langBtn.textContent = next.label;
+    langBtn.lang = next.code;
+    langBtn.setAttribute('aria-label', t('langSwitch') + ': ' + next.name);
+    dice.setAttribute('aria-label', t('surpriseMe'));
+    ok.setAttribute('aria-label', t('done'));
+    cancel?.setAttribute('aria-label', t('back'));
+    nameInput.placeholder = faceName(ch.face) || t('yourName');
+  };
+  langBtn.addEventListener('click', () => { sfx?.tap(); toggleLang(); paintLang(); });
+  paintLang();
 
   const overlay = h('div', { class: 'overlay' },
-    h('div', { class: 'card maker' },
+    h('div', { class: 'card maker' }, langBtn,
       h('div', { class: 'maker-top' }, preview, dice),
       ...rows,
       nameInput,

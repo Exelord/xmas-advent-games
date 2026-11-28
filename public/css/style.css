@@ -372,3 +372,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @keyframes aurora { from { transform: translateX(-4%) skewX(-6deg); } to { transform: translateX(4%) skewX(6deg); } }
 @keyframes snowfall { from { transform: translateY(-20px); } to { transform: translateY(160px); } }
 @keyframes sway { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+
+/* game name under the start button, and the language switch in the character maker */
+.game-title { position: absolute; left: 50%; transform: translateX(-50%); top: calc(50% + 66px); max-width: calc(100% - 32px); width: max-content; padding: 6px 18px; border-radius: 22px; background: rgba(8, 12, 32, .55); backdrop-filter: blur(4px); text-align: center; font-family: var(--serif); font-size: 26px; line-height: 1.2; color: var(--cream); text-shadow: 0 2px 12px rgba(0,0,0,.6); letter-spacing: .03em; }
+.maker { position: relative; }
+.maker-lang { position: absolute; left: 14px; top: 14px; z-index: 2; width: 44px; height: 44px; font-family: var(--serif); font-size: 15px; font-weight: 700; letter-spacing: .05em; color: var(--cream); }
