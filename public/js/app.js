@@ -80,7 +80,7 @@ function renderCalendar() {
   for (const day of DOOR_ORDER) grid.append(door(day, today));
 
   const wrap = h('div', { class: 'calendar-wrap' });
-  wrap.append(familyStrip());
+  wrap.append(familySwitcher(), familyStrip());
   const next = store.nextDoor();
   const sleeps = store.sleepsUntilStart();
   if (next && next.at - store.now() < 36 * 3600000) wrap.append(nextDoorClock(next));
@@ -175,6 +175,21 @@ function langLink() {
 
 onLangChange(() => refreshCalendar());
 
+// ---------------------------------------------------------------- family switcher
+
+/** When this device plays in more than one family: a chip for each (my face
+ *  there and my presents), tap to switch; ➕ adds another family. */
+function familySwitcher() {
+  const fams = net.myFamilies();
+  if (fams.length < 2) return '';
+  return h('div', { class: 'fam-switch' },
+    ...fams.map(f => h('button', {
+      class: 'fam-chip' + (f.active ? ' on' : ''), 'aria-label': t('familyChip', { code: f.code }),
+      onclick: async () => { if (f.active) return; sfx.whoosh(); await net.switchTo(f.code); renderCalendar(); },
+    }, f.player ? avatar(f.player, 30) : null, h('span', { class: 'fam-chip-name' }, f.name || f.code), h('small', {}, '🎁' + f.presents))),
+    h('button', { class: 'fam-chip add emoji', 'aria-label': t('addFamily'), onclick: () => familyOnboarding(null, { switching: true }) }, '➕'));
+}
+
 // ---------------------------------------------------------------- family strip
 
 function familyStrip() {
@@ -263,22 +278,32 @@ function toast(m, ...parts) {
 // Every player belongs to a family: the first screen is "start a family" or
 // "join with a code", and the character is made after that. The same screens
 // let a player switch to another family later (their progress comes along).
+// `switching`: I already play in a family and am adding another one. That
+// makes a separate, new profile for the other family (nothing moves over).
 function familyOnboarding(code = null, { switching = false } = {}) {
   closeOverlays();
   stopMusic();
+  if (switching && code && net.myFamilies().some(f => f.code === code)) {
+    // I already have a profile in that family on this device: just go there
+    net.switchTo(code).finally(() => renderCalendar());
+    return;
+  }
+  if (switching) net.beginNewProfile();
   const card = h('div', { class: 'card' });
   const overlay = h('div', { class: 'overlay' }, card);
-  const close = () => { overlay.remove(); renderCalendar(); };
+  const close = () => { overlay.remove(); net.cancelNewProfile(); renderCalendar(); };
   const backBtn = onclick => h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick }, '↩️');
 
-  /** A new player makes their character and PIN, then `then()` runs. Existing players go straight on. */
-  function profile(taken, then) {
+  /** The profile step, once the family is chosen: avatar and name, then PIN.
+   *  Then `then()` runs. Existing players go straight on. */
+  function profile(taken, familyName, then) {
     if (store.player()) return then();
     overlay.remove();
+    const title = (step) => h('span', {}, '🏠 ', familyName || t('yourFamily'), h('small', {}, ' · ' + t('profileStep', { n: step })));
     characterMaker(null, ch => {
       store.savePlayer(ch);
-      askSetPin(() => { document.body.append(overlay); then(); });
-    }, { sfx, taken, canCancel: true, onCancel: () => { document.body.append(overlay); home(); } });
+      askSetPin(() => { document.body.append(overlay); then(); }, { title: title(2) });
+    }, { sfx, taken, title: title(1), canCancel: true, onCancel: () => { document.body.append(overlay); home(); } });
   }
 
   function home() {
@@ -296,18 +321,22 @@ function familyOnboarding(code = null, { switching = false } = {}) {
     const name = h('input', { class: 'name-input', maxlength: 30, placeholder: t('familyNamePh'), autocomplete: 'off' });
     const go = h('button', { class: 'big-btn emoji', 'aria-label': t('create'), onclick: () => {
       go.disabled = true;
-      const familyName = name.value;
-      profile([], async () => {
-        fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
-        try {
-          const f = await net.createFamily(familyName);
-          sfx.bonus();
-          overlay.remove();
-          inviteCard(f.code, true);
-        } catch {
-          offline();
-        }
-      });
+      const familyName = name.value.trim();
+      fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+      // the family is made first, then your profile in it
+      net.newFamily(familyName).then(f => {
+        sfx.bonus();
+        profile([], familyName, async () => {
+          fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+          try {
+            await net.joinFamily(f.code);
+            overlay.remove();
+            inviteCard(f.code, true);
+          } catch {
+            offline();
+          }
+        });
+      }).catch(() => offline());
     } }, '✅');
     fill(card, h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🏠✨'), name,
       h('div', { class: 'btn-row' }, backBtn(home), go));
@@ -335,8 +364,9 @@ function familyOnboarding(code = null, { switching = false } = {}) {
       return;
     }
     if (c === net.familyCode() && store.player()) return close();   // already here
+    if (net.myFamilies().some(x => x.code === c)) { overlay.remove(); net.cancelNewProfile(); net.switchTo(c).finally(() => renderCalendar()); return; }
     const others = f.members.filter(m => m.id !== store.player()?.id);
-    const join = () => profile(others, async () => {
+    const join = () => profile(others, f.family.name, async () => {
       fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
       try { await net.joinFamily(c); sfx.bonus(); celebrate('confetti', 2000); close(); } catch (e) {
         if (e.status !== 409) return offline();
@@ -650,7 +680,7 @@ function showCredits() {
       store.player()?.pin
         ? h('p', {}, '🔒 ', t('yourPin', { pin: store.player().pin, code: code || '…' }))
         : store.player() ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); askSetPin(null); } }, '🔒 ' + t('setPinLink'))) : null,
-      code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); familyOnboarding(null, { switching: true }); } }, '🏠 ' + t('switchFamily')), ' ' + t('switchNote', { code })) : null,
+      code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); familyOnboarding(null, { switching: true }); } }, '🏠 ' + t('addFamily')), ' ' + t('addFamilyNote')) : null,
       store.player() ? h('p', {},
         h('button', { class: 'small-link', onclick: () => { close(); confirmReset(() => renderCalendar()); } }, '🗑️ ' + t('startOver')),
         ' · ',
@@ -789,7 +819,7 @@ renderCalendar();
 if (previewRequested() && !isPreview()) askPreviewPass();
 else if (store.player()) {
   const code = net.codeFromUrl();
-  if (code && net.familyCode() && code !== net.familyCode()) familyOnboarding(code, { switching: true });
+  if (code && net.familyCode() && code !== net.familyCode()) familyOnboarding(code, { switching: true });   // an invite to another family
   if (net.familyCode()) { net.refresh(); net.connect(); }
   // players from before PINs existed: ask once per visit
   if (net.familyCode() && !store.player().pin && !(code && code !== net.familyCode())) askSetPin(null, { canSkip: true });

@@ -60,7 +60,7 @@ export function avatar(ch, size = 64) {
  * Full-screen character maker. Calls onDone(character).
  * opts.taken: the other family members; their faces can't be picked.
  */
-export function characterMaker(initial, onDone, { sfx, canCancel = false, onCancel, taken = [] } = {}) {
+export function characterMaker(initial, onDone, { sfx, canCancel = false, onCancel, taken = [], title = null } = {}) {
   const base = initial || randomCharacter(taken);
   const ch = { ...base, hat: hatId(base.hat) };
   let look = parseFace(ch.face);
@@ -201,6 +201,7 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
 
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card maker' }, langBtn,
+      title ? h('div', { class: 'maker-title' }, title) : '',
       h('div', { class: 'maker-top' }, preview, dice),
       note,
       tabBar,
