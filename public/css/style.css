@@ -843,3 +843,34 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door .hint.drawn { opacity: .75; }
 .story .scene .prop.drawn .art-img { width: 38px; height: 38px; }
 .art-img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
+
+/* ---------- a won present, unwrapped again (keepsake) ----------
+   The present is two copies of the same drawing: the top (lid and bow) and the
+   bottom (box). It shakes, the lid flies off, and the day's keepsake jumps out.
+   Only transform/opacity animate, and only while this card is open. */
+.card.keepsake { text-align: center; }
+.ks-box { position: relative; display: block; width: min(220px, 60vw); aspect-ratio: 1; margin: 8px auto 4px; padding: 0; border: 0; background:
+  radial-gradient(closest-side, rgba(255, 214, 130, .55), rgba(255, 214, 130, 0)); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ks-box img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.ks-lid { clip-path: inset(0 0 56% 0); z-index: 2; transform-origin: 50% 40%; transition: transform .25s ease, opacity .25s; }
+.ks-body { clip-path: inset(44% 0 0 0); z-index: 1; transform-origin: 50% 100%; transition: transform .25s ease, opacity .25s; }
+.ks-keep { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; z-index: 3; opacity: 0; transform: translateY(30%) scale(.3); }
+.ks-keep .ks-keep-img { position: static; }
+.ks-box.shaking { animation: ks-shake .9s ease-in-out; }
+@keyframes ks-shake {
+  0%, 100% { transform: none; } 15% { transform: rotate(-7deg) scale(1.03); } 30% { transform: rotate(6deg) scale(.98, 1.04); }
+  45% { transform: rotate(-5deg); } 60% { transform: rotate(4deg) scale(1.04, .96); } 75% { transform: rotate(-2deg); } 90% { transform: scale(1.1, .9); }
+}
+.ks-box.open .ks-lid { animation: ks-lid .7s cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes ks-lid { 0% { transform: none; } 40% { transform: translate(-8%, -55%) rotate(-24deg); opacity: 1; } 100% { transform: translate(-30%, -90%) rotate(-50deg); opacity: 0; } }
+.ks-box.open .ks-body { animation: ks-body .6s ease-out forwards; }
+@keyframes ks-body { 0% { transform: none; } 30% { transform: scale(1.12, .86); } 100% { transform: translateY(18%) scale(.9); opacity: .0; } }
+.ks-box.open .ks-keep { animation: ks-keep .9s cubic-bezier(.25, 1.6, .45, 1) .12s forwards; }
+@keyframes ks-keep { 0% { opacity: 0; transform: translateY(30%) scale(.3); } 60% { opacity: 1; transform: translateY(-14%) scale(1.25, 1.15); }
+  80% { transform: translateY(0) scale(.95, 1.05); } 100% { opacity: 1; transform: none; } }
+.keepsake .ks-words { opacity: 0; transform: translateY(8px); transition: opacity .3s .3s, transform .3s .3s; }
+.keepsake.revealed .ks-words { opacity: 1; transform: none; }
+.keepsake .ks-words h2 { margin: 4px 0 2px; }
+/* a won door looks tappable */
+.door.opened .won { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ks-box.shaking, .ks-box.open .ks-lid, .ks-box.open .ks-body, .ks-box.open .ks-keep { animation-duration: .01s; } }
