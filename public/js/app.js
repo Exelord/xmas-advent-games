@@ -13,6 +13,7 @@ import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js'
 import * as story from './story.js';
 import { showWelcome, whenLine } from './welcome.js';
 import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
+import { artFor, artURL } from './art.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -159,7 +160,10 @@ function storyCard(part, scene, extra = '') {
   // the friends are drawn; the day's picture sits in a little round frame
   const pic = (s, i) => {
     const art = storyArt(s);
-    return h('span', { class: art ? 'art' : 'prop emoji', style: { animationDelay: (i * 0.35) + 's' } }, art || s);
+    if (art) return h('span', { class: 'art', style: { animationDelay: (i * 0.35) + 's' } }, art);
+    const p = picture(s, 'prop');
+    p.style.animationDelay = (i * 0.35) + 's';
+    return p;
   };
   const card = h('div', { class: 'story ' + extra },
     h('div', { class: 'scene' }, ...scene.map(pic)),
@@ -319,6 +323,21 @@ const DOOR_LOOKS = [
   /* 24 Christmas Eve   */ { shape: 'eve',    wrap: 'gold',    a: '#ffd86b', b: '#b8770f', rim: '#ffe9a8', hint: '🎅', ribbon: '#d7263d' },
 ];
 
+// won presents only bounce while they are on screen (battery)
+let seenIO = null;
+function wakeWhenSeen(el) {
+  if (!('IntersectionObserver' in window)) { el.classList.add('awake'); return; }
+  seenIO ||= new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle('awake', e.isIntersecting); });
+  seenIO.observe(el);
+}
+
+/** a drawn picture for an emoji (see art.js), or the emoji itself when there is no drawing */
+function picture(emoji, cls) {
+  const name = artFor(emoji);
+  if (!name) return h('span', { class: cls + ' emoji' }, emoji);
+  return h('span', { class: cls + ' drawn' }, h('img', { class: 'art-img', src: artURL(name), alt: '', draggable: 'false', decoding: 'async' }));
+}
+
 function door(day, today) {
   const game = gameFor(day);
   const unlocked = store.isUnlocked(day);
@@ -338,13 +357,22 @@ function door(day, today) {
   for (const k of ['a', 'b', 'rim']) el.style.setProperty('--' + k, look[k]);
   if (look.ribbon) { const r = h('span', { class: 'ribbon' }); r.style.setProperty('--rib', look.ribbon); el.append(r); }
   // a faint picture of what is behind the door (until it has been played)
-  if (!played) el.append(h('span', { class: 'hint emoji' }, look.hint));
+  if (!played) el.append(picture(look.hint, 'hint'));
   if (day === DAYS) el.append(h('span', { class: 'eve-sparkles', 'aria-hidden': 'true' }, ...Array.from({ length: 9 }, () => h('i'))));
   el.append(h('span', { class: 'num' }, day));
   if (unlocked && played && game) {
-    el.append(h('span', { class: 'icon emoji' }, game.icon));
-    if (rec.done) { el.classList.add('opened'); el.append(h('span', { class: 'stars emoji' }, '🎁')); }
-    else if (rec.funDone) el.append(h('span', { class: 'stars emoji' }, '🎈'));
+    if (rec.done) {
+      // the present that was won sits in the open door, wrapped and shiny
+      el.classList.add('opened');
+      el.append(h('span', { class: 'won', 'aria-hidden': 'true' },
+        h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }),
+        h('img', { class: 'art-img', src: artURL('prize' + (day % 6)), alt: '', draggable: 'false', decoding: 'async' })));
+      el.style.setProperty('--hop-delay', -((day * 0.7) % 3.6).toFixed(2) + 's');
+      wakeWhenSeen(el);
+    } else {
+      el.append(picture(game.icon, 'icon'));
+      if (rec.funDone) el.append(picture('🎈', 'stars'));
+    }
   } else if (!unlocked) {
     el.append(h('span', { class: 'keyhole', 'aria-hidden': 'true' }));
   }
