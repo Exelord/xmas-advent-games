@@ -76,7 +76,7 @@ const DEFS = `<defs>
 export function village() {
   let s = DEFS;
   // the moon
-  s += `<circle cx="548" cy="52" r="80" fill="url(#dc-moon)"/>`
+  s += `<circle cx="548" cy="52" r="44" fill="url(#dc-moon)"/>`
     + `<circle cx="548" cy="52" r="24" fill="#fdf2d2"/>`
     + `<circle cx="540" cy="47" r="4.5" fill="#efdcae" opacity=".7"/><circle cx="555" cy="59" r="3" fill="#efdcae" opacity=".6"/>`;
   // far blue hills with a dark fringe of forest
