@@ -54,6 +54,10 @@ export function releaseDate(day, d = now()) {
 }
 
 export function isUnlocked(day, d = now()) {
+  // Before December 1st every door is open, so the family can try the games
+  // out. Those rounds never count (isScoringDay is false, and the server checks
+  // the date too). From December 1st doors open one per day.
+  if (d < releaseDate(1, d)) return true;
   return d >= releaseDate(day, d);
 }
 
