@@ -7,19 +7,6 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// Ding Dong Merrily on High (tune "Branle de l'Official" from Thoinot Arbeau's
-// Orchésographie, 1589); our own music-box arrangement.
-const DING_DONG = {
-  bpm: 120, beats: 4, style: 'musicbox',
-  bars: [
-    ['G', 'G4:1 G4:1 A4:0.5 G4:0.5 F#4:0.5 E4:0.5'], ['D', 'D4:2 R:1 D4:1'], ['C', 'E4:1 G4:1 G4:1 F#4:1'], ['G', 'G4:3 R:1'],
-    ['G', 'G4:1 G4:1 A4:0.5 G4:0.5 F#4:0.5 E4:0.5'], ['D', 'D4:2 R:1 D4:1'], ['C', 'E4:1 G4:1 G4:1 F#4:1'], ['G', 'G4:3 R:1'],
-    ['G', 'D5:3 C5:0.5 B4:0.5'], ['C', 'C5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:1.5 B4:0.5'],
-    ['D', 'A4:0.5 B4:0.5 A4:0.5 G4:0.5 F#4:1.5 G4:0.5'], ['C', 'E4:1 D4:1 R:1 D4:1'],
-    ['G', 'G4:1 A4:1 G4:1 B4:1'], ['D', 'A4:2 F#4:1 E4:1'], ['G', 'D4:1 G4:1 G4:1 A4:1'], ['G', 'G4:4'],
-  ],
-};
-
 // Pictures, as points in a 0..1 box, joined in order. `closed` joins the last
 // point back to the first; `extra` lines appear when the picture is finished.
 const SHAPES = [
@@ -50,7 +37,7 @@ export default {
   icon: '🔭',
   goal: { n: 3, icon: '✨' },
   stars: [15, 50, 100],
-  music: DING_DONG,
+  music: 'dingdong',
   background: 'linear-gradient(180deg, #03061a 0%, #0b1440 45%, #1d2f6b 80%, #2c4583 100%)',
   setup(api) {
     const { stage } = api;

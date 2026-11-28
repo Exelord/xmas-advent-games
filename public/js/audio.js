@@ -1,13 +1,18 @@
 // All sound is synthesised with the Web Audio API, so there are no audio files
-// and no licences to track. The menu tune is "Jingle Bells" (James Lord
-// Pierpont, 1857), which is in the public domain.
+// and no licences to track. The carols are public domain (carols.js) and the
+// band that plays them lives in band.js. The menu tune is "Jingle Bells".
 
 import { getSetting, setSetting } from './store.js';
+import { SONGS } from './carols.js';
+import { createMixer, createReverb, arrange, prepare, warmupJobs, passVariant, playEvent, playNote, noteMidi, midiFreq } from './band.js';
 
 let ctx = null;
 let master = null;
 let musicGain = null;
 let sfxGain = null;
+let musicRev = null; // music's reverb send, follows the music volume
+let mixer = null;
+let revFill = () => {};
 
 // sound level: 2 = music + effects, 1 = effects only, 0 = silent
 export function level() { return getSetting('sound') ?? 2; }
@@ -33,8 +38,8 @@ function sleepSoon(ms = 4000) {
 }
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.hidden) { clearTimeout(sleepTimer); ctx.suspend(); }
-  else if (music && level() >= 2) wake();
+  if (document.hidden) { clearTimeout(sleepTimer); ctx.suspend(); if (music) { clearInterval(music.timer); music.timer = null; } }
+  else if (music && level() >= 2) { wake(); if (!music.timer) music.timer = setInterval(scheduleMusic, 100); }
 });
 
 function applyLevel() {
@@ -42,7 +47,9 @@ function applyLevel() {
   const l = level();
   if (l === 0) { clearTimeout(sleepTimer); ctx.suspend(); } else if (music && l >= 2) wake(); else sleepSoon();
   sfxGain.gain.value = l >= 1 ? 0.9 : 0;
-  musicGain.gain.value = l >= 2 ? (musicQuiet ? 0.5 : 0.9) : 0;
+  const mv = l >= 2 ? (musicQuiet ? 0.55 : 1) : 0;
+  musicGain.gain.setTargetAtTime(mv, ctx.currentTime, 0.05);
+  musicRev.gain.setTargetAtTime(mv, ctx.currentTime, 0.05);
 }
 
 /** Must be called from a user gesture at least once (browsers block autoplay). */
@@ -51,14 +58,34 @@ export function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    // a gentle limiter keeps the band and the effects from ever clipping
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4;
+    comp.attack.value = 0.004; comp.release.value = 0.25;
+    comp.connect(ctx.destination);
     master = ctx.createGain();
-    master.gain.value = 0.8;
-    master.connect(ctx.destination);
+    master.gain.value = 0.85;
+    master.connect(comp);
     sfxGain = ctx.createGain();
     sfxGain.connect(master);
     musicGain = ctx.createGain();
     musicGain.connect(master);
+    // one shared hall reverb: the music sends to it, effects a little too
+    const reverb = createReverb(ctx, true);
+    revFill = reverb.fill;
+    const revOut = ctx.createGain(); revOut.gain.value = 0.55;
+    reverb.connect(revOut).connect(master);
+    musicRev = ctx.createGain();
+    musicRev.connect(reverb);
+    const sfxRev = ctx.createGain(); sfxRev.gain.value = 0.12;
+    sfxGain.connect(sfxRev).connect(reverb);
+    mixer = createMixer(ctx, musicGain, musicRev);
     applyLevel();
+    // build the reverb and the band's samples bit by bit while the page is idle
+    const jobs = [reverb.fill, ...warmupJobs(ctx)];
+    const idle = window.requestIdleCallback || (fn => setTimeout(fn, 200));
+    const next = () => { const job = jobs.shift(); if (!job) return; job(); idle(next); };
+    idle(next);
   }
   if (ctx.state === 'suspended') ctx.resume();
   if (!music) sleepSoon();
@@ -143,139 +170,66 @@ export const sfx = {
 };
 
 // ---------------- music ----------------
-// A tiny tracker: carols are written as bars of "note:beats" with one chord per
-// bar, then arranged with a lead, bells, an oom-pah bass, arpeggios and drums,
-// in the bouncy style of 90s Christmas games. All carols are public domain.
+// A carol from carols.js is arranged once by the band (band.js) into three
+// passes and scheduled a little ahead of time, like a tracker reading its
+// pattern. Each play gets its own gain per track so it can fade out cleanly.
 
-import { SONGS } from './carols.js';
-
-const NOTE_INDEX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-function noteFreq(n) {
-  const m = /^([A-G])([#b]?)(\d)$/.exec(n);
-  if (!m) return null;
-  let semi = NOTE_INDEX[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
-  const midi = (Number(m[3]) + 1) * 12 + semi;
-  return 440 * 2 ** ((midi - 69) / 12);
-}
-const CHORD_ROOT = { C: 0, 'C#': 1, Db: 1, D: 2, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
-function chordNotes(ch, octave) {
-  const m = /^([A-G][#b]?)(m?)/.exec(ch);
-  const root = CHORD_ROOT[m[1]];
-  const third = m[2] ? 3 : 4;
-  const base = (octave + 1) * 12 + root;
-  return [base, base + third, base + 7].map(x => 440 * 2 ** ((x - 69) / 12));
+const arranged = new Map();
+function arrangement(name, song) {
+  const key = typeof name === 'object' ? song : name;
+  if (!arranged.has(key)) arranged.set(key, arrange(song));
+  return arranged.get(key);
 }
 
-function compile(song) {
-  const events = [];
-  const bpb = song.beats || 4;
-  let t = 0;
-  song.bars.forEach(([chord, mel], bi) => {
-    const start = bi * bpb;
-    // melody
-    let mt = start;
-    for (const tok of mel.trim().split(/\s+/)) {
-      const [n, d] = tok.split(':');
-      const dur = Number(d);
-      if (n !== 'R') events.push({ t: mt, kind: 'lead', f: noteFreq(n), dur });
-      mt += dur;
-    }
-    // bass: oom-pah
-    const [r, , fifth] = chordNotes(chord, 2);
-    for (let b = 0; b < bpb; b++) {
-      const f = b % 2 === 0 ? r : fifth / 2 * (bpb === 3 ? 2 : 1);
-      events.push({ t: start + b, kind: 'bass', f: b === 0 ? r : (bpb === 3 ? fifth : (b === 2 ? r * 2 : fifth)), dur: 0.45 });
-    }
-    // arpeggio in eighths
-    const tri = chordNotes(chord, 4);
-    for (let e = 0; e < bpb * 2; e++) events.push({ t: start + e / 2, kind: 'arp', f: tri[e % 3] * (e % 6 >= 3 ? 2 : 1), dur: 0.22 });
-    // drums
-    for (let b = 0; b < bpb; b++) {
-      if (b === 0 || (bpb === 4 && b === 2)) events.push({ t: start + b, kind: 'kick' });
-      events.push({ t: start + b + 0.5, kind: 'hat' });
-      if (bpb === 4 && (b === 1 || b === 3)) events.push({ t: start + b, kind: 'snare' });
-    }
-    t = start + bpb;
-  });
-  events.sort((a, b) => a.t - b.t);
-  return { events, length: t };
-}
-const compiled = new Map();
-
-let music = null; // { song, data, start, idx, loop, timer }
-
-function playEvent(ev, when, style, spb) {
-  const out = musicGain;
-  const d = ev.dur * spb;
-  switch (ev.kind) {
-    case 'lead':
-      if (style === 'musicbox') { bellNote(ev.f, when, 0.32, out, Math.max(0.6, d * 1.5)); }
-      else {
-        tone({ freq: ev.f, type: 'square', dur: Math.max(0.12, d * 0.9), vol: 0.07, attack: 0.01, when, out });
-        bellNote(ev.f * 2, when, style === 'bells' ? 0.16 : 0.07, out, Math.max(0.4, d));
-      }
-      break;
-    case 'bass':
-      tone({ freq: ev.f, type: style === 'musicbox' ? 'sine' : 'triangle', dur: d, vol: style === 'musicbox' ? 0.18 : 0.26, attack: 0.01, when, out });
-      break;
-    case 'arp':
-      tone({ freq: ev.f, type: style === 'musicbox' ? 'sine' : 'triangle', dur: d, vol: style === 'musicbox' ? 0.05 : 0.04, attack: 0.005, when, out });
-      break;
-    case 'kick':
-      if (style !== 'musicbox') tone({ freq: 140, type: 'sine', dur: 0.18, vol: 0.35, slideTo: 45, when, out });
-      break;
-    case 'snare':
-      if (style === 'tracker') noiseTo(out, { dur: 0.1, vol: 0.08, filter: 1800, type: 'highpass', when });
-      break;
-    case 'hat':
-      if (style !== 'musicbox') noiseTo(out, { dur: 0.04, vol: 0.05, filter: 7000, type: 'highpass', when });
-      break;
-  }
-}
-
-function noiseTo(out, { dur, vol, filter, type, when }) {
-  if (!ctx) return;
-  if (!noiseBuf) noise({ dur: 0.001, vol: 0.0001 });
-  const t = ctx.currentTime + when;
-  const s = ctx.createBufferSource();
-  s.buffer = noiseBuf;
-  const f = ctx.createBiquadFilter();
-  f.type = type; f.frequency.value = filter;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(out);
-  s.start(t); s.stop(t + dur + 0.05);
-}
+let music = null; // { name, song, arr, start, pass, idx, inIntro, timer, dests }
 
 function scheduleMusic() {
-  if (!ctx || !music) return;
-  const { data, song } = music;
+  if (!ctx || !music || ctx.state !== 'running') return;
+  const { arr, song } = music;
   const spb = 60 / song.bpm;
-  const ahead = ctx.currentTime + 0.35;
-  for (;;) {
-    const ev = data.events[music.idx];
-    const at = music.start + (music.loop * data.length + ev.t) * spb;
+  const now = ctx.currentTime;
+  const ahead = now + 0.3;
+  for (let guard = 0; guard < 400; guard++) {
+    const list = music.inIntro ? arr.intro : arr.passes[passVariant(music.pass)];
+    if (music.idx >= list.length) {
+      if (music.inIntro) music.inIntro = false; else music.pass++;
+      music.idx = 0;
+      continue;
+    }
+    const ev = list[music.idx];
+    const beat = music.inIntro ? ev.t : arr.introLen + music.pass * arr.length + ev.t;
+    const at = music.start + beat * spb;
     if (at > ahead) break;
-    playEvent(ev, Math.max(0, at - ctx.currentTime), song.style, spb);
     music.idx++;
-    if (music.idx >= data.events.length) { music.idx = 0; music.loop++; }
+    if (at < now - 0.05) continue; // fell behind (tab was busy): skip, never pile up
+    playEvent(mixer, ev, Math.max(now, at), spb, music.dests);
   }
 }
 
 /** Play a carol (name from carols.js or a song object). Volume is lower in games. */
 export function startMusic(name = 'jingle', { quiet = false } = {}) {
   if (!ctx) return;
-  // a carol name from carols.js, or a song object a game brings itself
   const song = typeof name === 'object' ? name : (SONGS[name] || SONGS.jingle);
   if (music && music.name === name) { setMusicQuiet(quiet); return; }
   stopMusic();
-  if (!compiled.has(name)) compiled.set(name, compile(song));
-  music = { name, song, data: compiled.get(name), start: ctx.currentTime + 0.15, idx: 0, loop: 0 };
+  const arr = arrangement(name, song);
+  const dests = {};
+  for (const [k, node] of Object.entries(mixer.tracks)) { const g = ctx.createGain(); g.connect(node); dests[k] = g; }
+  mixer.echo.delayTime.value = Math.min(1.5, 0.75 * 60 / song.bpm);
+  mixer.echoSend.gain.setTargetAtTime(arr.style.echo || 0, ctx.currentTime, 0.05);
+  const m = music = { name, song, arr, dests, start: 0, pass: 0, idx: 0, inIntro: arr.intro.length > 0, timer: null };
   setMusicQuiet(quiet);
-  music.timer = setInterval(scheduleMusic, 100);
   if (level() >= 2) wake();
-  scheduleMusic();
+  // build the samples this carol needs just after the tap that started it,
+  // so the screen can update first, then start the band
+  setTimeout(() => {
+    if (music !== m) return;
+    prepare(ctx, arr);
+    revFill();
+    m.start = ctx.currentTime + 0.1;
+    if (!document.hidden) m.timer = setInterval(scheduleMusic, 100);
+    scheduleMusic();
+  }, 0);
 }
 
 function setMusicQuiet(q) {
@@ -288,6 +242,13 @@ let musicQuiet = false;
 export function stopMusic() {
   if (!music) return;
   clearInterval(music.timer);
+  // fade what's already scheduled, then let go of it
+  const dests = Object.values(music.dests);
+  if (ctx) {
+    const t = ctx.currentTime;
+    for (const g of dests) { g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.25); }
+    setTimeout(() => dests.forEach(g => g.disconnect()), 2000);
+  }
   music = null;
   sleepSoon();
 }
@@ -299,10 +260,46 @@ export function carolNotes(name) {
   const song = typeof name === 'object' ? name : SONGS[name];
   if (!song) return [];
   const out = [];
-  for (const [, mel] of song.bars) for (const tok of mel.trim().split(/\s+/)) { const [n] = tok.split(':'); if (n !== 'R') out.push(noteFreq(n)); }
+  for (const [, mel] of song.bars) for (const tok of mel.trim().split(/\s+/)) { const [n] = tok.split(':'); if (n !== 'R') out.push(midiFreq(noteMidi(n))); }
   return out;
 }
 
-export function playBell(freq) { bellNote(freq, 0, 0.3, sfxGain, 1.0); }
+/** A glockenspiel note on the effects bus (for games where you play the tune). */
+export function playBell(freq) {
+  if (!ctx || level() === 0) return;
+  wake(); if (!music) sleepSoon();
+  const midi = 69 + 12 * Math.log2(freq / 440);
+  playNote(mixer, 'fill', 'celesta', midi + 12, ctx.currentTime, 0.6, 0.5, sfxGain);
+  playNote(mixer, 'fill', 'glock', midi + 12, ctx.currentTime, 0.4, 0.22, sfxGain);
+}
 
 export function audioTime() { return ctx ? ctx.currentTime : performance.now() / 1000; }
+
+/**
+ * Render a carol to an AudioBuffer without playing it (for the jukebox page
+ * and for checking levels). Uses the same band and the same mix.
+ */
+export async function renderCarol(name, seconds = 30, sampleRate = 44100) {
+  const song = typeof name === 'object' ? name : SONGS[name];
+  const oc = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+  const comp = oc.createDynamicsCompressor();
+  comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+  comp.connect(oc.destination);
+  const m = oc.createGain(); m.gain.value = 0.85; m.connect(comp);
+  const rev = createReverb(oc); const ro = oc.createGain(); ro.gain.value = 0.55; rev.connect(ro).connect(m);
+  const mx = createMixer(oc, m, rev);
+  const arr = arrange(song);
+  const spb = 60 / song.bpm;
+  mx.echo.delayTime.value = Math.min(1.5, 0.75 * spb);
+  mx.echoSend.gain.value = arr.style.echo || 0;
+  let beat = 0;
+  for (const ev of arr.intro) playEvent(mx, ev, 0.05 + ev.t * spb, spb);
+  beat = arr.introLen;
+  for (let p = 0; (beat + p * arr.length) * spb < seconds; p++) {
+    for (const ev of arr.passes[passVariant(p)]) {
+      const at = 0.05 + (beat + p * arr.length + ev.t) * spb;
+      if (at < seconds) playEvent(mx, ev, at, spb);
+    }
+  }
+  return oc.startRendering();
+}

@@ -8,19 +8,6 @@ import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { hatEmoji } from '../character.js';
 
-// "Away in a Manger" (tune "Mueller", James R. Murray, 1887), arranged here
-// as a bouncy little tracker waltz in F.
-const AWAY_IN_A_MANGER = {
-  bpm: 150, beats: 3, style: 'tracker',
-  bars: [
-    ['F', 'R:2 C5:1'],
-    ['F', 'C5:1 Bb4:1 A4:1'], ['F', 'A4:1 G4:1 F4:1'], ['Bb', 'F4:1 E4:1 D4:1'], ['C', 'C4:2 C4:1'],
-    ['C', 'C4:1 D4:1 C4:1'], ['C', 'C4:1 G4:1 Bb4:1'], ['F', 'A4:1 G4:1 F4:1'], ['C', 'G4:2 C5:1'],
-    ['F', 'C5:1 Bb4:1 A4:1'], ['F', 'A4:1 G4:1 F4:1'], ['Bb', 'F4:1 E4:1 D4:1'], ['C', 'C4:2 C4:1'],
-    ['C', 'C4:1 D4:1 C4:1'], ['C', 'C4:1 G4:1 E4:1'], ['C', 'D4:1 E4:1 G4:1'], ['F', 'F4:3'],
-  ],
-};
-
 // far, middle and near rows of the snowfield
 const LANES = [
   { y: 0.53, k: 0.5, pts: 3, z: 3 },
@@ -72,7 +59,7 @@ export default {
   icon: '☃️',
   goal: { n: 10, icon: '⛄' },
   stars: [14, 40, 75],
-  music: AWAY_IN_A_MANGER,
+  music: 'manger',
   background: 'linear-gradient(180deg, #1d1f4f 0%, #4b3a7a 18%, #a2578c 32%, #f39a6b 41%, #ffd59a 44%)',
   setup(api) {
     const { stage } = api;

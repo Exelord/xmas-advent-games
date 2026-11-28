@@ -10,29 +10,12 @@ import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { randomCharacter, avatar } from '../character.js';
 
-// "What Child Is This?", the old English tune Greensleeves (16th century).
-// Our own lilting music-box-and-bells arrangement.
-const GREENSLEEVES = {
-  bpm: 150, beats: 3, style: 'bells',
-  bars: [
-    ['Em', 'R:2 E4:1'],
-    ['Em', 'G4:2 A4:1'], ['Em', 'B4:1.5 C5:0.5 B4:1'], ['D', 'A4:2 F#4:1'], ['Bm', 'D4:1.5 E4:0.5 F#4:1'],
-    ['Em', 'G4:2 E4:1'], ['Em', 'E4:1.5 D#4:0.5 E4:1'], ['B', 'F#4:2 D#4:1'], ['B', 'B3:2 E4:1'],
-    ['Em', 'G4:2 A4:1'], ['Em', 'B4:1.5 C5:0.5 B4:1'], ['D', 'A4:2 F#4:1'], ['Bm', 'D4:1.5 E4:0.5 F#4:1'],
-    ['C', 'G4:1.5 F#4:0.5 E4:1'], ['B', 'D#4:1.5 C#4:0.5 D#4:1'], ['Em', 'E4:3'], ['Em', 'E4:2 R:1'],
-    ['G', 'D5:3'], ['G', 'D5:1.5 C#5:0.5 B4:1'], ['D', 'A4:2 F#4:1'], ['Bm', 'D4:1.5 E4:0.5 F#4:1'],
-    ['Em', 'G4:2 E4:1'], ['Em', 'E4:1.5 D#4:0.5 E4:1'], ['B', 'F#4:2 D#4:1'], ['B', 'B3:3'],
-    ['G', 'D5:3'], ['G', 'D5:1.5 C#5:0.5 B4:1'], ['D', 'A4:2 F#4:1'], ['Bm', 'D4:1.5 E4:0.5 F#4:1'],
-    ['C', 'G4:1.5 F#4:0.5 E4:1'], ['B', 'D#4:1.5 C#4:0.5 D#4:1'], ['Em', 'E4:3'], ['Em', 'E4:2 R:1'],
-  ],
-};
-
 export default {
   title: 'Penguin Slide',
   icon: '🐧',
   goal: { n: 10, icon: '🐟' },
   stars: [14, 38, 70],
-  music: GREENSLEEVES,
+  music: 'greensleeves',
   background: 'linear-gradient(180deg, #06102e 0%, #0f2350 30%, #23467a 42%, #a9d4f0 43%, #dff1fc 70%, #c7e4f7 100%)',
   setup(api) {
     const stage = api.stage;

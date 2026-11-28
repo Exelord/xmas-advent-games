@@ -9,18 +9,6 @@
 import { h, rand, pick, clamp } from '../fx.js';
 import { stars } from '../scenes.js';
 
-// "We Three Kings", John Henry Hopkins Jr., 1857 (public domain). Our own
-// chiming arrangement of the verse.
-const THREE_KINGS = {
-  bpm: 132, beats: 3, style: 'bells',
-  bars: [
-    ['Em', 'B4:2 A4:1'], ['Em', 'G4:2 E4:1'], ['B', 'F#4:1 G4:1 F#4:1'], ['Em', 'E4:3'],
-    ['Em', 'B4:2 A4:1'], ['Em', 'G4:2 E4:1'], ['B', 'F#4:1 G4:1 F#4:1'], ['Em', 'E4:3'],
-    ['G', 'G4:2 G4:1'], ['D', 'A4:2 A4:1'], ['Em', 'B4:2 B4:1'], ['G', 'D5:1 C5:1 B4:1'],
-    ['D', 'A4:1 B4:1 A4:1'], ['G', 'G4:2 F#4:1'], ['Em', 'E4:3'], ['Em', 'R:3'],
-  ],
-};
-
 const WALLS = ['#3a2c4f', '#2d3f62', '#4b2f35', '#2c4a43', '#463a2a', '#33355e'];
 const ROOFS = ['#7a2e3a', '#3d4f7a', '#5a3d6b', '#2f5a4a', '#6b4a2e'];
 const BULBS = ['#ff4d5e', '#ffc94a', '#2fd27a', '#5ab0ff', '#ff7ae0'];
@@ -65,7 +53,7 @@ export default {
   icon: '🏠',
   goal: { n: 10, icon: '🎁' },
   stars: [20, 70, 150],
-  music: THREE_KINGS,
+  music: 'kings',
   background: 'linear-gradient(180deg, #08112c 0%, #142a5c 45%, #34508c 100%)',
   setup(api) {
     injectCss();

@@ -5,19 +5,6 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// "Joy to the World", tune "Antioch" arranged by Lowell Mason 1839.
-// Our own chiptune arrangement.
-const JOY = {
-  bpm: 116, beats: 4, style: 'tracker',
-  bars: [
-    ['D', 'D5:2 C#5:1.5 B4:0.5'], ['G', 'A4:3 G4:1'], ['A', 'F#4:2 E4:2'], ['D', 'D4:3 A4:1'],
-    ['G', 'B4:3 B4:1'], ['A', 'C#5:3 C#5:1'], ['D', 'D5:3 D5:1'],
-    ['D', 'D5:1 C#5:1 B4:1 A4:1'], ['D', 'A4:1.5 G4:0.5 F#4:1 D5:1'], ['D', 'D5:1 C#5:1 B4:1 A4:1'], ['D', 'A4:1.5 G4:0.5 F#4:1 F#4:1'],
-    ['D', 'F#4:1 F#4:1 F#4:1 F#4:0.5 G4:0.5'], ['D', 'A4:3 G4:0.5 F#4:0.5'], ['A', 'E4:1 E4:1 E4:1 E4:0.5 F#4:0.5'], ['A', 'G4:3 F#4:0.5 E4:0.5'],
-    ['D', 'D4:1 D5:2 B4:1'], ['D', 'A4:1.5 G4:0.5 F#4:1 G4:1'], ['A', 'F#4:2 E4:2'], ['D', 'D4:4'],
-  ],
-};
-
 /** A unique six-armed snowflake as SVG. */
 function flakeSVG(size, color) {
   const R = 44;
@@ -56,7 +43,7 @@ export default {
   icon: '❄️',
   goal: { n: 15, icon: '❄️' },
   stars: [15, 40, 70],
-  music: JOY,
+  music: 'joy',
   setup(api) {
     const stage = api.stage;
     sc.sky(stage, '#0f1640', '#6b5a92');

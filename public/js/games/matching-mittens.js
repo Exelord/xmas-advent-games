@@ -20,17 +20,6 @@ const WOOL = [
 ];
 const BOARDS = [2, 2, 3, 4]; // pairs per board, then 4 forever
 
-// "I Saw Three Ships" (traditional English), our own lilting bell arrangement in 6/8.
-const SHIPS = {
-  bpm: 150, beats: 3, style: 'bells',
-  bars: [
-    ['G', 'G4:1 G4:0.5 A4:1 B4:0.5'], ['D', 'A4:1 F#4:0.5 D4:1 D4:0.5'], ['G', 'B4:1 B4:0.5 A4:1 G4:0.5'], ['D', 'A4:2.5 D4:0.5'],
-    ['G', 'G4:1 G4:0.5 A4:1 B4:0.5'], ['D', 'A4:1 F#4:0.5 D4:1 D4:0.5'], ['C', 'E4:1 G4:0.5 B4:1 A4:0.5'], ['G', 'G4:2.5 D4:0.5'],
-    ['C', 'E4:1 E4:0.5 G4:1 E4:0.5'], ['G', 'D4:1 G4:0.5 B4:1 G4:0.5'], ['D', 'A4:1 B4:0.5 C5:1 B4:0.5'], ['D', 'A4:2.5 D4:0.5'],
-    ['G', 'G4:1 G4:0.5 A4:1 B4:0.5'], ['D', 'A4:1 F#4:0.5 D4:1 D4:0.5'], ['C', 'E4:1 G4:0.5 B4:1 A4:0.5'], ['G', 'G4:3'],
-  ],
-};
-
 function mittenSVG(fill, dark, motif) {
   // A knitted mitten drawn with CSS: body, thumb, ribbed cuff and a knitted
   // zigzag band. `motif` is the picture on the back of the hand (or none).
@@ -50,7 +39,7 @@ export default {
   icon: '🧤',
   goal: { n: 6, icon: '🧤' },
   stars: [15, 40, 80],
-  music: SHIPS,
+  music: 'ships',
   setup(api) {
     // Dusky garden: violet sky, moon, the village and a snowy lawn.
     sc.sky(api.stage, '#1a1440', '#5a4a8a');
