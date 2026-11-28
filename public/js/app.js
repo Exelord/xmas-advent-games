@@ -11,6 +11,7 @@ import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, nextLang, toggleLang, onLangChange, lang } from './i18n.js';
 import * as story from './story.js';
+import { village, trailPines, bigTree } from './decor.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -115,7 +116,7 @@ function snowTrail(today) {
   svg.setAttribute('class', 'trail-path');
   svg.setAttribute('aria-hidden', 'true');
   trail.append(svg);
-  trail.append(storyCard(story.INTRO, story.INTRO.scene, 'intro'));
+  trail.append(village(), storyCard(story.INTRO, story.INTRO.scene, 'intro'));
   for (const day of DOOR_ORDER) {
     const open = store.isUnlocked(day);
     const ch = story.CHAPTERS[day - 1];
@@ -131,14 +132,14 @@ function snowTrail(today) {
           h('div', { class: 'scene emoji' }, '❄️'),
           h('p', {}, t('storyLater', { n: day })));
     // a little pine or two by the path
-    const deco = h('span', { class: 'trail-deco emoji', 'aria-hidden': 'true' }, ['🌲', '🌲🌲', '🌲', '⛄', '🌲', '🦊', '🌲🌲', '🐇'][day % 8]);
+    const deco = h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailPines(day));
     stop.append(spot, chapter, deco);
     trail.append(stop);
   }
   // the big tree waiting at the end of the trail
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
-    h('div', { class: 'big-tree emoji' }, h('span', { class: 'tree-star' }, eve ? '🌟' : '☆'), '🎄'),
+    h('div', { class: 'big-tree' }, bigTree(eve)),
     eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending') : null));
   return trail;
 }
@@ -472,7 +473,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
 
   function home() {
     fill(card, 
-      h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '👨‍👩‍👧‍👦'),
+      h('div', { class: 'card-scene' }, village(), h('span', { class: 'emoji' }, '👨‍👩‍👧‍👦')),
       h('div', { class: 'btn-row' },
         h('button', { class: 'big-btn emoji', 'aria-label': t('startFamily'), onclick: create }, '🏠✨'),
         h('button', { class: 'big-btn blue emoji', 'aria-label': t('joinCode'), onclick: () => typeCode() }, '🔗')),
@@ -545,7 +546,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
       onBack: () => preview(c),
     });
     fill(card, 
-      h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, '🏠'),
+      h('div', { class: 'card-scene' }, village(), h('span', { class: 'emoji' }, '🏠')),
       f.family.name ? h('h2', {}, f.family.name) : null,
       h('div', { class: 'join-faces' }, ...f.members.map(m => avatar(m, 64))),
       h('div', { class: 'btn-row' },
@@ -577,7 +578,7 @@ function inviteCard(code, fresh = false) {
   };
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'card' },
-      h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, fresh ? '🎉' : '💌'),
+      h('div', { class: 'card-scene' }, village(), h('span', { class: 'emoji' }, fresh ? '🎉' : '💌')),
       h('p', {}, t('inviteText')),
       h('div', { class: 'family-code' }, code),
       h('div', { class: 'invite-link' }, link),
