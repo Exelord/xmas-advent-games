@@ -248,7 +248,7 @@ export default {
 
     // A live cheer from a relative: a glowing snowman in their scarf and hat
     // pops up close by, worth 3, with their face waving on top.
-    api.family?.onCheer(m => {
+    const familySnowman = m => {
       const s = spawn({ lane: 2, gift: m });
       if (!s) return;
       api.sfx.bell();
@@ -257,7 +257,12 @@ export default {
       const badge = api.sprite({ size: as, x: v.x, y: v.feet - s.size * 1.05, z: 9 });
       badge.el.replaceChildren(api.family.avatar(m, as));
       badge.data = { follow: s, as };
-    });
+    };
+    api.family?.onCheer(familySnowman);
+    // a relative's turn: they build a glowing snowman in their scarf and hat for you to plop
+    api.family?.onTurn(familySnowman);
+    // a relative playing along: their snowball bursts where they threw it
+    api.family?.onTap((m, x, y) => { api.sparkle(x, y, 9, ['#ffffff', '#dfe8f8', m.color]); });
 
     // relatives playing this same door right now throw snowballs too, from
     // the edges of the park (just for fun: they don't take your snowmen)

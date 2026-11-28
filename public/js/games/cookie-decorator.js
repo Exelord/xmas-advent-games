@@ -68,12 +68,15 @@ export default {
       paintButtons();
     }
 
+    // each cookie is ordered by a relative: their face is on the card and they cheer when it's served
+    let orderBy = null;
     function newCard() {
+      orderBy = api.family?.next() || null;
       const types = shuffle([0, 1, 2]).slice(0, randInt(1, 2));
       want = [0, 0, 0];
       const total = randInt(2, 4);
       for (let i = 0; i < total; i++) want[types[i % types.length]]++;
-      card.replaceChildren(h('span', { style: { fontSize: '40px' } }, '🍪'), h('span', { style: { fontSize: '24px', opacity: .6 } }, '='),
+      card.replaceChildren(orderBy ? api.family.avatar(orderBy, 46) : null, h('span', { style: { fontSize: '40px' } }, '🍪'), h('span', { style: { fontSize: '24px', opacity: .6 } }, '='),
         ...want.flatMap((n, t) => Array.from({ length: n }, () => h('span', {}, TOPPINGS[t]))));
       card.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 300 });
       // start with the first wanted topping picked, so a tap on the cookie is always right
@@ -81,7 +84,7 @@ export default {
       paintButtons();
     }
 
-    function stamp(c, x, y) {
+    function stamp(c, x, y, by = null) {
       if (busy) return;
       // keep stamps on the cookie
       const dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy), max = c.r * 0.72;
@@ -91,7 +94,7 @@ export default {
       s.scale = 1.6;
       stamps.push({ s, t: selected, ox: x - c.x, oy: y - c.y });
       api.sfx.stamp();
-      api.addPoints(1, x, y - 30);
+      if (by) { api.sfx.giggle(); api.addPoints(2, x, y - 30, '#ffd84d'); } else api.addPoints(1, x, y - 30);
       const have = [0, 0, 0];
       stamps.forEach(st => have[st.t]++);
       if (have.every((n, i) => n === want[i])) serve(true);
@@ -103,6 +106,8 @@ export default {
       api.goalStep();
       if (matched) { api.sfx.bonus(); api.addPoints(5, cookie.x, cookie.y - cookie.r * 0.5, '#ffd84d'); }
       else api.sfx.whoosh();
+      // the relative who ordered it is delighted
+      if (orderBy) { card.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-14px) scale(1.15)' }, { transform: 'translateY(0)' }], { duration: 400 }); api.sfx.giggle(); }
       let t = 0;
       const startX = cookie.x;
       const slide = dt => {
@@ -119,6 +124,30 @@ export default {
 
     newCard();
     api.hint(cookie);
+
+    // a relative's turn (or cheer): they take a turn decorating, adding a topping the card still needs
+    function relativeStamps(m) {
+      if (busy) return;
+      const have = [0, 0, 0];
+      stamps.forEach(st => have[st.t]++);
+      const need = want.findIndex((n, i) => have[i] < n);
+      if (need < 0) return;
+      const keep = selected;
+      selected = need;
+      const a = Math.random() * Math.PI * 2, d = Math.random() * cookie.r * 0.6;
+      const x = cookie.x + Math.cos(a) * d, y = cookie.y + Math.sin(a) * d;
+      const helper = api.sprite({ size: 54, x, y: y - 40, z: 6 });
+      api.family.wear(helper, m, { size: 54 });
+      api.after(700, () => helper.remove());
+      stamp(cookie, x, y, m);
+      // keep the player's own pick, unless the card now wants something else
+      if (!busy) selected = want[keep] > stamps.filter(st => st.t === keep).length ? keep : Math.max(0, want.findIndex((n, i) => stamps.filter(st => st.t === i).length < n));
+      paintButtons();
+    }
+    api.family?.onTurn(relativeStamps);
+    api.family?.onCheer(relativeStamps);
+    // a relative playing along: a sprinkle of sugar where they stamped
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 8, [m.color, '#fff4d6', '#ff9fc0']));
 
     api.loop(dt => {
       for (const st of stamps) st.s.scale += (1 - st.s.scale) * Math.min(1, dt * 12);

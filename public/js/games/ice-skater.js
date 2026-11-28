@@ -182,7 +182,7 @@ export default {
 
     // a live cheer from a relative: they twirl for you, and a bonus mark with
     // their face appears just ahead of you on the ice
-    api.family?.onCheer((m, emoji) => {
+    const familyMark = (m, emoji) => {
       const f = friends.find(q => q.id === m.id);
       if (f) { twirlSprite(f.s, true); bubble(f.s, emoji || '❤️'); api.sparkle(f.s.x, f.s.y, 10); }
       if (!api.running) return;
@@ -191,7 +191,12 @@ export default {
       const mk = addMark(L, true, m);
       lastMarkL = Math.max(lastMarkL, L);
       mk.s.scale = 0.2;
-    });
+    };
+    api.family?.onCheer(familyMark);
+    // a relative's turn: they twirl beside you and leave a glowing mark with their face ahead on the ice
+    api.family?.onTurn(m => familyMark(m, '⛸️'));
+    // a relative playing along: frost sparkles where they twirled
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#e0f4ff', '#ffffff']));
 
     // ---------------------------------------------------------------- marks
     let pos = 0;           // skater's distance along the path (px)

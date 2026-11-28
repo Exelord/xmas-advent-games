@@ -245,17 +245,28 @@ export default {
       const sp = pick(free);
       const santa = api.time > 5 && Math.random() < 0.08;
       // now and then a relative hides among the elves (worth 2)
-      const members = api.family?.members || [];
-      const member = !santa && members.length && Math.random() < 0.2 ? pick(members) : null;
+      // often a relative hides among the elves (worth 2)
+      const member = !santa && Math.random() < 0.35 ? api.family?.next() : null;
       peek(sp, { santa, member, stay: 3.2 - api.progress * 1.6 });
     }
     // a cheer from a relative: they pop out of a hiding place, glowing, for a while (3 points)
-    api.family?.onCheer(m => {
+    // a relative's turn works the same way: it's their go to hide, and yours to find them
+    const relativeHides = m => {
       const free = spots.filter(sp => !sp.elf);
-      const sp = free.length ? pick(free) : pick(spots.filter(sp => sp.elf.data.phase !== 'caught' && !sp.elf.data.cheer));
+      const busy = spots.filter(sp => sp.elf && sp.elf.data.phase !== 'caught' && !sp.elf.data.cheer);
+      const sp = free.length ? pick(free) : busy.length ? pick(busy) : null;
       if (!sp) return;
       if (sp.elf) { sp.elf.remove(); sp.elf = null; }
       peek(sp, { member: m, cheer: true, stay: 5 });
+    };
+    api.family?.onCheer(relativeHides);
+    api.family?.onTurn(relativeHides);
+    // a relative playing along: the hiding place they tapped wiggles and puffs snow in their colour
+    api.family?.onTap((m, x, y) => {
+      let best = spots[0];
+      for (const sp of spots) if (Math.hypot(sp.x - x, sp.y - y) < Math.hypot(best.x - x, best.y - y)) best = sp;
+      best.wob = 1;
+      api.sparkle(best.x, best.y - best.ph * 0.45, 6, [m.color, '#ffffff']);
     });
 
     api.every(() => 1300 - api.progress * 600, spawn, 900);

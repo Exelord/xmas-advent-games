@@ -27,6 +27,8 @@ export default {
       s.data = { ins, i };
       return s;
     });
+    // the family is the band: a relative's face plays each instrument
+    for (const p of pads) api.family?.wear(p, undefined, { size: 44, dx: 46, dy: 46 });
 
     function layout() {
       const portrait = api.H > api.W * 1.1;
@@ -50,9 +52,17 @@ export default {
     let nextBeat = 1.0;
     let beatLen = 0.75;
 
+    let duet = null; // a relative's turn: the next lit beat is a duet with them
     function light(i) {
       lit = i;
       scored = false;
+      if (duet) {
+        api.family.wear(pads[i], duet, { size: 44, dx: 46, dy: 46 });
+        pads[i].data.duet = true;
+        pads[i].el.firstChild.style.outline = '6px solid #ffd84d';
+        duet = null;
+      }
+      for (const p of pads) if (p.data.duet && p !== pads[i]) { p.data.duet = false; p.el.firstChild.style.outline = 'none'; }
       pads.forEach((p, j) => {
         const d = p.el.firstChild;
         d.style.background = j === i ? p.data.ins.color : 'rgba(255,255,255,.12)';
@@ -69,11 +79,27 @@ export default {
         scored = true;
         // every good tap plays the next note of Jingle Bells: you are the band
         playBell(tune[noteIdx++ % tune.length]);
-        api.addPoints(1, p.x, p.y - p.r);
+        if (p.data.duet) {
+          // a duet with a relative: two notes and a bonus
+          p.data.duet = false;
+          p.el.firstChild.style.outline = 'none';
+          api.after(beatLen * 400, () => playBell(tune[noteIdx++ % tune.length]));
+          api.addPoints(3, p.x, p.y - p.r, '#ffd84d');
+        } else api.addPoints(1, p.x, p.y - p.r);
         api.goalStep();
         api.sparkle(p.x, p.y, 10);
       } else api.ripple(p.x, p.y);
     }
+
+    api.family?.onTurn(m => { duet = m; });
+    api.family?.onCheer(m => { duet = m; });
+    // a relative playing along: the pad they hit glows in their colour
+    api.family?.onTap((m, x, y) => {
+      let best = pads[0];
+      for (const p of pads) if (Math.hypot(p.x - x, p.y - y) < Math.hypot(best.x - x, best.y - y)) best = p;
+      api.sparkle(best.x, best.y, 8, [m.color, '#fff']);
+      best.scale = Math.max(best.scale, 1.08);
+    });
 
     // show which pad lights first while waiting for the countdown
     light(1);
