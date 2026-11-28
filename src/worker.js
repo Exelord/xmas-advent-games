@@ -323,9 +323,49 @@ export default {
         return bad('server error', 500);
       }
     }
+    if (url.pathname === '/' || url.pathname === '/index.html') return localizedPage(req, env, url);
     return env.ASSETS.fetch(req);
   },
 };
+
+// ---------------------------------------------------------------- link previews
+// A shared link shows a preview (title, text, picture). The page itself has an
+// English/Polish preview; when the link says ?lang=xx (invite and share links
+// do) or the visitor's browser asks for one of our languages, the preview is
+// rewritten in that language.
+
+const PREVIEW = {
+  en: { title: '24 Doors to Christmas 🎄', text: "Let's play together this Advent, even from far away. 24 quick family games, a new door every evening at 18:00." },
+  pl: { title: '24 drzwiczki do Świąt 🎄', text: 'Zagrajmy razem w tym Adwencie, nawet z daleka. 24 szybkie rodzinne gry, nowe drzwiczki co wieczór o 18:00.' },
+  ro: { title: '24 de ușițe până la Crăciun 🎄', text: 'Hai să ne jucăm împreună în acest Advent, chiar și de departe. 24 de jocuri scurte pentru familie, o ușiță nouă în fiecare seară la 18:00.' },
+  sv: { title: '24 luckor till jul 🎄', text: 'Vi spelar tillsammans i advent, även på långt avstånd. 24 snabba familjespel, en ny lucka varje kväll kl. 18.00.' },
+};
+
+function previewLang(req, url) {
+  const q = (url.searchParams.get('lang') || '').toLowerCase();
+  if (PREVIEW[q]) return q;
+  for (const part of (req.headers.get('Accept-Language') || '').split(',')) {
+    const base = part.trim().split(/[-;]/)[0].toLowerCase();
+    if (PREVIEW[base]) return base;
+  }
+  return null;
+}
+
+async function localizedPage(req, env, url) {
+  const res = await env.ASSETS.fetch(req);
+  const l = previewLang(req, url);
+  if (!l || !res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+  const p = PREVIEW[l];
+  const set = v => ({ element: el => el.setAttribute('content', v) });
+  const out = new HTMLRewriter()
+    .on('meta[property="og:title"]', set(p.title))
+    .on('meta[property="og:description"]', set(p.text))
+    .on('meta[name="description"]', set(p.text))
+    .transform(res);
+  const headers = new Headers(out.headers);
+  headers.append('Vary', 'Accept-Language');
+  return new Response(out.body, { status: out.status, headers });
+}
 
 // ---------------------------------------------------------------- live room
 

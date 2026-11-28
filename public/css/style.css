@@ -602,6 +602,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lang-opt.on { color: var(--cream); border-color: var(--gold); }
 .lang-opt:active { transform: scale(.94); }
 .maker-lang { margin: 0 auto 8px; }
+/* four languages fit on one row of a phone */
+@media (max-width: 440px) { .lang-picker { gap: 4px; } .lang-opt { padding: 5px 8px; font-size: 13px; letter-spacing: 0; } }
 
 /* ---------- playing together: lane, mirrored taps, turns, family jar, watch live ---------- */
 .together-lane { position: absolute; left: 8px; top: 8px; z-index: 30; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
