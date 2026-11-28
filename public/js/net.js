@@ -10,7 +10,7 @@ import * as profiles from './profiles.js';
 const LS = () => profiles.famSlotKey();
 const listeners = new Map();
 
-let fam = loadFam();          // { code, token }
+let fam = loadFam();          // { code, token, name, created }
 let family = null;            // last GET /api/families/:code
 let online = [];              // [{ id, state, day, score }]
 let ws = null;
@@ -19,7 +19,10 @@ let wsTimer = null;
 let myStatus = { state: 'calendar', day: null, score: 0 };
 
 function loadFam() {
-  try { return JSON.parse(localStorage.getItem(LS())) || {}; } catch { return {}; }
+  let f = {};
+  try { f = JSON.parse(localStorage.getItem(LS())) || {}; } catch { /* ignore */ }
+  store.setFamilyStart(f.created);
+  return f;
 }
 function saveFam() {
   try { localStorage.setItem(LS(), JSON.stringify(fam)); } catch { /* ignore */ }
@@ -167,6 +170,8 @@ export async function claimPlayer(code, memberId, pin) {
   const f = await api(`/families/${code}?player=${encodeURIComponent(memberId)}&season=${store.seasonYear()}`);
   const m = f.members.find(x => x.id === memberId);
   store.adoptPlayer({ ...m, pin }, f.scores[memberId] || {});
+  fam.created = f.family?.created || 0;
+  store.setFamilyStart(fam.created);
   keepProfile(code);
   family = f;
   emit('family', family);
@@ -216,7 +221,12 @@ export async function refresh() {
   if (!fam.code) return null;
   try {
     family = await api(`/families/${fam.code}?player=${encodeURIComponent(store.player()?.id || '')}&season=${store.seasonYear()}`);
-    if (family.family?.name !== fam.name) { fam.name = family.family?.name || ''; saveFam(); }
+    if (family.family?.name !== fam.name || family.family?.created !== fam.created) {
+      fam.name = family.family?.name || '';
+      fam.created = family.family?.created || 0;
+      saveFam();
+    }
+    store.setFamilyStart(fam.created);
     emit('family', family);
     return family;
   } catch (e) {

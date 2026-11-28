@@ -9,7 +9,8 @@ import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
-import { t, gameTitle, nextLang, toggleLang, onLangChange } from './i18n.js';
+import { t, gameTitle, nextLang, toggleLang, onLangChange, lang } from './i18n.js';
+import * as story from './story.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -42,7 +43,7 @@ function closeOverlays() {
 
 // ---------------------------------------------------------------- calendar
 
-function renderCalendar() {
+function renderCalendar({ toToday = true } = {}) {
   view = 'calendar';
   crowd = null;
   const me = store.player();
@@ -75,25 +76,138 @@ function renderCalendar() {
   if (open.length) loadGames(open).then(() => refreshCalendar());
 
   const today = store.todayDoor();
-  const grid = h('div', { class: 'calendar' });
-  for (const day of DOOR_ORDER) {
-    // after door 23: a little tree tile, then door 24 across the whole row
-    if (day === DAYS) grid.append(h('div', { class: 'door-filler', 'aria-hidden': 'true' }, h('span', { class: 'emoji' }, '🎄'), h('i'), h('i'), h('i')));
-    grid.append(door(day, today));
-  }
-
   const wrap = h('div', { class: 'calendar-wrap' });
-  wrap.append(familySwitcher(), familyStrip());
+  const head = h('div', { class: 'trail-head' }, familySwitcher(), familyStrip());
   const next = store.nextDoor();
   const sleeps = store.sleepsUntilStart();
-  if (next && next.at - store.now() < 36 * 3600000) wrap.append(nextDoorClock(next));
+  if (next && next.at - store.now() < 36 * 3600000) head.append(nextDoorClock(next));
   else if (sleeps > 0) {
-    wrap.append(h('div', { class: 'countdown', title: t('sleeps') }, h('span', { class: 'emoji' }, '🌙'), String(sleeps), h('span', { class: 'emoji' }, '💤')));
+    head.append(h('div', { class: 'countdown', title: t('sleeps') }, h('span', { class: 'emoji' }, '🌙'), String(sleeps), h('span', { class: 'emoji' }, '💤')));
   }
-  wrap.append(grid);
-
+  const path = snowTrail(today);
+  wrap.append(head, path);
   app.replaceChildren(h('div', { class: 'screen' }, top, wrap));
   renderDevBar();
+  drawTrail(path);
+  // start where the story is today
+  if (toToday) requestAnimationFrame(() => {
+    const here = path.querySelector('.stop.here') || path.querySelector('.stop:not(.later)');
+    if (here) wrap.scrollTop = Math.max(0, here.offsetTop - wrap.clientHeight * 0.3);
+  });
+}
+
+// ---------------------------------------------------------------- the snowy trail
+
+/** The calendar as a winding snowy path: the story's intro, then each day's
+ *  chapter and door (left, right, left...), and the big tree at the end.
+ *  A chapter shows once its door has opened; later ones stay frosted. */
+function snowTrail(today) {
+  const me = store.player();
+  const lastOpen = (() => { for (let d = DAYS; d >= 1; d--) if (store.isUnlocked(d)) return d; return 0; })();
+  const here = today || lastOpen;
+  const trail = h('div', { class: 'trail' });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'trail-path');
+  svg.setAttribute('aria-hidden', 'true');
+  trail.append(svg);
+  trail.append(storyCard(story.INTRO, story.INTRO.scene, 'intro'));
+  for (const day of DOOR_ORDER) {
+    const open = store.isUnlocked(day);
+    const ch = story.CHAPTERS[day - 1];
+    const side = day === DAYS ? 'mid' : day % 2 ? 'left' : 'right';
+    const stop = h('div', { class: `stop ${side}` + (open ? '' : ' later') + (day === here ? ' here' : '') });
+    stop.dataset.day = day;
+    const spot = h('div', { class: 'door-spot' }, door(day, today));
+    // I am standing by today's door
+    if (day === here && me) spot.append(h('span', { class: 'walker' }, avatar(me, 40)));
+    const chapter = open
+      ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop])
+      : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
+          h('div', { class: 'scene emoji' }, '❄️'),
+          h('p', {}, t('storyLater', { n: day })));
+    // a little pine or two by the path
+    const deco = h('span', { class: 'trail-deco emoji', 'aria-hidden': 'true' }, ['🌲', '🌲🌲', '🌲', '⛄', '🌲', '🦊', '🌲🌲', '🐇'][day % 8]);
+    stop.append(spot, chapter, deco);
+    trail.append(stop);
+  }
+  // the big tree waiting at the end of the trail
+  const eve = store.isUnlocked(DAYS);
+  trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
+    h('div', { class: 'big-tree emoji' }, h('span', { class: 'tree-star' }, eve ? '🌟' : '☆'), '🎄'),
+    eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending') : null));
+  return trail;
+}
+
+/** One chapter: the friends and a picture, very short lines, and a button that reads it aloud. */
+function storyCard(part, scene, extra = '') {
+  const lines = story.lines(part);
+  const read = h('button', { class: 'read-aloud emoji', 'aria-label': t('readAloud'), onclick: e => { e.stopPropagation(); readAloud(lines.join(' ')); } }, '🔊');
+  const card = h('div', { class: 'story ' + extra },
+    h('div', { class: 'scene emoji' }, ...scene.map((s, i) => h('span', { style: { animationDelay: (i * 0.35) + 's' } }, s))),
+    h('p', {}, lines.join(' ')),
+    'speechSynthesis' in window ? read : null);
+  return card;
+}
+
+function readAloud(text) {
+  try {
+    const s = window.speechSynthesis;
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang() === 'pl' ? 'pl-PL' : 'en-GB';
+    u.rate = 0.9;
+    u.pitch = 1.1;
+    const v = s.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith(lang()));
+    if (v) u.voice = v;
+    s.speak(u);
+  } catch { /* no voice here */ }
+}
+
+/** Draw the snowy path through the doors, once they are laid out. */
+function drawTrail(trail) {
+  const svg = trail.querySelector('.trail-path');
+  if (!svg) return;
+  const paint = () => {
+    if (!trail.isConnected) return;
+    const box = trail.getBoundingClientRect();
+    const pts = [...trail.querySelectorAll('.door-spot .door')].map(d => {
+      const r = d.getBoundingClientRect();
+      return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2];
+    });
+    const intro = trail.querySelector('.story.intro');
+    const end = trail.querySelector('.big-tree');
+    if (intro) { const r = intro.getBoundingClientRect(); pts.unshift([box.width / 2, r.bottom - box.top]); }
+    if (end) { const r = end.getBoundingClientRect(); pts.push([box.width / 2, r.top - box.top + r.height / 2]); }
+    if (pts.length < 2) return;
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      const my = (y0 + y1) / 2;
+      d += ` C ${x0} ${my}, ${x1} ${my}, ${x1} ${y1}`;
+    }
+    // how far the trail has been walked: up to today's door
+    const hereIdx = [...trail.querySelectorAll('.stop')].findIndex(s => s.classList.contains('here'));
+    let walked = '';
+    if (hereIdx >= 0) {
+      const upto = pts.slice(0, hereIdx + 2);
+      walked = `M ${upto[0][0]} ${upto[0][1]}`;
+      for (let i = 1; i < upto.length; i++) {
+        const [x0, y0] = upto[i - 1], [x1, y1] = upto[i];
+        const my = (y0 + y1) / 2;
+        walked += ` C ${x0} ${my}, ${x1} ${my}, ${x1} ${y1}`;
+      }
+    }
+    svg.setAttribute('viewBox', `0 0 ${box.width} ${trail.scrollHeight}`);
+    svg.setAttribute('width', box.width);
+    svg.setAttribute('height', trail.scrollHeight);
+    svg.innerHTML = `<path class="snow-bank" d="${d}"/><path class="snow-road" d="${d}"/>`
+      + (walked ? `<path class="steps" d="${walked}"/>` : '');
+  };
+  requestAnimationFrame(paint);
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => { if (!trail.isConnected) ro.disconnect(); else paint(); });
+    ro.observe(trail);
+  }
 }
 
 /** "🎁 9  ⏳ 2:14:05": time until the next door opens (18:00 CET). Redraws the calendar when it opens. */
@@ -124,7 +238,7 @@ function nextDoorClock(next) {
 function refreshCalendar() {
   if (view !== 'calendar' || document.querySelector('.overlay')) return;
   const scroll = document.querySelector('.calendar-wrap')?.scrollTop || 0;
-  renderCalendar();
+  renderCalendar({ toToday: false });
   const w = document.querySelector('.calendar-wrap');
   if (w) w.scrollTop = scroll;
 }

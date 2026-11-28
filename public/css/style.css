@@ -497,3 +497,61 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .profile-action .emoji { font-size: 26px; }
 .profile-action:active { transform: scale(.96); }
 .profile-action.warn { background: rgba(255, 77, 94, .08); border-color: rgba(255, 77, 94, .3); }
+
+/* ---------- the snowy trail (main page) ---------- */
+.trail-head { max-width: 620px; margin: 0 auto; }
+.trail { position: relative; max-width: 620px; margin: 0 auto; padding: 6px 0 30px; }
+.trail-path { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
+.trail-path path { fill: none; stroke-linecap: round; }
+.trail-path .snow-bank { stroke: rgba(160, 200, 255, .16); stroke-width: 58; filter: blur(3px); }
+.trail-path .snow-road { stroke: rgba(240, 246, 255, .55); stroke-width: 34; }
+.trail-path .steps { stroke: rgba(120, 150, 200, .55); stroke-width: 6; stroke-dasharray: 2 16; }
+
+.story { position: relative; z-index: 1; background: var(--glass); border: 1px solid var(--line); border-radius: 22px;
+  padding: 10px 14px 12px; box-shadow: 0 10px 24px rgba(0,0,0,.35); backdrop-filter: blur(4px); }
+.story p { margin: 0 0 2px; font-size: 16px; line-height: 1.35; color: var(--cream); }
+.story .scene { display: flex; gap: 4px; font-size: 30px; line-height: 1.1; margin-bottom: 6px; }
+.story .scene span { display: inline-block; animation: bob 2.4s ease-in-out infinite; }
+.story .scene span:last-child { font-size: 38px; margin-left: auto; }
+.story .read-aloud { position: absolute; right: 8px; bottom: 6px; border: 0; background: none; font-size: 20px; opacity: .7; cursor: pointer; padding: 4px; }
+.story:has(.read-aloud) p:last-of-type { padding-right: 30px; }
+.story.intro { margin: 4px auto 26px; max-width: 460px; text-align: center; border-color: rgba(255, 201, 74, .35); }
+.story.intro .scene, .story.ending .scene { justify-content: center; font-size: 38px; }
+.story.intro .scene span:last-child, .story.ending .scene span:last-child { margin-left: 0; font-size: 38px; }
+.story.intro p:first-of-type { font-family: var(--serif); font-size: 18px; }
+.story.frosted { background: rgba(200, 220, 255, .07); border-style: dashed; text-align: center; filter: blur(.2px); }
+.story.frosted .scene { justify-content: center; font-size: 26px; opacity: .6; }
+.story.frosted .scene span:last-child { margin-left: 0; font-size: 26px; }
+.story.frosted p { font-size: 13px; color: var(--cream-dim); }
+
+.stop { position: relative; display: grid; grid-template-columns: minmax(104px, 132px) 1fr; gap: 14px; align-items: center; margin-bottom: 34px; }
+.stop.right { grid-template-columns: 1fr minmax(104px, 132px); }
+.stop.right .door-spot { order: 2; }
+.stop .door-spot { position: relative; z-index: 1; }
+.stop .door-spot .door { width: 100%; }
+.stop.mid { grid-template-columns: 1fr; justify-items: center; margin-top: 10px; }
+.stop.mid .door-spot { width: min(100%, 420px); }
+.stop.mid .story { width: min(100%, 460px); }
+.stop .door .num { font-size: 40px; }
+.stop .door .icon { font-size: 42px; }
+.stop .door .hint { font-size: 22px; }
+.stop .door.played .num { font-size: 17px; }
+.stop.mid .door .num { font-size: clamp(56px, 16vw, 96px); }
+.stop.mid .door.played .num { font-size: clamp(40px, 11vw, 64px); }
+.stop.here .door-spot .door { animation: here-glow 2.2s ease-in-out infinite; }
+@keyframes here-glow { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 26px 4px rgba(255, 201, 74, .55), 0 8px 18px rgba(0,0,0,.45); } }
+.walker { position: absolute; z-index: 2; bottom: -16px; right: -14px; animation: bob 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); pointer-events: none; }
+.stop.right .walker { right: auto; left: -14px; }
+.stop.mid .walker { right: 6%; bottom: -18px; }
+.trail-deco { position: absolute; z-index: 0; bottom: -30px; font-size: 22px; opacity: .55; pointer-events: none; }
+.stop.left .trail-deco { left: 44%; }
+.stop.right .trail-deco { right: 44%; }
+.stop.mid .trail-deco { display: none; }
+
+.trail-end { position: relative; z-index: 1; text-align: center; margin-top: 10px; }
+.big-tree { position: relative; display: inline-block; font-size: 120px; line-height: 1; filter: grayscale(.5) brightness(.6); }
+.big-tree .tree-star { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font-size: 40px; color: var(--gold); }
+.trail-end.lit .big-tree { filter: drop-shadow(0 0 26px rgba(47, 210, 122, .55)); }
+.trail-end.lit .tree-star { animation: twinkle 1.6s ease-in-out infinite; text-shadow: 0 0 20px var(--gold); }
+.trail-end .story { margin: 14px auto 0; max-width: 460px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .story .scene span, .walker, .stop.here .door-spot .door { animation: none; } }

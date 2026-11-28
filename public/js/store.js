@@ -77,6 +77,16 @@ export function isUnlocked(day, d = now()) {
 }
 
 /** True while door `day` is the newest one (its 24 hours, from 18:00 CET). */
+// when this profile's family was started: doors that opened before it
+// count fully whenever they are played (catching up late in December)
+let familyStart = 0;
+export function setFamilyStart(ms) { familyStart = Number(ms) || 0; }
+
+/** A round of `day` played now earns the present and counts for family goals. */
+export function isOnTime(day, d = now()) {
+  return isScoringDay(day, d) || (isUnlocked(day) && releaseDate(day, d).getTime() < familyStart);
+}
+
 export function isScoringDay(day, d = now()) {
   const r = releaseDate(day, d).getTime();
   return d.getTime() >= r && d.getTime() < r + DAY_MS;
@@ -161,7 +171,8 @@ export function recordRound(day, points, done) {
   const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
   r.plays++;
   // points count once the door is open; the present only in its own 24 hours
-  const onTime = isScoringDay(day);
+  // (or any time for doors that opened before the family was started)
+  const onTime = isOnTime(day);
   const counted = isUnlocked(day);
   let newBest = false, opened = false;
   if (counted) {

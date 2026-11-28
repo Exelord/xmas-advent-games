@@ -122,7 +122,7 @@ async function handleApi(req, env, url) {
 
   if (parts[1] === 'families' && parts.length === 3 && method === 'GET') {
     const code = cleanCode(parts[2]);
-    const fam = await env.DB.prepare('SELECT code, name FROM families WHERE code = ?').bind(code).first();
+    const fam = await env.DB.prepare('SELECT code, name, created FROM families WHERE code = ?').bind(code).first();
     if (!fam) return bad('no such family', 404);
     const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
     const me = url.searchParams.get('player');
@@ -247,9 +247,12 @@ async function handleApi(req, env, url) {
     const season = seasonOf(new Date(nowUtc));
     const opens = doorOpens(season, day);
     // points count whenever the door is open; the present (and family goals)
-    // only during the door's own 24 hours, before the next door opens
+    // only during the door's own 24 hours, before the next door opens.
+    // Catching up: doors that opened before the family was started count
+    // fully whenever they are played.
+    const famRow = await env.DB.prepare('SELECT created FROM families WHERE code = ?').bind(p.family).first();
     const counted = nowUtc >= opens;
-    const onTime = counted && nowUtc < opens + DAY_MS;
+    const onTime = counted && (nowUtc < opens + DAY_MS || opens < (famRow?.created || 0));
     const done = body.done && onTime ? 1 : 0;
     let best = null, isDone = false;
     if (counted) {
