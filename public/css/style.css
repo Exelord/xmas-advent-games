@@ -823,3 +823,5 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door .hint.drawn { opacity: .75; }
 .story .scene .prop.drawn .art-img { width: 38px; height: 38px; }
 .art-img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
+.floater.drawn-float { line-height: 0; text-shadow: none; }
+.floater.drawn-float .art-img { width: 46px; height: 46px; display: block; }

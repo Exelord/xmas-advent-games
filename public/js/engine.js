@@ -10,6 +10,7 @@
 import { h, sparkle, ripple, floatText } from './fx.js';
 import { sfx } from './audio.js';
 import { t } from './i18n.js';
+import { artFor, artHTML } from './art.js';
 
 const SLOP = 28; // extra px around every target: near misses count
 
@@ -63,6 +64,9 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   class Sprite {
     constructor({ emoji = '', html = null, size = 64, x = 0, y = 0, r = null, tap = null, z = 1, cls = '' }) {
       this.el = h('div', { class: 'sprite emoji ' + cls });
+      // emoji we have a storybook drawing for are drawn (art.js), the rest stay emoji
+      const art = html == null ? artFor(emoji) : null;
+      if (art) { html = artHTML(art, size); this._shown = emoji; }
       if (html != null) this.el.innerHTML = html; else this.el.textContent = emoji;
       this.size = size;
       this.el.style.fontSize = size + 'px';
@@ -79,10 +83,24 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       sprites.add(this);
       this.render();
     }
-    set(emoji) { this.el.textContent = emoji; return this; }
+    set(emoji) {
+      if (this._shown === emoji) return this;
+      this._shown = emoji;
+      const art = artFor(emoji);
+      if (art) this.el.innerHTML = artHTML(art, this.size); else this.el.textContent = emoji;
+      return this;
+    }
+    /** a happy squash and stretch, like jelly (on every tap) */
+    boing() { this._boing = clock; return this; }
     render() {
       const s = this.size;
-      this.el.style.transform = `translate(${this.x - s / 2}px, ${this.y - s / 2}px) rotate(${this.rot}rad) scale(${this.scale})`;
+      let sx = this.scale, sy = this.scale;
+      if (this._boing != null) {
+        const t = (clock - this._boing) / 1000;
+        if (t > 0.45) this._boing = null;
+        else { const k = Math.sin(t / 0.45 * Math.PI * 2.5) * (1 - t / 0.45) * 0.24; sx *= 1 + k; sy *= 1 - k; }
+      }
+      this.el.style.transform = `translate(${this.x - s / 2}px, ${this.y - s / 2}px) rotate(${this.rot}rad) scale(${sx}, ${sy})`;
       if (this.el.style.opacity !== String(this.opacity)) this.el.style.opacity = this.opacity;
     }
     remove() {
@@ -168,7 +186,16 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   Object.assign(api, {
     sparkle: (x, y, n, c) => sparkle(stage, x, y, n, c),
     ripple: (x, y) => ripple(stage, x, y),
-    float: (x, y, t, c) => floatText(stage, x, y, t, c),
+    float: (x, y, t, c) => {
+      const art = artFor(t);
+      if (!art) return floatText(stage, x, y, t, c);
+      // a little drawing floats up instead of the emoji
+      const f = h('div', { class: 'floater drawn-float' });
+      f.innerHTML = artHTML(art, 46);
+      f.style.left = x + 'px'; f.style.top = y + 'px';
+      stage.append(f);
+      setTimeout(() => f.remove(), 950);
+    },
     /** Called on a tap that hit no target. Default: ripple + soft sound. */
     onMiss(fn) { missHandlers.push(fn); },
     /** Called on every tap before target detection; return true to consume it. */
@@ -219,6 +246,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     }
     if (best) {
       hideHand();
+      best.boing();
       best.tap(best, x, y);
     } else {
       if (missHandlers.length) missHandlers.forEach(fn => fn(x, y));
