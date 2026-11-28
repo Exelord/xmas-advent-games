@@ -12,7 +12,12 @@ import { sfx } from './audio.js';
 
 const SLOP = 28; // extra px around every target: near misses count
 
-export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, footer, badge, family }) {
+// Watch mode (opts.watch): the round mirrors a relative playing somewhere else.
+// It starts at once, local taps are ignored, their taps are replayed into it
+// with handle.replayTap(nx, ny), and the score and goal meter show their real
+// numbers via handle.setHud(score, goal). It never finishes by itself.
+
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, watch = null }) {
   const duration = (game.duration ?? 45) * 1000;
   const goal = game.goal || { n: 10, icon: '⭐' };
   let goalCount = 0;
@@ -116,6 +121,10 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
     },
     addPoints(n, x, y, color) {
       if (!running || n <= 0) return;
+      if (watch) { // their real score comes from setHud; just show the moment
+        if (x != null) { floatText(stage, x, y, '+' + n, color); sparkle(stage, x, y, n >= 5 ? 18 : 10); }
+        return;
+      }
       score += n;
       scoreNum.textContent = score;
       onPoints?.(n);
@@ -129,23 +138,33 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
     },
     /** Count progress toward this game's goal (reaching it opens the day's present). */
     goalStep(k = 1) {
-      if (!running) return;
+      if (!running || watch) return;
       goalCount = Math.min(goal.n, goalCount + k);
-      goalNum.textContent = goalCount + '/' + goal.n;
-      goalFill.style.transform = `scaleX(${goalCount / goal.n})`;
-      goalPill.classList.remove('bump'); void goalPill.offsetWidth; goalPill.classList.add('bump');
-      if (!done && goalCount >= goal.n) {
-        done = true;
-        goalPill.classList.add('done');
-        sfx.win();
-        const b = h('div', { class: 'goal-banner emoji' }, '🎁');
-        stage.append(b);
-        setTimeout(() => b.remove(), 1800);
-        sparkle(stage, W / 2, H / 2, 24);
-        onGoal?.();
-      }
+      for (let i = 0; i < k; i++) family?._localStep?.();
+      onStep?.(goalCount);
+      showGoal();
     },
     get goalDone() { return done; },
+    get goalCount() { return goalCount; },
+  };
+
+  function showGoal() {
+    goalNum.textContent = goalCount + '/' + goal.n;
+    goalFill.style.transform = `scaleX(${goalCount / goal.n})`;
+    goalPill.classList.remove('bump'); void goalPill.offsetWidth; goalPill.classList.add('bump');
+    if (!done && goalCount >= goal.n) {
+      done = true;
+      goalPill.classList.add('done');
+      sfx.win();
+      const b = h('div', { class: 'goal-banner emoji' }, '🎁');
+      stage.append(b);
+      setTimeout(() => b.remove(), 1800);
+      sparkle(stage, W / 2, H / 2, 24);
+      onGoal?.();
+    }
+  }
+
+  Object.assign(api, {
     sparkle: (x, y, n, c) => sparkle(stage, x, y, n, c),
     ripple: (x, y) => ripple(stage, x, y),
     float: (x, y, t, c) => floatText(stage, x, y, t, c),
@@ -165,7 +184,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
     },
     hideHint: hideHand,
     sprites() { return [...sprites]; },
-  };
+  });
 
   function placeHand() {
     if (!hand || !handTarget) return;
@@ -175,11 +194,17 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
   }
 
   function pointerDown(e) {
-    if (!running) return;
+    if (!running || watch) return;
     e.preventDefault();
     const r = stage.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
+    if (W && H) family?._localTap?.(Math.round(x / W * 1000) / 1000, Math.round(y / H * 1000) / 1000);
+    tapAt(x, y);
+  }
+
+  function tapAt(x, y) {
+    if (!running) return;
     for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return; }
     let best = null, bestScore = Infinity;
     for (const s of sprites) {
@@ -215,7 +240,8 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
       for (const fn of loops) fn(dt);
       timerFill.style.transform = `scaleX(${1 - api.progress})`;
       if (hand && clock > hintUntil) hideHand();
-      if (clock >= duration) finish();
+      if (watch) clock = Math.min(clock, duration - 1);
+      else if (clock >= duration) finish();
     }
     for (const s of sprites) s.render();
     placeHand();
@@ -248,9 +274,28 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
   }
 
   // Build the scene, then show the start button and countdown.
+  family?._bind?.(api, { watch: !!watch, goal: goal.n });
   game.setup(api);
   last = performance.now();
   raf = requestAnimationFrame(frame);
+
+  if (watch) {
+    clock = Math.min(duration - 1, (watch.t || 0) * 1000);
+    running = true;
+    return {
+      quit,
+      replayTap(nx, ny) { tapAt(nx * W, ny * H); },
+      setHud(s, g) {
+        if (s !== score) {
+          score = s;
+          scoreNum.textContent = score;
+          scorePill.classList.remove('bump'); void scorePill.offsetWidth; scorePill.classList.add('bump');
+        }
+        if (g !== goalCount) { goalCount = Math.min(goal.n, g); showGoal(); }
+      },
+      sync(t) { if (Math.abs(t * 1000 - clock) > 3000) clock = Math.min(duration - 1, t * 1000); },
+    };
+  }
 
   const go = h('div', { class: 'countdown-big' },
     h('button', { class: 'big-btn pulse emoji', 'aria-label': 'Start', style: { pointerEvents: 'auto' }, onclick: start }, '▶️'));
@@ -276,5 +321,5 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, f
     step();
   }
 
-  return { quit };
+  return { quit, get time() { return clock / 1000; } };
 }

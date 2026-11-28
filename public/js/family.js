@@ -1,32 +1,64 @@
 // The family as a game sees it: api.family. Built by the app for a round of
-// `day`. Games can put relatives' faces into the scene, react to live cheers,
-// and see who else is playing the same door right now.
+// `day`. Games put relatives' faces into the scene, react to live cheers, take
+// turns with relatives, and mirror the taps of relatives playing the same door.
 //
 // When the player has no family yet (or plays in the game lab), the members are
 // the friendly crowd characters (npc: true), so games always have faces to use.
+//
+// Besides what games call, this file draws a few shared "together" pieces on
+// every stage (see bind()): the faces of relatives playing along or watching,
+// their mirrored taps, the turn banner and the family jar.
 
 import * as net from './net.js';
 import * as store from './store.js';
+import { h, rand } from './fx.js';
 import { avatar } from './character.js';
 import { getCrowd } from './social.js';
 
-export function createFamily(day, { live = true, crowd = null } = {}) {
+const TURN_EVERY = 9000;   // ms of game time between helper turns
+const FIRST_TURN = 4500;
+
+export function createFamily(day, { live = true, simulate = false } = {}) {
   const cheerFns = new Set();
   const presenceFns = new Set();
+  const tapFns = new Set();
+  const turnFns = new Set();
+  const stepFns = new Set();
   const offs = [];
   const npcs = getCrowd(5);
   const useNet = live && net.others().length > 0;
+  let rot = 0;
+  let api = null;       // the running game's api, once bound
+  let ui = null;        // shared together pieces on the stage
+  let watching = false; // this stage mirrors someone else's round (watch mode)
+  let jarLocal = 0;     // my steps this round (shown until the server answers)
+  let goalN = 10;
+  const sim = simulate ? { id: npcs[0].id, goal: 0, score: 0 } : null;
+  const lastGoal = new Map();
 
   function describe(m) {
-    if (m.npc) return { ...m, online: true, playingNow: false, score: 0, opened: false };
+    if (m.npc) {
+      const playing = !!(sim && sim.id === m.id);
+      return { ...m, online: true, playingNow: playing, score: playing ? sim.score : 0, goal: playing ? sim.goal : 0, opened: false, watchingMe: false };
+    }
     const st = net.statusOf(m.id);
+    const me = store.player()?.id;
     return {
       id: m.id, name: m.name, face: m.face, hat: m.hat, color: m.color, npc: false,
       online: !!st,
       playingNow: !!(st && st.state === 'playing' && st.day === day),
       score: st && st.day === day ? st.score : 0,
+      goal: st && st.day === day ? (st.goal || 0) : 0,
       opened: !!net.dayOf(m.id, day)?.d,
+      watchingMe: !!(st && st.state === 'watching' && st.watch === me),
     };
+  }
+
+  /** members ordered the way faces should be handed out: playing along, online, the rest */
+  function ordered() {
+    const ms = family.members;
+    const rank = m => (m.playingNow ? 0 : m.watchingMe ? 1 : m.online ? 2 : 3);
+    return ms.sort((a, b) => rank(a) - rank(b));
   }
 
   const family = {
@@ -34,26 +66,247 @@ export function createFamily(day, { live = true, crowd = null } = {}) {
     get real() { return useNet; },
     /** my own character */
     get me() { return store.player(); },
-    /** everyone else: { id, name, face, hat, color, npc, online, playingNow, score, opened } */
+    /** everyone else: { id, name, face, hat, color, npc, online, playingNow, score, goal, opened, watchingMe } */
     get members() { return (useNet ? net.others() : npcs).map(describe); },
-    /** relatives playing this same door right now, with their live score */
+    /** relatives playing this same door right now, with their live score and goal steps */
     get playingNow() { return family.members.filter(m => m.playingNow); },
+    /** relatives watching me play right now */
+    get watchers() { return family.members.filter(m => m.watchingMe); },
     /** how many relatives already opened today's present on this door */
     get openedCount() { return family.members.filter(m => m.opened).length; },
     /** a round face for a member (or me), `size` px across: a DOM element to put in your scene */
     avatar: (m, size = 64) => avatar(m, size),
+
+    /**
+     * The next relative to hand a face to. Cycles through everyone, starting
+     * with those playing along or watching, so faces keep changing.
+     */
+    next() {
+      const ms = ordered();
+      if (!ms.length) return null;
+      return ms[rot++ % ms.length];
+    },
+
+    /**
+     * Put a relative's face inside a sprite (or any element), e.g. inside a
+     * bauble, on an elf, in a window. Returns the member (or null).
+     *   size: face size in px (default 55% of the sprite)
+     *   dx, dy: offset of the face centre from the sprite centre in px
+     */
+    wear(target, m = family.next(), { size, dx = 0, dy = 0 } = {}) {
+      if (!target || !m) return null;
+      const el = target.el || target;
+      const base = target.size || el.offsetWidth || 64;
+      const s = Math.round(size || base * 0.55);
+      el.querySelector(':scope > .worn-face')?.remove();
+      const face = avatar(m, s);
+      face.classList.add('worn-face');
+      Object.assign(face.style, { position: 'absolute', left: `calc(50% + ${dx - s / 2}px)`, top: `calc(50% + ${dy - s / 2}px)`, pointerEvents: 'none', fontSize: 'initial' });
+      el.append(face);
+      if (target.data) target.data.member = m;
+      return m;
+    },
+
     /** fn(member, emoji) when a relative sends a cheer during the round */
     onCheer(fn) { cheerFns.add(fn); },
     /** fn(members) when someone comes online, starts playing or scores */
     onPresence(fn) { presenceFns.add(fn); },
-    // ---- used by the app / game lab, not by games
+    /**
+     * fn(member, x, y): a relative playing this same door tapped at x, y
+     * (already scaled to your stage). Their face pops up there by default; use
+     * this to show their move in your scene (their snowball, their paint...).
+     * Show it, never take the player's targets away.
+     */
+    onTap(fn) { tapFns.add(fn); },
+    /**
+     * fn(member): a relative's turn. Every ~9 seconds a relative takes a turn
+     * (their face slides in with a little fanfare). Do something helpful and
+     * visible with their face in your scene: a bonus item with their face that
+     * the player taps, a present they drop, a light they switch on...
+     * Never block the player and never take their targets.
+     */
+    onTurn(fn) { turnFns.add(fn); },
+    /** fn(member): a relative playing this door made a goal step */
+    onStep(fn) { stepFns.add(fn); },
+    /** the family jar for this door: { n, target }, or null without a live family */
+    get jar() {
+      const n = net.jarOf(day);
+      if (n == null) return null;
+      return { n: Math.max(n, jarLocal), target: jarTarget() };
+    },
+
+    // ---- used by the engine, the app and the game lab, not by games
     _cheer(memberId, emoji) {
       const m = family.members.find(x => x.id === memberId);
       if (m) cheerFns.forEach(fn => fn(m, emoji));
     },
-    _destroy() { offs.forEach(f => f()); cheerFns.clear(); presenceFns.clear(); },
+    /** a relative tapped at nx, ny (0..1 of their stage) */
+    _remoteTap(memberId, nx, ny) {
+      if (!api) return;
+      const m = family.members.find(x => x.id === memberId);
+      if (!m) return;
+      const x = nx * api.W, y = ny * api.H;
+      poke(m, x, y);
+      if (!watching) tapFns.forEach(fn => fn(m, x, y));
+    },
+    /** the engine saw one of my taps */
+    _localTap(nx, ny) { if (useNet) net.sendTap(day, nx, ny); },
+    /** the engine counted one of my goal steps */
+    _localStep() {
+      jarLocal++;
+      if (useNet) net.addToJar(day);
+      paintJar();
+    },
+    /** called by the engine before game.setup */
+    _bind(gameApi, opts = {}) { bind(gameApi, opts); },
+    _destroy() {
+      offs.forEach(f => f());
+      cheerFns.clear(); presenceFns.clear(); tapFns.clear(); turnFns.clear(); stepFns.clear();
+      ui?.lane.remove();
+      ui?.jar.remove();
+      ui = null;
+      api = null;
+    },
   };
 
-  if (useNet) offs.push(net.on('presence', () => { const ms = family.members; presenceFns.forEach(fn => fn(ms)); }));
+  function jarTarget() { return goalN * (family.members.length + 1); }
+
+  // ---------------------------------------------------------------- stage pieces
+
+  function bind(gameApi, { watch = false, goal = 10 } = {}) {
+    api = gameApi;
+    watching = watch;
+    goalN = goal;
+    const lane = h('div', { class: 'together-lane', 'aria-hidden': 'true' });
+    const jar = h('div', { class: 'family-jar', 'aria-hidden': 'true' },
+      h('div', { class: 'jar-glass' }, h('i'), h('span', { class: 'emoji' }, '⭐')),
+      h('b'));
+    api.stage.append(lane, jar);
+    ui = { lane, jar, faces: new Map() };
+    paintLane();
+    paintJar();
+    if (watch) return;
+    // turns: a relative helps out every few seconds (on the game clock)
+    api.every(() => TURN_EVERY + rand(-1500, 1500), takeTurn, FIRST_TURN);
+    if (sim) simulateRelative();
+  }
+
+  function paintLane() {
+    if (!ui) return;
+    const along = family.members.filter(m => m.playingNow || m.watchingMe).slice(0, 4);
+    const ids = new Set(along.map(m => m.id));
+    for (const [id, el] of ui.faces) if (!ids.has(id)) { el.remove(); ui.faces.delete(id); }
+    for (const m of along) {
+      let el = ui.faces.get(m.id);
+      if (!el) {
+        el = h('div', { class: 'lane-face' }, h('div', { class: 'lane-ring' }), avatar(m, 38), h('span', { class: 'lane-tag emoji' }));
+        ui.faces.set(m.id, el);
+        ui.lane.append(el);
+      }
+      const k = Math.min(1, (m.goal || 0) / goalN);
+      el.querySelector('.lane-ring').style.background = m.playingNow
+        ? `conic-gradient(#ffd84d ${k * 360}deg, rgba(255,255,255,.18) 0)`
+        : 'rgba(255,255,255,.18)';
+      el.querySelector('.lane-tag').textContent = m.watchingMe ? '👀' : (k >= 1 ? '🎁' : '');
+    }
+  }
+
+  function paintJar() {
+    if (!ui) return;
+    const j = family.jar;
+    ui.jar.style.display = j ? '' : 'none';
+    if (!j) return;
+    const k = Math.min(1, j.n / j.target);
+    ui.jar.querySelector('i').style.transform = `scaleY(${k})`;
+    ui.jar.querySelector('b').textContent = j.n;
+    if (k >= 1 && !ui.jar.classList.contains('full')) {
+      ui.jar.classList.add('full');
+      api?.sparkle(api.W - 40, api.H - 60, 24);
+      api?.sfx.bonus();
+    }
+    ui.jar.classList.remove('bump'); void ui.jar.offsetWidth; ui.jar.classList.add('bump');
+  }
+
+  /** A relative's face pops up where they tapped. */
+  function poke(m, x, y) {
+    if (!api) return;
+    const s = 40;
+    const el = h('div', { class: 'ghost-poke', style: { left: x - s / 2 + 'px', top: y - s / 2 + 'px' } }, avatar(m, s));
+    api.stage.append(el);
+    api.ripple(x, y);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  function takeTurn() {
+    if (!api || !api.running) return;
+    const m = family.next();
+    if (!m) return;
+    // their face slides in with a little fanfare
+    const banner = h('div', { class: 'turn-banner' }, avatar(m, 56), h('span', { class: 'emoji' }, '✨'));
+    api.stage.append(banner);
+    setTimeout(() => banner.remove(), 2200);
+    api.sfx.bell?.();
+    if (turnFns.size) turnFns.forEach(fn => fn(m));
+    else defaultTurn(m);
+  }
+
+  /** Without a game-specific turn: a present with their face floats down; tap it for 2 points. */
+  function defaultTurn(m) {
+    const x = rand(api.W * 0.2, api.W * 0.8);
+    const g = api.sprite({ emoji: '🎁', size: 84, x, y: -50, z: 8, tap: s => {
+      api.sfx.bonus();
+      api.addPoints(2, s.x, s.y, '#ffd84d');
+      s.remove();
+    } });
+    family.wear(g, m, { size: 42, dy: -6 });
+    let t = 0;
+    const fall = dt => {
+      if (!g.alive) return;
+      t += dt;
+      g.y = Math.min(api.H * 0.55, g.y + 140 * dt);
+      g.rot = Math.sin(t * 3) * 0.15;
+      if (t > 6) { g.opacity = Math.max(0, 7 - t); if (t > 7) g.remove(); }
+    };
+    api.loop(fall);
+  }
+
+  // ---------------------------------------------------------------- game lab
+
+  /** One stand-in relative plays along: taps now and then, and climbs their goal. */
+  function simulateRelative() {
+    api.every(() => rand(900, 1800), () => {
+      const nx = rand(0.15, 0.85), ny = rand(0.2, 0.8);
+      family._remoteTap(sim.id, nx, ny);
+    }, 1500);
+    api.every(() => rand(2500, 4000), () => {
+      if (sim.goal < goalN) sim.goal++;
+      sim.score += 1 + Math.floor(Math.random() * 3);
+      const m = family.members.find(x => x.id === sim.id);
+      stepFns.forEach(fn => fn(m));
+      jarLocal++;
+      paintLane();
+    }, 2500);
+  }
+
+  // ---------------------------------------------------------------- live
+
+  if (useNet) {
+    offs.push(net.on('presence', () => {
+      const ms = family.members;
+      for (const m of ms) {
+        const was = lastGoal.get(m.id) || 0;
+        if (m.playingNow && m.goal > was) stepFns.forEach(fn => fn(m));
+        lastGoal.set(m.id, m.playingNow ? m.goal : 0);
+      }
+      presenceFns.forEach(fn => fn(ms));
+      paintLane();
+    }));
+    offs.push(net.on('live', msg => {
+      if (msg.day !== day || msg.k !== 'tap') return;
+      family._remoteTap(msg.from, msg.x, msg.y);
+    }));
+    offs.push(net.on('jars', () => paintJar()));
+    for (const m of family.members) lastGoal.set(m.id, m.playingNow ? m.goal : 0);
+  }
   return family;
 }

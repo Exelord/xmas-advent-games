@@ -216,10 +216,15 @@ export default {
 /**
  * One room per family. Everyone online in the family is connected here.
  * Messages from clients:
- *   { type: 'status', state: 'calendar' | 'playing' | 'result', day, score }
+ *   { type: 'status', state: 'calendar' | 'playing' | 'result' | 'watching', day, score, goal, t, watch }
+ *       goal = goal steps so far, t = seconds into the round, watch = id of the player being watched
  *   { type: 'cheer', to, emoji }
+ *   { type: 'live', day, k: 'tap', x, y }   a tap in a running round (x, y as 0..1 of the stage)
+ *   { type: 'jar', day }                   one goal step into the family jar of `day`
  * Messages to clients:
- *   { type: 'presence', online: [{ id, state, day, score }] }
+ *   { type: 'presence', online: [{ id, state, day, score, goal, t, watch }] }
+ *   { type: 'live', from, day, k, x, y }   relayed to everyone else, so they can mirror it
+ *   { type: 'jars', season, jars: { [day]: n } }  the family jar for each day (on connect and on change)
  *   { type: 'cheer', from, to, emoji }
  *   { type: 'scored', from, day, points, done, counted, best, isDone }
  *   { type: 'members' }     (someone joined or changed their character)
@@ -228,6 +233,16 @@ export class FamilyRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.lastSent = new Map();
+    this.lastLive = new Map();
+    this.jars = null; // { season, jars: { day: n } }, loaded lazily from storage
+  }
+
+  async loadJars() {
+    const season = seasonOf(new Date());
+    if (!this.jars || this.jars.season !== season) {
+      this.jars = { season, jars: (await this.ctx.storage.get('jars:' + season)) || {} };
+    }
+    return this.jars;
   }
 
   async fetch(req) {
@@ -241,8 +256,9 @@ export class FamilyRoom extends DurableObject {
       const [client, server] = Object.values(pair);
       const player = url.searchParams.get('player');
       this.ctx.acceptWebSocket(server, [player]);
-      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, since: Date.now() });
+      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, since: Date.now() });
       this.sendPresence();
+      try { server.send(JSON.stringify({ type: 'jars', ...(await this.loadJars()) })); } catch { /* closing */ }
       return new Response(null, { status: 101, webSocket: client });
     }
     return new Response('not found', { status: 404 });
@@ -257,7 +273,7 @@ export class FamilyRoom extends DurableObject {
       // a player with several tabs: show the most "active" one
       if (!prev || (a.state === 'playing' && prev.state !== 'playing')) seen.set(a.id, a);
     }
-    return [...seen.values()].map(({ id, state, day, score }) => ({ id, state, day, score }));
+    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null }) => ({ id, state, day, score, goal, t, watch }));
   }
 
   sendPresence() {
@@ -279,9 +295,12 @@ export class FamilyRoom extends DurableObject {
     if (!a) return;
     if (msg.type === 'ping') { ws.send('{"type":"pong"}'); return; }
     if (msg.type === 'status') {
-      a.state = ['calendar', 'playing', 'result'].includes(msg.state) ? msg.state : 'calendar';
+      a.state = ['calendar', 'playing', 'result', 'watching'].includes(msg.state) ? msg.state : 'calendar';
       a.day = Number.isInteger(msg.day) ? msg.day : null;
       a.score = Math.max(0, Math.min(MAX_POINTS, Number(msg.score) || 0));
+      a.goal = Math.max(0, Math.min(99, Math.floor(Number(msg.goal) || 0)));
+      a.t = Math.max(0, Math.min(600, Math.round(Number(msg.t) || 0)));
+      a.watch = a.state === 'watching' && msg.watch ? String(msg.watch).slice(0, 40) : null;
       ws.serializeAttachment(a);
       this.sendPresence();
       return;
@@ -295,6 +314,29 @@ export class FamilyRoom extends DurableObject {
       const emoji = String(msg.emoji || '👏').slice(0, 8);
       const to = msg.to ? String(msg.to).slice(0, 40) : null;
       this.broadcast(JSON.stringify({ type: 'cheer', from: a.id, to, emoji }));
+      return;
+    }
+    if (msg.type === 'live') {
+      // mirrored taps: at most ~8 a second per player, only while playing
+      const now = Date.now();
+      if (a.state !== 'playing' || now - (this.lastLive.get(a.id) || 0) < 120) return;
+      this.lastLive.set(a.id, now);
+      const day = Number.isInteger(msg.day) ? msg.day : a.day;
+      const x = Math.max(0, Math.min(1, Number(msg.x) || 0)), y = Math.max(0, Math.min(1, Number(msg.y) || 0));
+      this.broadcast(JSON.stringify({ type: 'live', from: a.id, day, k: 'tap', x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 }), ws);
+      return;
+    }
+    if (msg.type === 'jar') {
+      const day = Math.floor(Number(msg.day));
+      if (!(day >= 1 && day <= DAYS) || a.state !== 'playing') return;
+      const now = Date.now();
+      const key = a.id + ':jar';
+      if (now - (this.lastSent.get(key) || 0) < 200) return;
+      this.lastSent.set(key, now);
+      const j = await this.loadJars();
+      j.jars[day] = Math.min(100000, (j.jars[day] || 0) + 1);
+      await this.ctx.storage.put('jars:' + j.season, j.jars);
+      this.broadcast(JSON.stringify({ type: 'jars', ...j }));
     }
   }
 

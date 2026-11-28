@@ -11,6 +11,8 @@ import { createFamily } from './family.js';
 const app = document.getElementById('app');
 const day = Number(new URLSearchParams(location.search).get('day')) || 1;
 const fast = new URLSearchParams(location.search).has('fast');
+// &watch: try the game in watch mode (as a grandparent watching someone play)
+const watchMode = new URLSearchParams(location.search).has('watch');
 startBackgroundSnow(document.getElementById('snow'));
 
 function picker(msg) {
@@ -26,8 +28,9 @@ async function play() {
   if (!game) return picker(`No game file yet for day ${day} (expected js/games/${GAME_FILES[day]}).`);
   const screen = h('div', { class: 'screen with-crowd' });
   app.replaceChildren(screen);
-  // stand-in relatives who send a cheer every few seconds, so you can test api.family.onCheer
-  const family = createFamily(day, { live: false });
+  // stand-in relatives who send a cheer every few seconds, so you can test api.family.onCheer;
+  // one of them plays along (mirrored taps, goal steps) to test onTap / onStep, and turns run as usual
+  const family = createFamily(day, { live: false, simulate: !watchMode });
   const crowd = createCrowd(avatar, family.members);
   const fakeCheers = setInterval(() => {
     const ms = family.members;
@@ -38,6 +41,22 @@ async function play() {
   }, 7000);
   const g = fast ? { ...game, duration: 15 } : game;
   if (game.music) startMusic(game.music, { quiet: true });
+  if (watchMode) {
+    // a stand-in relative "plays": random taps replayed into the game, score and goal climbing
+    const who = family.members[0];
+    const handle = runGame(g, screen, { family, watch: { member: who, t: 0 }, footer: crowd.el,
+      badge: h('div', { class: 'game-me' }, avatar(who, 50)), onQuit: () => { clearInterval(fakeCheers); clearInterval(taps); stopMusic(); picker(); }, onFinish: () => {} });
+    let score = 0, goalN = 0;
+    const taps = setInterval(() => {
+      const x = 0.15 + Math.random() * 0.7, y = 0.2 + Math.random() * 0.6;
+      family._remoteTap(who.id, x, y);
+      handle.replayTap(x, y);
+      score += Math.random() < 0.6 ? 1 : 0;
+      if (Math.random() < 0.3) goalN++;
+      handle.setHud(score, goalN);
+    }, 700);
+    return;
+  }
   runGame(g, screen, {
     family,
     footer: crowd.el,
