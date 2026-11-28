@@ -5,6 +5,10 @@
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { avatar, randomCharacter } from '../character.js';
+import { artFor, artURL } from '../art.js';
+
+// a drawing from art.js where there is one, else the emoji
+const drawn = (e, size) => { const a = artFor(e); return a ? h('img', { src: artURL(a), alt: '', draggable: 'false', style: { width: size + 'px', height: size + 'px', display: 'block' } }) : e; };
 
 // Each toy and the piece it is missing. `at` is where the piece sits once added.
 const TOYS = [
@@ -50,7 +54,7 @@ export default {
       const el = layer({ zIndex: 0, right: '4%', width: '34%', height: '44px', opacity: 0.75 });
       el.append(h('div', { style: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '8px', background: '#3d2010', borderRadius: '3px', boxShadow: '0 4px 8px rgba(0,0,0,.4)' } }));
       const row = h('div', { class: 'emoji', style: { position: 'absolute', left: 0, right: 0, bottom: '6px', display: 'flex', justifyContent: 'space-around', fontSize: '30px' } });
-      for (const t of i ? ['🎁', '🪆', '🧩', '🎈'] : ['🪅', '🎲', '🧸', '🎺']) row.append(h('span', {}, t));
+      for (const t of i ? ['🎁', '🪆', '🧩', '🎈'] : ['🪅', '🎲', '🧸', '🎺']) row.append(drawn(t, 40));
       el.append(row);
       return el;
     });
@@ -112,7 +116,7 @@ export default {
     const belt = layer({ zIndex: 2, left: '-2%', right: '-2%', height: '26px', borderRadius: '13px', border: '4px solid #2a1a12', boxShadow: '0 10px 18px rgba(0,0,0,.45), inset 0 3px 0 rgba(255,255,255,.12)' });
     const legs = layer({ zIndex: 1, left: '4%', right: '4%', height: '60px', display: 'flex', justifyContent: 'space-between' });
     for (let i = 0; i < 4; i++) legs.append(h('div', { style: { width: '12px', height: '100%', background: 'linear-gradient(90deg, #3a2416, #5a3a24)', borderRadius: '2px' } }));
-    const gears = [0, 1].map(i => layer({ zIndex: 3, fontSize: '40px', lineHeight: 1, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.5))' }, h('span', { class: 'emoji' }, '⚙️')));
+    const gears = [0, 1].map(i => layer({ zIndex: 3, fontSize: '40px', lineHeight: 1, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.5))' }, drawn('⚙️', 44)));
 
     // the elf who helps you, by the end of the belt
     const elf = api.sprite({ emoji: '🧝', size: 76, z: 4, tap: s => { api.sfx.giggle(); s.scale = 1.25; api.float(s.x, s.y - 50, pick(['😄', '🎵', '✨'])); } });
@@ -155,7 +159,7 @@ export default {
       const parts = !from && api.progress > 0.35 && Math.random() < 0.35 ? 2 : 1;
       const wrap = h('div', { style: { position: 'relative', width: '100%', height: '100%', display: 'grid', placeItems: 'center' } });
       // facing the way the belt moves
-      const body = h('div', { class: 'emoji', style: { fontSize: toySize * 0.86 + 'px', lineHeight: 1, filter: WOOD, transition: 'filter .35s', transform: 'scaleX(-1)' } }, kind.toy);
+      const body = h('div', { class: 'emoji', style: { fontSize: toySize * 0.86 + 'px', lineHeight: 1, filter: WOOD, transition: 'filter .35s', transform: 'scaleX(-1)' } }, drawn(kind.toy, toySize * 0.95));
       wrap.append(body);
       const bubbles = [];
       for (let i = 0; i < parts; i++) {
@@ -164,7 +168,7 @@ export default {
           marginLeft: (parts === 2 ? (i ? 4 : -toySize * 0.5 - 4) : -toySize * 0.25) + 'px',
           borderRadius: '50%', border: '3px dashed rgba(255,255,255,.85)', background: 'rgba(255,255,255,.18)',
           display: 'grid', placeItems: 'center', fontSize: toySize * 0.3 + 'px', animation: 'pulse 1s ease-in-out infinite',
-        } }, kind.part);
+        } }, drawn(kind.part, toySize * 0.36));
         wrap.append(b);
         bubbles.push(b);
       }

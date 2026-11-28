@@ -9,6 +9,7 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { randomCharacter, avatar } from '../character.js';
+import { artURL } from '../art.js';
 
 const GIFT_HUES = [0, 90, 180, 250, 320];
 
@@ -52,7 +53,7 @@ export default {
     const me = fam?.me || randomCharacter();
     const face = (m, size) => (fam ? fam.avatar(m, size) : avatar(m, size));
     const sleighHtml = `<div style="position:relative;width:150px;height:96px">
-      <div style="position:absolute;left:78px;top:6px;font-size:58px;transform:scaleX(-1);filter:drop-shadow(0 0 8px rgba(255,220,160,.6))">🦌</div>
+      <img src="${artURL('reindeer')}" alt="" draggable="false" style="position:absolute;left:80px;top:0;width:64px;height:64px">
       <div style="position:absolute;left:66px;top:42px;width:30px;height:3px;background:#c9a24a;transform:rotate(-12deg);border-radius:2px"></div>
       <div class="sh-rider" style="position:absolute;left:14px;top:4px"></div>
       <div style="position:absolute;left:0;top:40px;width:84px;height:34px;background:linear-gradient(180deg,#e8344a,#a3122a);border-radius:10px 26px 14px 30px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2),0 0 18px rgba(255,90,90,.45)"></div>
@@ -176,8 +177,8 @@ export default {
       now.forEach((m, i) => {
         if (fliers.has(m.id)) return;
         const el = h('div', { style: { position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: 1, willChange: 'transform', filter: 'drop-shadow(0 0 10px rgba(255,230,170,.7))' } },
-          h('div', { class: 'emoji', style: { position: 'absolute', left: '34px', top: '-6px', fontSize: '28px', transform: 'scaleX(-1)' } }, '🦌'),
-          h('div', { class: 'emoji', style: { position: 'absolute', left: '0', top: '12px', fontSize: '30px' } }, '🛷'));
+          h('img', { src: artURL('reindeer'), alt: '', draggable: 'false', style: { position: 'absolute', left: '34px', top: '-8px', width: '32px', height: '32px' } }),
+          h('img', { src: artURL('sleigh'), alt: '', draggable: 'false', style: { position: 'absolute', left: '0', top: '10px', width: '36px', height: '36px' } }));
         const f = face(m, 28); Object.assign(f.style, { position: 'absolute', left: '2px', top: '-10px' }); el.append(f);
         stage.append(el);
         fliers.set(m.id, { el, x: (i * 0.37 + rand(0, 0.15)) % 1, y: 0.07 + i * 0.12, t: rand(0, 6) });

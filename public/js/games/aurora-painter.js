@@ -4,6 +4,7 @@
 // sparkles is worth more, so grown-ups can chase big sweeps.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artHTML } from '../art.js';
 
 // Aurora colours: greens and teals with violet and rose at the edges.
 const AURORA = ['#5dffb0', '#3dffd0', '#4be8ff', '#6fd3ff', '#9b8cff', '#c77dff', '#ff8ad8', '#7dffa0'];
@@ -114,7 +115,7 @@ export default {
       const html = member
         ? `<div style="position:relative;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle,rgba(255,240,180,.55),rgba(255,200,120,.18) 60%,transparent 72%);box-shadow:0 0 26px 8px rgba(255,215,120,.45)"></div>`
         : gold
-        ? `<div style="font-size:${size * 0.8}px;filter:drop-shadow(0 0 10px #ffd76b) drop-shadow(0 0 20px #ffb347)">🌟</div>`
+        ? `<div style="width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,220,120,.7),rgba(255,180,70,0))">${artHTML('star', size)}</div>`
         : `<div style="position:relative;width:${size}px;height:${size}px">
              <div style="position:absolute;inset:22%;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,${col} 45%,transparent 72%);box-shadow:0 0 18px 6px ${col}88"></div>
              <div style="position:absolute;left:48%;top:4%;bottom:4%;width:4%;background:linear-gradient(180deg,transparent,#fff,transparent)"></div>

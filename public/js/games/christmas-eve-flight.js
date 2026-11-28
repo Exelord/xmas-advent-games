@@ -10,6 +10,10 @@ import { h, rand, pick, clamp, shuffle } from '../fx.js';
 import { stars } from '../scenes.js';
 import * as store from '../store.js';
 import * as net from '../net.js';
+import { artFor, artURL } from '../art.js';
+
+// a drawing (art.js) sized like the emoji it replaces, or the emoji itself
+const di = e => { const a = artFor(e); return a ? `<img src="${artURL(a)}" alt="" draggable="false" style="width:1.15em;height:1.15em;display:block">` : e; };
 
 const GLOW = ['#ffcf6b', '#ff6b7a', '#7cf0a0', '#7ab8ff', '#ffe08a', '#ff9de0'];
 const WALLS = ['#2e2846', '#28385a', '#3d2a33', '#26423d', '#3b3326'];
@@ -139,7 +143,7 @@ export default {
     const baubleSpots = order.filter((_, i) => i % 2 === 1);
     let lights = 0;
     const starSize = 58 * S;
-    const star = api.sprite({ html: '<div class="ce24-star" style="position:relative;filter:grayscale(1) brightness(.45)"><div class="ce24-rays"></div>⭐</div>', size: starSize, x: W / 2, y: treeTop + 2, z: 3 });
+    const star = api.sprite({ html: `<div class="ce24-star" style="position:relative;filter:grayscale(1) brightness(.45)"><div class="ce24-rays"></div>${di('⭐')}</div>`, size: starSize, x: W / 2, y: treeTop + 2, z: 3 });
     const starInner = star.el.firstChild;
 
     function treePoint(sp) { return { x: treeLeft + sp[0] * treeW, y: treeTop + sp[1] * treeH }; }
@@ -249,7 +253,7 @@ export default {
         s.data.until = api.time + rand(3.5, 6) - api.progress * 1.5;
         inner.replaceChildren();
         if (s.data.who) inner.append(avatar(s.data.who, s.size * 0.62));
-        else inner.textContent = pick(INSIDE);
+        else inner.innerHTML = di(pick(INSIDE));
         box.classList.add('on');
         s.scale = 1.25;
         s.tap = null; // taps now go to the dark windows nearby
@@ -261,7 +265,7 @@ export default {
 
     // ---------------------------------------------------------------- Santa's sleigh
     const sleigh = api.sprite({
-      html: `<div class="ce24-sl" style="--s:${S * 0.72}"><div class="ce24-sack">🎁</div><div class="ce24-santa">🎅</div><div class="ce24-body"></div><div class="ce24-curl"></div><div class="ce24-run"></div><div class="ce24-rein"></div><div class="ce24-deer" style="left:100px">🦌</div><div class="ce24-deer" style="left:140px;animation-delay:-.2s">🦌</div><div class="ce24-nose"></div></div>`,
+      html: `<div class="ce24-sl" style="--s:${S * 0.72}"><div class="ce24-sack">${di('🎁')}</div><div class="ce24-santa">${di('🎅')}</div><div class="ce24-body"></div><div class="ce24-curl"></div><div class="ce24-run"></div><div class="ce24-rein"></div><div class="ce24-deer" style="left:100px">${di('🦌')}</div><div class="ce24-deer" style="left:140px;animation-delay:-.2s">${di('🦌')}</div><div class="ce24-nose"></div></div>`,
       size: 110 * S * 0.72, r: 70 * S * 0.72, x: -200, y: H * 0.2, z: 9, tap: tapSleigh,
     });
     sleigh.data = { t: -1, dur: 6, y0: H * 0.2, finale: false };

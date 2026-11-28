@@ -3,6 +3,7 @@
 import { pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { carolNotes, playBell } from '../audio.js';
+import { artFor, artURL } from '../art.js';
 
 const INSTR = [
   { emoji: '🔔', play: s => s.bell(), color: '#ffd23f' },
@@ -21,7 +22,7 @@ export default {
     sc.garland(api.stage);
     const pads = INSTR.map((ins, i) => {
       const s = api.sprite({
-        html: `<div style="width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);transition:box-shadow .1s, background .1s">${ins.emoji}</div>`,
+        html: `<div style="width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);transition:box-shadow .1s, background .1s"><img src="${artURL(artFor(ins.emoji))}" alt="" draggable="false" style="width:72%;height:72%;display:block"></div>`,
         size: 130, z: 3, tap: () => hit(i),
       });
       s.data = { ins, i };

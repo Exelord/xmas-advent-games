@@ -6,6 +6,7 @@
 // toddlers catch almost every one, then sways faster for grown-ups.
 import { h, rand, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artHTML, artURL } from '../art.js';
 
 const MALLOW_W = 58, MALLOW_H = 40;
 const MELT_AT = 6;
@@ -49,7 +50,8 @@ export default {
       overflow: 'hidden',
     } });
     body.append(h('div', { style: { position: 'absolute', left: 0, right: 0, top: '42%', height: '22%', background: 'repeating-linear-gradient(90deg, #fff 0 10px, transparent 10px 20px)', opacity: 0.9, clipPath: 'polygon(0 50%, 5% 0, 10% 50%, 15% 0, 20% 50%, 25% 0, 30% 50%, 35% 0, 40% 50%, 45% 0, 50% 50%, 55% 0, 60% 50%, 65% 0, 70% 50%, 75% 0, 80% 50%, 85% 0, 90% 50%, 95% 0, 100% 50%, 100% 100%, 0 100%)' } }));
-    body.append(h('div', { style: { position: 'absolute', left: 0, right: 0, top: '66%', textAlign: 'center', fontSize: '22px', letterSpacing: '6px' }, class: 'emoji' }, '❄️❄️❄️'));
+    body.append(h('div', { style: { position: 'absolute', left: 0, right: 0, top: '62%', display: 'flex', justifyContent: 'center', gap: '4px' } },
+      ...[0, 1, 2].map(() => h('img', { src: artURL('snowflake'), alt: '', draggable: 'false', style: { width: '24px', height: '24px' } }))));
     const handle = h('div', { style: { position: 'absolute', right: '-22%', top: '18%', width: '34%', height: '50%', border: '12px solid #c0202c', borderLeft: 'none', borderRadius: '0 50% 50% 0', boxShadow: '4px 4px 0 rgba(0,0,0,.15)' } });
     const cocoa = h('div', { style: { position: 'absolute', left: '3%', right: '3%', top: '-7%', height: '16%', borderRadius: '50%', background: 'radial-gradient(ellipse at 50% 40%, #8a5532, #5a3018)', boxShadow: 'inset 0 4px 6px rgba(0,0,0,.4), 0 0 0 5px #e04652' } });
     mug.append(handle, body, cocoa);
@@ -63,7 +65,7 @@ export default {
     }
 
     // The little snow cloud that drops the marshmallows.
-    const cloud = api.sprite({ html: '<div style="font-size:1em;filter:drop-shadow(0 0 12px rgba(255,255,255,.7))">☁️</div>', size: 96, z: 6 });
+    const cloud = api.sprite({ html: artHTML('cloud', 104), size: 96, z: 6 });
     let held = null;     // marshmallow waiting under the cloud
     let reloadAt = 0;
     const falling = [];

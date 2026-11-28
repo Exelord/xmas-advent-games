@@ -6,6 +6,7 @@
 // Shooting stars are a bonus.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artHTML } from '../art.js';
 
 // Pictures, as points in a 0..1 box, joined in order. `closed` joins the last
 // point back to the first; `extra` lines appear when the picture is finished.
@@ -69,8 +70,8 @@ export default {
       cabin.append(p);
       smoke.push(p);
     }
-    layer({ left: '24%', bottom: '17%', fontSize: '40px', lineHeight: 1, transform: 'rotate(-20deg)' }, '🔭');
-    layer({ left: '33%', bottom: '15%', fontSize: '42px', lineHeight: 1 }, '⛄');
+    layer({ left: '24%', bottom: '17%', lineHeight: 0 }, artHTML('telescope', 46));
+    layer({ left: '33%', bottom: '15%', lineHeight: 0 }, artHTML('snowman', 48));
 
     // the family stargazing together on the hill: whoever is playing this
     // door right now (or already opened it) sits in the snow beside you

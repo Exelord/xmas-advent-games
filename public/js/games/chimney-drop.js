@@ -8,6 +8,10 @@
 // Every gift fills the goal; only the first gift into each house scores.
 import { h, rand, pick, clamp } from '../fx.js';
 import { stars } from '../scenes.js';
+import { artFor, artURL } from '../art.js';
+
+// a drawing (art.js) sized like the emoji it replaces, or the emoji itself
+const di = e => { const a = artFor(e); return a ? `<img src="${artURL(a)}" alt="" draggable="false" style="width:1.15em;height:1.15em;display:block">` : e; };
 
 const WALLS = ['#3a2c4f', '#2d3f62', '#4b2f35', '#2c4a43', '#463a2a', '#33355e'];
 const ROOFS = ['#7a2e3a', '#3d4f7a', '#5a3d6b', '#2f5a4a', '#6b4a2e'];
@@ -85,7 +89,7 @@ export default {
 
     // ---------------------------------------------------------------- sleigh
     const sleigh = api.sprite({
-      html: `<div class="cd23-sl" style="--s:${S * 0.85}"><div class="cd23-sack">🎁</div><div class="cd23-santa">🎅</div><div class="cd23-body"></div><div class="cd23-curl"></div><div class="cd23-run"></div><div class="cd23-rein"></div><div class="cd23-deer" style="left:100px">🦌</div><div class="cd23-deer" style="left:140px;animation-delay:-.2s">🦌</div><div class="cd23-nose"></div></div>`,
+      html: `<div class="cd23-sl" style="--s:${S * 0.85}"><div class="cd23-sack">${di('🎁')}</div><div class="cd23-santa">${di('🎅')}</div><div class="cd23-body"></div><div class="cd23-curl"></div><div class="cd23-run"></div><div class="cd23-rein"></div><div class="cd23-deer" style="left:100px">${di('🦌')}</div><div class="cd23-deer" style="left:140px;animation-delay:-.2s">${di('🦌')}</div><div class="cd23-nose"></div></div>`,
       size: 60, z: 6, x: api.W * 0.24, y: api.H * 0.15,
     });
     let kick = 0;
@@ -130,7 +134,7 @@ export default {
       const gs = roofH * 0.4;
       const gable = h('div', { style: { position: 'absolute', left: w / 2 - gs / 2 + 'px', top: roofH * 0.5 + 'px', width: gs + 'px', height: gs + 'px', display: 'grid', placeItems: 'center' } });
       if (kind === 'family') gable.append(avatar(who, gs));
-      else if (kind === 'gold') { gable.style.fontSize = gs * 0.9 + 'px'; gable.textContent = '⭐'; gable.style.filter = 'drop-shadow(0 0 8px #ffd84d)'; }
+      else if (kind === 'gold') { gable.style.fontSize = gs * 0.9 + 'px'; gable.innerHTML = di('⭐'); }
       else gable.append(h('div', { class: 'cd23-win', style: { position: 'relative', width: gs * 0.7 + 'px', height: gs * 0.7 + 'px', borderRadius: '50%' } }));
       el.append(gable);
       stage.append(el);
@@ -154,7 +158,7 @@ export default {
     function lightUp(hs) {
       hs.wins.forEach((wn, i) => {
         wn.classList.add('on');
-        if (i === 0) wn.textContent = pick(['🎄', '🕯️', '🧦', '🎄']);
+        if (i === 0) wn.innerHTML = di(pick(['🎄', '🕯️', '🧦', '🎄']));
       });
       if (hs.kind === 'plain') hs.gable.firstChild?.classList.add('on');
       // fairy lights along the roof edges

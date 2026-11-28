@@ -5,6 +5,7 @@
 // couple of tries the twin starts to wiggle so little ones always get there.
 import { h, rand, shuffle } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artFor, artURL } from '../art.js';
 
 // Each pair has its own wool colour and knitted picture, so toddlers can match
 // by colour and grown-ups by both.
@@ -29,10 +30,10 @@ function mittenSVG(fill, dark, motif) {
     <div style="position:absolute;left:16%;top:6%;width:56%;height:68%;border-radius:48% 48% 22% 22% / 40% 40% 18% 18%;background:${knit};box-shadow:inset -5px -6px 0 rgba(0,0,0,.14), inset 4px 4px 0 rgba(255,255,255,.12)"></div>
     <div style="position:absolute;left:16%;top:47%;width:56%;height:9%;background:repeating-linear-gradient(135deg, rgba(255,255,255,.85) 0 4px, transparent 4px 8px);opacity:.75"></div>
     <div style="position:absolute;left:12%;top:70%;width:64%;height:24%;border-radius:10px;background:repeating-linear-gradient(90deg, #fffdf8 0 5px, #e3e9f2 5px 8px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.08), 0 3px 6px rgba(0,0,0,.25)"></div>
-    ${motif ? `<div class="mm-motif" style="position:absolute;left:16%;top:12%;width:56%;height:34%;display:grid;place-items:center;font-size:.32em;filter:drop-shadow(0 1px 0 rgba(255,255,255,.6))">${motif}</div>` : ''}`;
+    ${motif ? `<div class="mm-motif" style="position:absolute;left:16%;top:12%;width:56%;height:34%;display:grid;place-items:center;font-size:.32em">${artFor(motif) ? `<img src="${artURL(artFor(motif))}" alt="" draggable="false" style="height:100%;aspect-ratio:1">` : motif}</div>` : ''}`;
 }
 
-const BACK = mittenSVG('#efe6d6', '#cbbfa8', '<span style="opacity:.45;font-size:.8em">❄</span>');
+const BACK = mittenSVG('#efe6d6', '#cbbfa8', `<img src="${artURL('snowflake')}" alt="" draggable="false" style="height:90%;aspect-ratio:1;opacity:.5">`);
 
 export default {
   title: 'Matching Mittens',
@@ -271,7 +272,7 @@ export default {
               api.sfx.pop();
               basket.scale = 1.25;
               api.sparkle(basket.x, basket.y - 20, 8);
-              const tiny = h('span', { style: { filter: `drop-shadow(0 0 0 ${a.data.wool.c})` } }, '🧤');
+              const tiny = h('img', { src: artURL('mitten'), alt: '', draggable: 'false', style: { width: '26px', height: '26px' } });
               pile.append(tiny);
               if (pile.children.length > 8) pile.firstChild.remove();
             }
