@@ -134,11 +134,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .countdown { text-align: center; margin: 4px auto 14px; font-size: 26px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--serif); }
 .icon { display: inline-block; width: 1em; height: 1em; flex: none; vertical-align: middle; }
 /* the small paper sign under the family: when the first / next door opens */
-.countdown.sign { width: fit-content; max-width: calc(100% - 24px); padding: 8px 18px 8px 12px; gap: 10px; border-radius: 30px;
+.countdown.sign { width: auto; max-width: 520px; margin: 4px auto 14px; padding: 8px 16px 8px 12px; gap: 10px; border-radius: 26px; justify-content: center; flex-wrap: nowrap;
   font-family: var(--sans); font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--ink); text-align: left;
   background: var(--paper); border: 1px solid var(--paper-edge);
   box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px rgba(227, 207, 165, .8), 0 4px 0 rgba(0,0,0,.25), 0 10px 20px rgba(0,0,0,.25); }
 .countdown.sign .icon { width: 30px; height: 30px; }
+.countdown.sign .sign-text { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; }
 .countdown.sign b { color: var(--gold-ink); font-weight: 900; }
 .countdown.sign .clock { font-family: var(--serif); font-weight: 700; font-size: 19px; color: var(--ink); }
 .sign-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--paper-edge); flex: none; }
@@ -665,7 +666,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .story .read-aloud { position: absolute; right: 8px; bottom: 6px; border: 0; background: none; cursor: pointer; padding: 6px; line-height: 0; }
 .story .read-aloud .icon { width: 22px; height: 22px; opacity: .8; }
 .story:has(.read-aloud) p:last-of-type { padding-right: 30px; }
-.story.intro { margin: -34px auto 30px; max-width: 460px; text-align: center; padding: 30px 18px 16px; }
+.story.intro { margin: -34px auto 64px; max-width: 460px; text-align: center; padding: 30px 18px 16px; }
 .story.ending { padding-top: 30px; }
 .story.intro::before, .story.ending::before { /* a little gold star pinned on top */
   content: "✦"; position: absolute; left: 50%; top: -15px; transform: translateX(-50%); width: 30px; height: 30px; border-radius: 50%;
@@ -684,8 +685,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .story.frosted .icon-flake { width: 26px; height: 26px; }
 .story.frosted p { font-family: var(--serif); font-style: italic; font-size: 15px; font-weight: 500; color: #26336a; }
 
-.stop { position: relative; display: grid; grid-template-columns: minmax(104px, 132px) 1fr; gap: 16px; align-items: center; margin-bottom: 38px; z-index: 1; }
-.stop.right { grid-template-columns: 1fr minmax(104px, 132px); }
+/* a calm walk: lots of snow between the stops, and each chapter hangs a little
+   below its door so the trail reads as a winding path, not a list of rows */
+.stop { position: relative; display: grid; grid-template-columns: minmax(96px, 120px) minmax(0, 300px); justify-content: space-between; column-gap: 18px; align-items: start; margin-bottom: clamp(84px, 22vw, 120px); z-index: 1; }
+.stop.right { grid-template-columns: minmax(0, 300px) minmax(96px, 120px); }
+.stop .story { margin-top: 46px; }
 .stop.right .door-spot { order: 2; }
 .stop .door-spot { position: relative; z-index: 1; }
 .stop .door-spot .door { width: 100%; }
@@ -698,7 +702,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   content: ""; position: absolute; left: -45%; right: -45%; top: -35%; bottom: -35%; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, rgba(255, 214, 130, .75), rgba(255, 190, 90, .25) 55%, rgba(255, 190, 90, 0));
 }
-.stop.mid { grid-template-columns: 1fr; justify-items: center; margin-top: 16px; }
+.stop.mid { grid-template-columns: 1fr; justify-items: center; justify-content: stretch; margin-top: 16px; }
+.stop.mid .story { margin-top: 26px; }
 .stop.mid .door-spot { width: min(100%, 420px); }
 .stop.mid .story { width: min(100%, 460px); }
 .stop .door .num { font-size: 42px; }
@@ -712,13 +717,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .stop.right .walker { right: auto; left: -16px; }
 .stop.mid .walker { right: 6%; bottom: -18px; }
 /* pines along the path */
-.trail-deco { position: absolute; z-index: 0; bottom: -40px; width: 64px; height: 68px; pointer-events: none; }
+.trail-deco { position: absolute; z-index: 0; bottom: -70px; width: 64px; height: 68px; pointer-events: none; }
 .trail-deco svg { width: 100%; height: 100%; display: block; }
 .stop.left .trail-deco { left: 40%; }
 .stop.right .trail-deco { right: 40%; }
 .stop.mid .trail-deco { display: none; }
 
-.trail-end { position: relative; z-index: 1; text-align: center; margin-top: 18px; }
+.trail-end { position: relative; z-index: 1; text-align: center; margin-top: 40px; }
 .big-tree { position: relative; display: inline-block; width: min(240px, 62vw); }
 .big-tree-art { display: block; width: 100%; height: auto; overflow: visible; }
 .big-tree-art .tl { animation: twinkle 1.8s ease-in-out infinite; }
@@ -771,3 +776,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   .story p.verse { font-size: 14px; line-height: 1.3; letter-spacing: -.1px; }
   .stop .door .num { font-size: 36px; }
 }
+
+/* Past ~1530px the 460px cap makes the village box wider than 10:3, so the
+   slice crops the sky at the top. Only then let the SVG paint past its box,
+   so the moon and its glow are never cut by a straight edge. (Below that the
+   crop is at the sides, which must stay clipped.) */
+@media (min-width: 1500px) { svg.village { overflow: visible; } }

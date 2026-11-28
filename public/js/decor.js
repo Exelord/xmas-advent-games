@@ -5,7 +5,14 @@
 
 const NS = 'http://www.w3.org/2000/svg';
 
+// every drawing gets its own gradient ids: several villages can be on the page
+// at once (welcome, cards, trail), and a browser may otherwise paint one
+// drawing's glow with another drawing's gradient, clipped to the wrong box
+let uid = 0;
+
 function svg(viewBox, inner, cls, extra = {}) {
+  const n = ++uid;
+  inner = inner.replace(/dc-/g, `dc${n}-`);
   const el = document.createElementNS(NS, 'svg');
   el.setAttribute('viewBox', viewBox);
   el.setAttribute('class', cls);
@@ -76,9 +83,9 @@ const DEFS = `<defs>
 export function village() {
   let s = DEFS;
   // the moon
-  s += `<circle cx="548" cy="52" r="44" fill="url(#dc-moon)"/>`
-    + `<circle cx="548" cy="52" r="24" fill="#fdf2d2"/>`
-    + `<circle cx="540" cy="47" r="4.5" fill="#efdcae" opacity=".7"/><circle cx="555" cy="59" r="3" fill="#efdcae" opacity=".6"/>`;
+  s += `<circle cx="548" cy="58" r="42" fill="url(#dc-moon)"/>`
+    + `<circle cx="548" cy="58" r="24" fill="#fdf2d2"/>`
+    + `<circle cx="540" cy="53" r="4.5" fill="#efdcae" opacity=".7"/><circle cx="555" cy="65" r="3" fill="#efdcae" opacity=".6"/>`;
   // far blue hills with a dark fringe of forest
   s += `<path d="M0 150 Q90 112 190 132 T390 120 T600 128 T800 112 V240 H0 Z" fill="#2a427d"/>`;
   for (let i = 0; i < 26; i++) {
