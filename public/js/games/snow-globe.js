@@ -92,6 +92,24 @@ export default {
       if (Math.random() < 0.5) spawnStar();
     });
 
+    // a cheer from a relative drops a big star carrying their face into the globe
+    api.family?.onCheer(m => {
+      const p = randomInside(60);
+      const s = api.sprite({ emoji: '🌟', size: 86, x: p.x, y: p.y, z: 6, tap: gift => {
+        stars.splice(stars.indexOf(gift), 1);
+        api.sfx.bonus();
+        api.addPoints(3, gift.x, gift.y, '#ffd84d');
+        api.goalStep();
+        gift.remove();
+      } });
+      const face = api.family.avatar(m, 40);
+      Object.assign(face.style, { position: 'absolute', left: '23px', top: '26px' });
+      s.el.append(face);
+      s.scale = 0;
+      s.data = { age: 0, life: 7, vy: 10, wob: 0 };
+      stars.push(s);
+    });
+
     // first star is there from the start, with the hand pointing at it
     const first = spawnStar();
     first.scale = 1;

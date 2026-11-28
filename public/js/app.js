@@ -5,6 +5,7 @@ import { runGame } from './engine.js';
 import { gameFor, loadGames, isLoaded } from './games/index.js';
 import { avatar, characterMaker, displayName } from './character.js';
 import { getCrowd, createCrowd } from './social.js';
+import { createFamily } from './family.js';
 import * as net from './net.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
@@ -17,6 +18,7 @@ const CHEER_EMOJI = ['👏', '❤️', '🎉', '🤗', '⭐', '😘'];
 
 let view = 'calendar'; // calendar | game
 let crowd = null;      // crowd of the running game
+let gameFamily = null; // api.family of the running game
 let topTotal = null;
 
 startBackgroundSnow(document.getElementById('snow'));
@@ -325,7 +327,10 @@ function playDay(day) {
   let lastStatus = 0;
   let score = 0;
   net.setStatus('playing', day, 0);
+  gameFamily?._destroy();
+  const fam2 = gameFamily = createFamily(day);
   const handle = runGame(game, screen, {
+    family: fam2,
     footer: crowd.el,
     badge: h('div', { class: 'game-me' }, avatar(store.player(), 50)),
     onPoints: n => {
@@ -334,10 +339,11 @@ function playDay(day) {
       const t = performance.now();
       if (t - lastStatus > 600) { lastStatus = t; net.setStatus('playing', day, score); }
     },
-    onQuit: () => { offPresence(); crowd.destroy(); sfx.tap(); renderCalendar(); },
+    onQuit: () => { offPresence(); fam2._destroy(); crowd.destroy(); sfx.tap(); renderCalendar(); },
     onGoal: () => { crowd.cheer(true); net.setStatus('playing', day, score); },
     onFinish: (points, done) => {
       offPresence();
+      fam2._destroy();
       crowd.cheer(true);
       const c = crowd;
       setTimeout(() => c.destroy(), 1500);
@@ -549,6 +555,7 @@ net.on('cheer', msg => {
   if (msg.to === me || !msg.to) {
     if (view === 'game' && crowd) {
       crowd.react(from.id, msg.emoji);
+      gameFamily?._cheer(from.id, msg.emoji);
       sfx.chime();
     } else {
       toast(from, h('span', { class: 'emoji big' }, msg.emoji));
