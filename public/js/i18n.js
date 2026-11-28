@@ -254,13 +254,13 @@ const TEXT = {
 const FACE_NAMES = {
   en: {
     '🦌': 'Reindeer', '🐧': 'Penguin', '🧝': 'Elf', '⛄': 'Snowman', '🐻‍❄️': 'Polar Bear', '🦊': 'Fox', '🐰': 'Bunny', '🐱': 'Kitty',
-    '🐶': 'Puppy', '🦉': 'Owl', '🐸': 'Froggy', '🐼': 'Panda', '🐯': 'Tiger', '🐨': 'Koala', '🐷': 'Piggy', '🐵': 'Monkey',
+    '🐶': 'Puppy', '🦉': 'Owl', '🐸': 'Froggy', '🐼': 'Pandzia', '🐯': 'Tiger', '🐨': 'Koalka', '🐷': 'Piggy', '🐵': 'Monkey',
     '🍪': 'Gingerbread', '🐭': 'Mouse',
   },
   pl: {
-    '🦌': 'Renifer', '🐧': 'Pingwinek', '🧝': 'Elfik', '⛄': 'Bałwanek', '🐻‍❄️': 'Miś Polarny', '🦊': 'Lisek', '🐰': 'Króliczek', '🐱': 'Kotek',
-    '🐶': 'Piesek', '🦉': 'Sówka', '🐸': 'Żabka', '🐼': 'Panda', '🐯': 'Tygrysek', '🐨': 'Koala', '🐷': 'Świnka', '🐵': 'Małpka',
-    '🍪': 'Piernik', '🐭': 'Myszka',
+    '🦌': 'Reniferek', '🐧': 'Pingwinek', '🧝': 'Elfik', '⛄': 'Bałwanek', '🐻‍❄️': 'Misio Polarny', '🦊': 'Lisek', '🐰': 'Króliczek', '🐱': 'Kotek',
+    '🐶': 'Piesek', '🦉': 'Sówka', '🐸': 'Żabka', '🐼': 'Panda', '🐯': 'Tygrysek', '🐨': 'Koala', '🐷': 'Świnka', '🐵': 'Małpeczka',
+    '🍪': 'Pierniczek', '🐭': 'Myszka',
   },
 };
 
