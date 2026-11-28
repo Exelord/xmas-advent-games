@@ -2,6 +2,7 @@
 // stamp it. Every stamp scores; matching the picture card earns a bonus.
 import { h, randInt, shuffle } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artFor, artHTML, artURL } from '../art.js';
 
 const TOPPINGS = ['❤️', '⭐', '🍬'];
 
@@ -28,12 +29,14 @@ export default {
     api.stage.append(card);
 
     const cookie = api.sprite({
-      html: '<div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 35%, #f0c27b, #d4943f 70%, #a8692a);box-shadow:inset 0 -10px 20px rgba(0,0,0,.25), 0 10px 20px rgba(0,0,0,.35)"></div>',
+      html: `<div style="position:relative;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 35%, #f0c27b, #d4943f 70%, #a8692a);box-shadow:inset 0 -10px 20px rgba(0,0,0,.25), 0 10px 20px rgba(0,0,0,.35)"><img src="${artURL('faceHappy')}" alt="" draggable="false" style="position:absolute;left:30%;top:30%;width:40%;height:40%;opacity:.8"></div>`,
       size: 260, z: 2, tap: stamp,
     });
 
     const buttons = TOPPINGS.map((t, i) => {
       const b = api.sprite({ html: `<div style="width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)">${t}</div>`, size: 84, z: 5, tap: () => choose(i) });
+      b.el.firstChild.innerHTML = artHTML(artFor(t), 60);
+      b.el.firstChild.firstChild.style.cssText = 'width:66%;height:66%;display:block';
       return b;
     });
 
@@ -76,8 +79,8 @@ export default {
       want = [0, 0, 0];
       const total = randInt(2, 4);
       for (let i = 0; i < total; i++) want[types[i % types.length]]++;
-      card.replaceChildren(orderBy ? api.family.avatar(orderBy, 46) : null, h('span', { style: { fontSize: '40px' } }, '🍪'), h('span', { style: { fontSize: '24px', opacity: .6 } }, '='),
-        ...want.flatMap((n, t) => Array.from({ length: n }, () => h('span', {}, TOPPINGS[t]))));
+      card.replaceChildren(orderBy ? api.family.avatar(orderBy, 46) : null, h('img', { src: artURL('roundCookie'), alt: '', draggable: 'false', style: { width: '44px', height: '44px' } }), h('span', { style: { fontSize: '24px', opacity: .6 } }, '='),
+        ...want.flatMap((n, t) => Array.from({ length: n }, () => h('img', { src: artURL(artFor(TOPPINGS[t])), alt: '', draggable: 'false', style: { width: '30px', height: '30px', verticalAlign: 'middle' } }))));
       card.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 300 });
       // start with the first wanted topping picked, so a tap on the cookie is always right
       selected = want.findIndex(n => n > 0);

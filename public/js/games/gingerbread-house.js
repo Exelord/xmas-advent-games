@@ -6,6 +6,7 @@
 // with that relative's face (3 points).
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artFor, artURL } from '../art.js';
 
 const GUMDROP = ['#ff4d6d', '#2fd27a', '#ffd23f', '#b06bff', '#4dc3ff', '#ff8c42'];
 const SWEETS = [
@@ -37,8 +38,9 @@ function sweetHtml(kind) {
     return `<div style="position:absolute;inset:4%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e0a060,#b86b2c 70%,#94501c);
       box-shadow:inset 0 0 0 4px #b86b2c,inset 0 0 0 7px #fff,0 0 16px 4px rgba(255,216,77,.75)"></div>`;
   }
-  if (kind === 'star') return `<div style="filter:drop-shadow(0 0 10px #ffd84d) drop-shadow(0 0 3px #fff)">⭐</div>`;
-  return `<div style="filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))">${kind}</div>`;
+  const art = artFor(kind === 'star' ? '⭐' : kind);
+  if (art) return `<img src="${artURL(art)}" alt="" draggable="false" style="width:112%;height:112%;display:block">`;
+  return `<div>${kind}</div>`;
 }
 
 // where sweets stick, as fractions of the house sprite; the roof peak is saved for last

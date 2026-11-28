@@ -7,6 +7,7 @@
 // elf slips away for a little bonus.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { artURL } from '../art.js';
 
 const ELVES = ['🧝', '🧝‍♀️', '🧝‍♂️', '🧝🏽', '🧝🏻‍♀️', '🧝🏾‍♂️', '🧝🏼‍♂️', '🧝🏿‍♀️'];
 
@@ -37,9 +38,9 @@ function hiderHtml(spot) {
   switch (spot.id) {
     case 'treeL':
     case 'treeR':
-      return `<div style="position:absolute;inset:0;display:grid;place-items:center;font-size:100%;filter:drop-shadow(0 6px 6px rgba(0,0,0,.4))">🎄</div>`;
+      return `<div style="position:absolute;inset:0;display:grid;place-items:center"><img src="${artURL('tree')}" alt="" draggable="false" style="width:112%;height:112%"></div>`;
     case 'snowman':
-      return `<div style="position:absolute;inset:0;display:grid;place-items:center;font-size:100%;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))">⛄</div>`;
+      return `<div style="position:absolute;inset:0;display:grid;place-items:center"><img src="${artURL('snowman')}" alt="" draggable="false" style="width:112%;height:112%"></div>`;
     case 'chimney':
       return `<div style="position:absolute;left:0;right:0;top:12%;bottom:0;border-radius:4px 4px 0 0;
         background:repeating-linear-gradient(0deg,#7a2e22 0 14px,#d9c8b8 14px 16px),#8e3a2a;
@@ -81,7 +82,7 @@ export default {
       <div style="position:absolute;left:18%;top:58%;width:20%;height:18%;border-radius:4px;background:#ffcf73;box-shadow:0 0 18px 6px rgba(255,190,90,.7);animation:flicker 3.1s ease-in-out infinite"></div>
       <div style="position:absolute;right:18%;top:58%;width:20%;height:18%;border-radius:4px;background:#ffcf73;box-shadow:0 0 18px 6px rgba(255,190,90,.7);animation:flicker 4.3s ease-in-out infinite"></div>
       <div style="position:absolute;left:42%;top:66%;width:16%;bottom:0;border-radius:40% 40% 0 0;background:#2b160b;box-shadow:inset 0 0 0 3px #8a5a35"></div>
-      <div class="emoji" style="position:absolute;left:24%;top:24%;transform:translateX(-50%);font-size:110%">🔔</div>
+      <img src="${artURL('bell')}" alt="" draggable="false" style="position:absolute;left:24%;top:22%;width:22%;transform:translateX(-50%)">
       <div style="position:absolute;left:4%;right:4%;bottom:-6%;height:12%;border-radius:50%;background:#f4f8ff"></div>`;
     stage.append(cottage);
 
@@ -157,7 +158,7 @@ export default {
         // a relative playing hide-and-seek, wearing an elf hat
         const face = api.family.avatar(member, size * 0.86);
         face.style.position = 'relative';
-        const hat = h('div', { class: 'emoji', style: { position: 'absolute', left: '50%', top: -size * 0.32 + 'px', transform: 'translateX(-50%) rotate(-12deg)', fontSize: size * 0.42 + 'px' } }, '🧝');
+        const hat = h('img', { src: artURL('elfHat'), alt: '', draggable: 'false', style: { position: 'absolute', left: '50%', top: -size * 0.36 + 'px', width: size * 0.62 + 'px', height: size * 0.62 + 'px', transform: 'translateX(-50%) rotate(-12deg)' } });
         elf.el.append(face);
         if (!cheer) face.append(hat);
         if (cheer) elf.el.style.filter = 'drop-shadow(0 0 12px #ffd84d) drop-shadow(0 0 4px #fff)';
