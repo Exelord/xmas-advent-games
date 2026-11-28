@@ -1,7 +1,11 @@
 // Day 1: Snow Globe. Tap the globe to shake it; golden stars drift in the
 // snow. Tap a star to catch it.
+// Rising challenge: once the present is open, stars twinkle smaller, drift
+// faster and fade sooner, more crowd the globe, and a star that fades away
+// uncaught ends the combo.
 import { h, rand } from '../fx.js';
 import * as sc from '../scenes.js';
+import { challenge } from '../challenge.js';
 
 export default {
   title: 'Snow Globe',
@@ -13,6 +17,7 @@ export default {
     sc.sky(api.stage, '#160f2e', '#3a2350');
     sc.bokeh(api.stage, 16);
     sc.hearthGlow(api.stage);
+    const ch = challenge(api, { per: 5 });
     const R = () => Math.min(api.W, api.H * 0.86) * 0.44;
     const C = () => ({ x: api.W / 2, y: api.H * 0.46 });
 
@@ -66,18 +71,19 @@ export default {
 
     const stars = [];
     function spawnStar() {
-      if (stars.length >= 5) return;
+      if (stars.length >= ch.pick([5, 5, 6, 6, 7])) return;
       const p = randomInside(50);
-      const s = api.sprite({ emoji: '⭐', size: 66, x: p.x, y: p.y, z: 5, tap: catchStar });
+      const size = ch.pick([66, 60, 54, 50, 46]);
+      const s = api.sprite({ emoji: '⭐', size, x: p.x, y: p.y, z: 5, tap: catchStar });
       s.scale = 0;
-      s.data = { age: 0, life: rand(4.5, 6), vy: rand(8, 18), wob: rand(0, 6) };
+      s.data = { age: 0, life: rand(4.5, 6) / ch.speed, vy: rand(8, 18) * ch.speed, wob: rand(0, 6), drift: 20 * ch.speed * ch.speed };
       stars.push(s);
       return s;
     }
     function catchStar(s) {
       stars.splice(stars.indexOf(s), 1);
       api.sfx.chime();
-      api.addPoints(1, s.x, s.y);
+      ch.hit(1, s.x, s.y);
       api.goalStep();
       s.remove();
     }
@@ -98,7 +104,7 @@ export default {
       const s = api.sprite({ emoji: '🌟', size: 86, x: p.x, y: p.y, z: 6, tap: gift => {
         stars.splice(stars.indexOf(gift), 1);
         api.sfx.bonus();
-        api.addPoints(3, gift.x, gift.y, '#ffd84d');
+        ch.hit(3, gift.x, gift.y, '#ffd84d');
         api.goalStep();
         gift.remove();
       } });
@@ -106,7 +112,7 @@ export default {
       Object.assign(face.style, { position: 'absolute', left: '23px', top: '26px' });
       s.el.append(face);
       s.scale = 0;
-      s.data = { age: 0, life: 7, vy: 10, wob: 0 };
+      s.data = { age: 0, life: 7, vy: 10, wob: 0, drift: 20 };
       stars.push(s);
     });
 
@@ -116,7 +122,8 @@ export default {
     first.data.life = 99;
     api.hint(first);
 
-    api.every(2600, () => { if (stars.length < 2) spawnStar(); }, 1500);
+    // more stars wait in the globe at higher levels, even without shaking
+    api.every(() => 2600 / ch.speed, () => { if (stars.length < ch.pick([2, 2, 3, 3, 4])) spawnStar(); }, 1500);
 
     api.loop(dt => {
       const c = C(), r = R();
@@ -140,11 +147,11 @@ export default {
         s.data.age += dt;
         s.scale = Math.min(1, s.scale + dt * 3);
         s.y += s.data.vy * dt;
-        s.x += Math.sin(s.data.age * 2 + s.data.wob) * 20 * dt;
+        s.x += Math.sin(s.data.age * 2 + s.data.wob) * (s.data.drift || 20) * dt;
         s.rot = Math.sin(s.data.age * 3) * 0.3;
         const fade = s.data.life - s.data.age;
         s.opacity = fade < 1 ? Math.max(0, fade) : 1;
-        if (fade <= 0 || !inside(s.x, s.y, 30)) { stars.splice(i, 1); s.remove(); }
+        if (fade <= 0 || !inside(s.x, s.y, 30)) { stars.splice(i, 1); s.remove(); ch.miss(); }
       }
     });
   },
