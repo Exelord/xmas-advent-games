@@ -621,6 +621,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .card.profile h2 { margin-top: 2px; }
 .profile-me { display: flex; justify-content: center; }
 .profile-fam, .profile-pin { margin: 4px 0; }
+.pin-eye { font-size: 20px; padding: 4px 8px; margin-left: 2px; vertical-align: middle; border-radius: 12px; }
+.pin-eye:active { transform: scale(.9); }
 .profile-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
 .profile-action {
   display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 12px; border-radius: 18px; text-align: left;
@@ -635,7 +637,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
    there the trail winds down a moonlit snowy hill to the big tree. */
 .calendar-wrap { overflow-x: hidden; }
 .trail-head { max-width: 620px; margin: 0 auto; }
-.trail { --village-h: clamp(190px, 54vw, 280px); position: relative; max-width: 620px; margin: 0 auto; padding: 0 0 40px; }
+.trail { --village-h: min(max(clamp(190px, 54vw, 280px), 30vw), 460px); /* >= 30% of the width so the sliced village keeps its moon and roofs */ position: relative; max-width: 620px; margin: 0 auto; padding: 0 0 40px; }
 /* the snowfield, full width behind the trail (static, painted once) */
 .trail::before {
   content: ""; position: absolute; z-index: 0; pointer-events: none;
