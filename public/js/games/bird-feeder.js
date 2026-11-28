@@ -5,17 +5,19 @@
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// Joy to the World (tune arranged by Lowell Mason, 1839); our own chiptune arrangement.
-const JOY = {
-  bpm: 150, beats: 4, style: 'tracker',
+// Angels We Have Heard on High (traditional French carol "Les Anges dans nos
+// campagnes", 18th century); our own chiptune arrangement.
+const ANGELS = {
+  bpm: 132, beats: 4, style: 'tracker',
   bars: [
-    ['C', 'C5:2 B4:1.5 A4:0.5'], ['G', 'G4:3 F4:1'], ['C', 'E4:2 D4:2'], ['C', 'C4:3 G4:1'],
-    ['F', 'A4:3 A4:1'], ['G', 'B4:3 B4:1'], ['C', 'C5:3 C5:1'],
-    ['C', 'C5:1 B4:1 A4:1 G4:1'], ['C', 'G4:1.5 F4:0.5 E4:1 C5:1'],
-    ['G', 'C5:1 B4:1 A4:1 G4:0.5 F4:0.5'], ['C', 'E4:3 E4:1'],
-    ['C', 'E4:1 E4:1 E4:1 E4:0.5 F4:0.5'], ['C', 'G4:3 F4:0.5 E4:0.5'],
-    ['G', 'D4:1 D4:1 D4:1 D4:0.5 E4:0.5'], ['G', 'F4:3 E4:0.5 D4:0.5'],
-    ['C', 'C4:1 C5:2 A4:1'], ['F', 'G4:1.5 F4:0.5 E4:1 F4:1'], ['G', 'E4:2 D4:2'], ['C', 'C4:4'],
+    ['G', 'B4:1 B4:1 B4:1 D5:1'], ['D', 'D5:1.5 C5:0.5 B4:2'], ['G', 'B4:1 A4:1 B4:1 D5:1'], ['D', 'B4:1.5 A4:0.5 G4:2'],
+    ['G', 'B4:1 B4:1 B4:1 D5:1'], ['D', 'D5:1.5 C5:0.5 B4:2'], ['G', 'B4:1 A4:1 B4:1 D5:1'], ['D', 'B4:1.5 A4:0.5 G4:2'],
+    ['G', 'D5:2 E5:0.5 D5:0.5 C5:0.5 B4:0.5'], ['C', 'C5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5'],
+    ['G', 'B4:2 C5:0.5 B4:0.5 A4:0.5 G4:0.5'], ['D', 'A4:1.5 D4:0.5 D4:2'],
+    ['G', 'G4:1 A4:1 B4:1 C5:1'], ['D', 'B4:2 A4:2'],
+    ['G', 'D5:2 E5:0.5 D5:0.5 C5:0.5 B4:0.5'], ['C', 'C5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5'],
+    ['G', 'B4:2 C5:0.5 B4:0.5 A4:0.5 G4:0.5'], ['D', 'A4:1.5 D4:0.5 D4:2'],
+    ['G', 'G4:1 A4:1 B4:1 C5:1'], ['D', 'B4:2 A4:2'], ['G', 'G4:4'],
   ],
 };
 
@@ -62,7 +64,7 @@ export default {
   icon: '🐦',
   goal: { n: 10, icon: '🐦' },
   stars: [12, 40, 80],
-  music: JOY,
+  music: ANGELS,
   background: 'linear-gradient(180deg, #48649f 0%, #8c86bf 38%, #e7aebb 66%, #fbd9c3 100%)',
   setup(api) {
     const { stage } = api;
@@ -80,10 +82,21 @@ export default {
       pines.append(h('div', { style: { width: s * 0.6 + 'px', height: s + 'px', background: 'linear-gradient(180deg, #e9eefc 0 18%, #6f6f9e 19%)', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' } }));
     }
     sc.snowGround(stage, '28%');
-    layer({ left: 0, bottom: '14%', width: '18%', minWidth: '70px', height: '46%', background: 'repeating-linear-gradient(180deg, #7a4a2a 0 18px, #6a3e22 18px 20px)', borderRadius: '0 6px 0 0', boxShadow: '4px 0 18px rgba(0,0,0,.25)' },
+    const cottage = layer({ left: 0, bottom: '14%', width: '18%', minWidth: '70px', height: '46%', background: 'repeating-linear-gradient(180deg, #7a4a2a 0 18px, #6a3e22 18px 20px)', borderRadius: '0 6px 0 0', boxShadow: '4px 0 18px rgba(0,0,0,.25)' },
       `<div style="position:absolute;left:18%;right:18%;top:22%;height:34%;background:linear-gradient(180deg,#ffd27d,#ff9f45);border:5px solid #f4ead8;border-radius:6px;box-shadow:0 0 28px 8px rgba(255,180,90,.55);animation:flicker 4s ease-in-out infinite"></div>
        <div style="position:absolute;left:50%;top:44%;width:8px;height:16px;margin-left:-4px;background:#fff8e6;border-radius:2px;box-shadow:0 -8px 10px 2px rgba(255,220,120,.9)"></div>
        <div style="position:absolute;left:12%;right:12%;top:55%;height:6px;background:#fff;border-radius:4px"></div>`);
+
+    // relatives watching the birds with you from the warm window: whoever is
+    // playing this door now, or already opened it, shows up there
+    const watchers = h('div', { style: { position: 'absolute', left: '20%', right: '20%', top: '30%', display: 'flex', flexWrap: 'wrap', gap: '2px', justifyContent: 'center' } });
+    cottage.append(watchers);
+    function showWatchers(members = api.family?.members || []) {
+      const rank = m => (m.playingNow ? 0 : m.opened ? 1 : 2);
+      const who = [...members].filter(m => m.playingNow || m.opened || m.online).sort((a, b) => rank(a) - rank(b)).slice(0, 2);
+      watchers.replaceChildren(...who.map(m => api.family.avatar(m, 30)));
+    }
+    if (api.family) { showWatchers(); api.family.onPresence(showWatchers); }
 
     // the branch the feeder hangs from, with a few fairy lights
     const branch = layer({ left: '-4%', width: '96%', height: '16px', borderRadius: '10px', background: 'linear-gradient(180deg, #7b5434, #4e321c)', zIndex: 1 },
@@ -177,7 +190,7 @@ export default {
     function cap() { return 3 + Math.round(api.progress * 4); }
     function active() { return birds.filter(b => b.data.state !== 'leave').length; }
 
-    function makeBird(kind, x, y) {
+    function makeBird(kind, x, y, member) {
       const robin = kind === 'robin';
       if (robin) robinSeen = true;
       const b = api.sprite({ html: birdHTML(SPECIES[kind], robin || Math.random() < 0.25), size: G.B, r: G.B * 0.62, x, y, z: 5, tap: sing });
@@ -186,6 +199,14 @@ export default {
       b.data.body = b.data.flip.firstElementChild;
       b.data.wing = b.el.querySelector('.bf-wing');
       if (robin) b.el.style.filter = 'drop-shadow(0 0 8px rgba(255,210,120,.9))';
+      if (member) {
+        // a cheer: the bird brings a little letter with the relative's face
+        b.data.member = member;
+        const face = api.family.avatar(member, Math.round(G.B * 0.42));
+        Object.assign(face.style, { position: 'absolute', left: -G.B * 0.12 + 'px', top: -G.B * 0.05 + 'px' });
+        b.el.append(face);
+        b.el.style.filter = 'drop-shadow(0 0 10px rgba(255,190,230,.95))';
+      }
       birds.push(b);
       return b;
     }
@@ -237,7 +258,8 @@ export default {
       if (combo === 0) choir = 0;
       api.sfx.giggle();
       api.sfx.note(choir++);
-      const pts = (b.data.robin ? 5 : 1) + Math.min(combo, 2);
+      const pts = (b.data.robin ? 5 : b.data.member ? 3 : 1) + Math.min(combo, 2);
+      if (b.data.member) api.sfx.bell();
       if (b.data.robin) api.sfx.bonus();
       api.addPoints(pts, b.x, b.y - G.B * 0.4, b.data.robin ? '#ff8a65' : '#fff3c4');
       api.float(b.x + G.B * 0.35, b.y - G.B * 0.7, combo >= 2 ? '🎶' : '🎵');
@@ -264,6 +286,19 @@ export default {
       const ty = y > G.groundTop ? Math.min(y, api.H - 30) : rand(G.groundTop + 10, api.H - 40);
       const pile = dropSeeds(x, y, clamp(x, 40, api.W - 40), ty, 4);
       callBird({ pile });
+    });
+
+    // a cheer from a relative sends a bird carrying their face, worth 3
+    api.family?.onCheer(m => {
+      const free = perches.filter(p => !p.bird);
+      if (!free.length) return;
+      const perch = pick(free);
+      const left = Math.random() < 0.5;
+      const b = makeBird(pick(COMMON), left ? -G.B : api.W + G.B, rand(api.H * 0.05, api.H * 0.3), m);
+      b.data.perch = perch; perch.bird = b;
+      b.data.from = { x: b.x, y: b.y };
+      b.data.dur = 1.3;
+      b.data.life = 7;
     });
 
     // one friendly blue tit is already waiting on the feeder

@@ -7,17 +7,16 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// O Christmas Tree (O Tannenbaum), traditional German melody; our own music-box arrangement.
-const O_TANNENBAUM = {
-  bpm: 100, beats: 3, style: 'musicbox',
+// Ding Dong Merrily on High (tune "Branle de l'Official" from Thoinot Arbeau's
+// Orchésographie, 1589); our own music-box arrangement.
+const DING_DONG = {
+  bpm: 120, beats: 4, style: 'musicbox',
   bars: [
-    ['G', 'R:2 D4:1'],
-    ['G', 'G4:0.75 G4:0.25 G4:1.5 A4:0.5'], ['G', 'B4:0.75 B4:0.25 B4:1.5 B4:0.5'],
-    ['D', 'A4:0.5 B4:0.5 C5:1 F#4:1'], ['G', 'A4:1 G4:1 D5:1'],
-    ['G', 'D5:0.5 B4:0.5 E5:1.5 D5:0.5'], ['C', 'D5:0.5 C5:0.5 C5:1.5 C5:0.5'],
-    ['D', 'C5:0.5 A4:0.5 D5:1.5 C5:0.5'], ['G', 'C5:0.5 B4:0.5 B4:1 D4:1'],
-    ['G', 'G4:0.75 G4:0.25 G4:1.5 A4:0.5'], ['G', 'B4:0.75 B4:0.25 B4:1.5 B4:0.5'],
-    ['D', 'A4:0.5 B4:0.5 C5:1 F#4:1'], ['G', 'A4:1 G4:2'],
+    ['G', 'G4:1 G4:1 A4:0.5 G4:0.5 F#4:0.5 E4:0.5'], ['D', 'D4:2 R:1 D4:1'], ['C', 'E4:1 G4:1 G4:1 F#4:1'], ['G', 'G4:3 R:1'],
+    ['G', 'G4:1 G4:1 A4:0.5 G4:0.5 F#4:0.5 E4:0.5'], ['D', 'D4:2 R:1 D4:1'], ['C', 'E4:1 G4:1 G4:1 F#4:1'], ['G', 'G4:3 R:1'],
+    ['G', 'D5:3 C5:0.5 B4:0.5'], ['C', 'C5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:1.5 B4:0.5'],
+    ['D', 'A4:0.5 B4:0.5 A4:0.5 G4:0.5 F#4:1.5 G4:0.5'], ['C', 'E4:1 D4:1 R:1 D4:1'],
+    ['G', 'G4:1 A4:1 G4:1 B4:1'], ['D', 'A4:2 F#4:1 E4:1'], ['G', 'D4:1 G4:1 G4:1 A4:1'], ['G', 'G4:4'],
   ],
 };
 
@@ -51,7 +50,7 @@ export default {
   icon: '🔭',
   goal: { n: 3, icon: '✨' },
   stars: [15, 50, 100],
-  music: O_TANNENBAUM,
+  music: DING_DONG,
   background: 'linear-gradient(180deg, #03061a 0%, #0b1440 45%, #1d2f6b 80%, #2c4583 100%)',
   setup(api) {
     const { stage } = api;
@@ -85,6 +84,20 @@ export default {
     }
     layer({ left: '24%', bottom: '17%', fontSize: '40px', lineHeight: 1, transform: 'rotate(-20deg)' }, '🔭');
     layer({ left: '33%', bottom: '15%', fontSize: '42px', lineHeight: 1 }, '⛄');
+
+    // the family stargazing together on the hill: whoever is playing this
+    // door right now (or already opened it) sits in the snow beside you
+    const gazers = layer({ left: '4%', right: '30%', bottom: '3%', height: '48px', display: 'flex', gap: '6px', justifyContent: 'center', alignItems: 'flex-end' });
+    function showGazers(members = api.family?.members || []) {
+      const rank = m => (m.playingNow ? 0 : m.opened ? 1 : m.online ? 2 : 3);
+      const who = [...members].sort((a, b) => rank(a) - rank(b)).slice(0, 4);
+      gazers.replaceChildren(...who.map(m => {
+        const f = api.family.avatar(m, 40);
+        f.style.opacity = m.playingNow || m.opened || m.online ? '1' : '.7';
+        return f;
+      }));
+    }
+    if (api.family) { showGazers(); api.family.onPresence(showGazers); }
 
     // ---- the sky map ----
     const box = { x: 0, y: 0, s: 100 };
@@ -253,6 +266,30 @@ export default {
     }
     api.every(() => rand(5500, 8500), shoot, 7000);
 
+    // a cheer from a relative sends a wishing star with their face drifting
+    // across the sky; catch it and it joins the waiting star for you
+    const wishes = [];
+    api.family?.onCheer(m => {
+      const ltr = Math.random() < 0.5;
+      const w = api.sprite({ html: STAR_HTML, size: 96, r: 52, x: ltr ? 40 : api.W - 40, y: rand(api.H * 0.2, api.H * 0.5), z: 7, tap: catchWish });
+      const face = api.family.avatar(m, 42);
+      Object.assign(face.style, { position: 'absolute', left: '27px', top: '27px' });
+      w.el.append(face);
+      w.el.style.filter = 'drop-shadow(0 0 14px #ffb3e6)';
+      w.scale = 0;
+      w.data = { vx: (ltr ? 1 : -1) * api.W / 9, age: 0, life: 8 };
+      wishes.push(w);
+      api.sfx.sleigh();
+    });
+    function catchWish(w) {
+      wishes.splice(wishes.indexOf(w), 1);
+      api.sfx.bell();
+      api.addPoints(3, w.x, w.y, '#ffb3e6');
+      api.sparkle(w.x, w.y, 18, ['#ffb3e6', '#fff', '#ffd84d']);
+      w.remove();
+      if (!busy && shape) connect(true);
+    }
+
     newShape();
 
     api.loop(dt => {
@@ -318,6 +355,16 @@ export default {
         s.x += s.data.vx * dt;
         s.y += s.data.vy * dt;
         if (s.x < -200 || s.x > api.W + 200) { shooters.splice(i, 1); s.remove(); }
+      }
+      for (let i = wishes.length - 1; i >= 0; i--) {
+        const w = wishes[i];
+        w.data.age += dt;
+        w.x += w.data.vx * dt;
+        w.y += Math.sin(w.data.age * 2) * 14 * dt;
+        w.rot = Math.sin(w.data.age * 1.5) * 0.25;
+        const left = w.data.life - w.data.age;
+        w.scale = Math.min(1, w.data.age * 3, Math.max(0, left));
+        if (left <= 0) { wishes.splice(i, 1); w.remove(); }
       }
       smoke.forEach((p, i) => {
         const ph = (t * 0.35 + i / smoke.length) % 1;
