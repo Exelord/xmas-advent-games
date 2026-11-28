@@ -760,6 +760,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
    They move only while on screen (.on), with transforms only. */
 .party { position: absolute; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; visibility: hidden; }
 .party.placed { visibility: visible; }
+/* before December they wait for door 1 between the story's start and the first door */
+.trail.prestart .story.intro { margin-bottom: 130px; }
 .party-pals { display: flex; align-items: flex-end; }
 .party .pal { display: block; }
 .party .pal .icon { display: block; width: 46px; height: 46px; }

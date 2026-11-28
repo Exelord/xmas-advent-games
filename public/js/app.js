@@ -146,7 +146,9 @@ function snowTrail(today) {
     trail.append(stop);
   }
   // Pip, Moss and Spark have walked the trail this far, and wait on the road for the next door
-  if (here) trail.append(trailParty(here));
+  // (before December the friends wait at the start of the trail for door 1)
+  trail.append(trailParty(here));
+  if (!here) trail.classList.add('prestart');
   // the big tree waiting at the end of the trail
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
@@ -267,18 +269,19 @@ function drawTrail(trail) {
         prints += oval(-2, 3.2, 4.6) + oval(5, 2.6, 2.4);
       }
       wp.outerHTML = `<path class="prints" d="${prints}"/>`;
-      // the friends stand on the road just past today's stop, clear of its page
-      const party = trail.querySelector('.party'), stopEl = trail.querySelector('.stop.here');
-      const road = svg.querySelector('.snow-road');
-      if (party && stopEl && road) {
-        const below = stopEl.getBoundingClientRect().bottom - box.top + 30, total = road.getTotalLength();
-        let l = len, p = road.getPointAtLength(l);
-        while (p.y < below && l < total) { l += 8; p = road.getPointAtLength(l); }
-        const w = party.offsetWidth || 130;
-        party.style.left = Math.max(4, Math.min(box.width - w - 4, p.x - w / 2)) + 'px';
-        party.style.top = (p.y - 22) + 'px';
-        party.classList.add('placed');
-      }
+    }
+    // the friends stand on the road just past today's stop (or the story's
+    // start, before December), clear of its page
+    const party = trail.querySelector('.party'), road = svg.querySelector('.snow-road');
+    const after = trail.querySelector('.stop.here') || (hereIdx < 0 ? intro : null);
+    if (party && after && road) {
+      const below = after.getBoundingClientRect().bottom - box.top + (hereIdx < 0 ? 8 : 30), total = road.getTotalLength();
+      let l = 0, p = road.getPointAtLength(l);
+      while (p.y < below && l < total) { l += 8; p = road.getPointAtLength(l); }
+      const w = party.offsetWidth || 130;
+      party.style.left = Math.max(4, Math.min(box.width - w - 4, p.x - w / 2)) + 'px';
+      party.style.top = (p.y - (hereIdx < 0 ? 4 : 22)) + 'px';
+      party.classList.add('placed');
     }
   };
   requestAnimationFrame(paint);
