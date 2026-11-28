@@ -310,14 +310,19 @@ export default {
 
     // a cheer from a relative: a shooting star carrying their face
     const comets = [];
-    fam?.onCheer(m => {
+    const comet = m => {
       const size = 72 * S;
       const c = api.sprite({ html: '<div style="position:relative;width:100%;height:100%;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#fff6c2,#ffd84d 55%,transparent 72%);box-shadow:0 0 26px 8px rgba(255,216,77,.55)"></div>', size, x: -size, y: rand(H * 0.1, H * 0.3), z: 9, tap: catchComet });
       c.el.firstChild.append(avatar(m, size * 0.62));
       c.data = { t: 0, y0: c.y };
       comets.push(c);
       api.sfx.bell();
-    });
+    };
+    fam?.onCheer(comet);
+    // a relative's turn: a shooting star carrying their face; catch it and their light joins the tree
+    fam?.onTurn(comet);
+    // a relative playing along: a window glints where they lit one
+    fam?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffe9a8', '#ffffff']));
     function catchComet(c) {
       comets.splice(comets.indexOf(c), 1);
       api.sfx.bonus();

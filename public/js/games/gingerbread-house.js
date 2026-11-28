@@ -164,9 +164,12 @@ export default {
       s.data = { kind, star, dir, base: rand(top, bottom), phase: rand(0, 6), speed: rand(55, 75) + api.progress * 60, spin: rand(-1, 1) };
       s.x = opts.x ?? (dir > 0 ? -size : api.W + size);
       s.y = s.data.base;
+      // every fourth sweet carries a relative's face, so the house ends up covered in family
+      if (!opts.kind && !opts.first && !star && ++sweetNo % 4 === 0) api.family?.wear(s, undefined, { size: size * 0.42 });
       sweets.push(s);
       return s;
     }
+    let sweetNo = 0;
 
     function grab(s) {
       if (!house || house.data.arriving || !free.length) {
@@ -241,7 +244,7 @@ export default {
 
     // a cheer from a relative sends a big gingerbread cookie with their face
     // drifting past (3 points)
-    api.family?.onCheer(m => {
+    const familyCookie = m => {
       const s = spawn({ kind: 'cookie' });
       if (!s) return;
       s.data.cheer = true;
@@ -250,7 +253,12 @@ export default {
       const face = api.family.avatar(m, s.size * 0.52);
       Object.assign(face.style, { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)' });
       s.el.append(face);
-    });
+    };
+    api.family?.onCheer(familyCookie);
+    // a relative's turn: they bake a big gingerbread cookie with their face for your house
+    api.family?.onTurn(familyCookie);
+    // a relative playing along: a puff of icing sugar where they reached for a sweet
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 8, [m.color, '#ffffff', '#ffd6e8']));
 
     // the first sweet waits just above the house under the hint hand
     const first = spawn({ first: true, x: api.W * 0.5, dir: 1 });

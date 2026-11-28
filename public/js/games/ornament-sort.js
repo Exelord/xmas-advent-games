@@ -226,7 +226,7 @@ export default {
     let resetting = false;
 
     function makeOrn(slot, kind, col, member, gift = false) {
-      const s = api.sprite({ size: S, x: slotXs[slot], y: slotY, z: 8, tap: tapOrn });
+      const s = api.sprite({ size: S, x: slotXs[slot], y: slotY, z: 8, tap: o => tapOrn(o) });
       if (kind === 'magic') s.el.innerHTML = baubleHTML(S, { magic: true });
       else if (kind === 'family') {
         s.el.innerHTML = baubleHTML(S, { c: member.color, glass: true });
@@ -414,7 +414,7 @@ export default {
 
     // A live cheer from a relative sends a family bauble with their face down
     // into the sled: it fits any hook and is worth extra.
-    api.family?.onCheer(m => {
+    const familyBauble = m => {
       let i = sledOrns.findIndex(o => !o);
       if (i < 0) {
         const ok = sledOrns.map((o, j) => [o, j]).filter(([o]) => o.data.state === 'sled' && o.data.kind === 'color');
@@ -429,7 +429,12 @@ export default {
       o.data.homeY = slotY;
       api.sfx.bell();
       api.sparkle(o.x, o.y - 40, 12);
-    });
+    };
+    api.family?.onCheer(familyBauble);
+    // a relative's turn: they put a bauble with their face in the sled; it fits any hook
+    api.family?.onTurn(familyBauble);
+    // a relative playing along: a twinkle on the tree where they hung theirs
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffffff', '#ffd84d']));
 
     // ---------------------------------------------------------- start
     layout();

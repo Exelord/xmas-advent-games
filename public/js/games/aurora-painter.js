@@ -241,9 +241,14 @@ export default {
     // ---- the family paints the sky with you
     // A cheer from a relative sends a big glowing lantern with their face; paint
     // through it for 3 points and two goal steps.
-    api.family?.onCheer(m => {
+    const lantern = m => {
       spawnSpark({ member: m, x: rand(70, api.W - 70), y: rand(api.H * 0.15, Math.max(api.H * 0.2, skyBottom() - 20)), life: 8 });
-    });
+    };
+    api.family?.onCheer(lantern);
+    // a relative's turn: they light a lantern with their face in the sky for you
+    api.family?.onTurn(lantern);
+    // a relative playing along: their brush leaves a little glow where they painted
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 8, [m.color, '#b4ffe6', '#ffffff']));
     // Relatives playing this door right now (or the stand-in friends) glide
     // across the sky now and then, painting their own ribbon of light.
     function familyPainter() {

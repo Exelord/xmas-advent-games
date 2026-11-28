@@ -184,6 +184,10 @@ export default {
     // A cheer from a relative sends down a big snowflake carrying their face:
     // 3 points and two goal steps.
     api.family?.onCheer(m => spawnFlake({ member: m, slow: 0.75, x: rand(60, api.W - 60) }));
+    // a relative's turn: they shake a big snowflake with their face down from the clouds
+    api.family?.onTurn(m => { spawnFlake({ member: m, slow: 0.75, x: rand(60, api.W - 60) }); cheerWatchers(true); });
+    // a relative playing along: a puff of snow where they reached with their mitten
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffffff', '#dff1ff']));
 
     // Relatives playing this door right now (or the friendly stand-ins) watch
     // from the snowbank under the lamp and hop when you catch a flake.
@@ -222,8 +226,10 @@ export default {
     first.data.bx = first.x;
     api.hint(first);
 
+    let flakeNo = 0;
     api.every(() => 1300 - api.progress * 550, () => {
-      if (flakes.length < 4 + Math.round(api.progress * 3)) spawnFlake();
+      // every sixth flake carries a relative's face
+      if (flakes.length < 4 + Math.round(api.progress * 3)) spawnFlake(++flakeNo % 6 === 0 ? { member: api.family?.next() } : {});
     }, 900);
     api.every(() => rand(8000, 11000), () => spawnFlake({ gold: true, slow: 0.9 }), 7000);
 

@@ -87,11 +87,16 @@ export default {
     // A cheer from a relative puts their face on a big pink marshmallow: the
     // next one under the cloud. It's worth 3 extra points and sits on the tower.
     const faceQueue = [];
-    api.family?.onCheer(m => {
+    const familyMallow = m => {
       faceQueue.push(m);
       api.sfx.bell();
       if (held && !held.data.member) { held.remove(); held = newMallow(); held.scale = 0.3; }
-    });
+    };
+    api.family?.onCheer(familyMallow);
+    // a relative's turn: the next marshmallow is theirs, with their face, for you to drop
+    api.family?.onTurn(familyMallow);
+    // a relative playing along: a little puff of cocoa steam where they tapped
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#fff3e0', '#c68b59']));
 
     function newMallow() {
       if (faceQueue.length) {

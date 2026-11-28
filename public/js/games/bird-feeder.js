@@ -212,6 +212,7 @@ export default {
     }
 
     /** Send a bird to a perch or a pile of seeds. Returns the bird, or null when the garden is full. */
+    let birdNo = 0;
     function callBird(spot) {
       if (active() >= cap() && !spot?.force) return null;
       if (!spot) {
@@ -225,6 +226,8 @@ export default {
       }
       const left = Math.random() < 0.5;
       const b = makeBird(nextSpecies(), left ? -G.B : api.W + G.B, rand(api.H * 0.05, api.H * 0.4));
+      // about every third bird brings a relative's face along (worth 3)
+      if (!b.data.robin && ++birdNo % 3 === 0) api.family?.wear(b, undefined, { size: Math.round(G.B * 0.4), dx: -G.B * 0.32, dy: -G.B * 0.3 });
       if (spot.perch) { b.data.perch = spot.perch; spot.perch.bird = b; }
       else { b.data.pile = spot.pile; spot.pile.bird = b; b.data.spot = { x: spot.pile.x + rand(-20, 20), y: spot.pile.y - G.B * 0.3 }; }
       b.data.from = { x: b.x, y: b.y };
@@ -289,7 +292,7 @@ export default {
     });
 
     // a cheer from a relative sends a bird carrying their face, worth 3
-    api.family?.onCheer(m => {
+    const familyBird = m => {
       const free = perches.filter(p => !p.bird);
       if (!free.length) return;
       const perch = pick(free);
@@ -299,7 +302,12 @@ export default {
       b.data.from = { x: b.x, y: b.y };
       b.data.dur = 1.3;
       b.data.life = 7;
-    });
+    };
+    api.family?.onCheer(familyBird);
+    // a relative's turn: a bird with their face flies in to the feeder
+    api.family?.onTurn(familyBird);
+    // a relative playing along: a few seeds scatter where they tapped
+    api.family?.onTap((m, x, y) => { api.sparkle(x, y, 6, [m.color, '#d9a066', '#f3d39b']); });
 
     // one friendly blue tit is already waiting on the feeder
     const first = makeBird('bluetit', 0, 0);

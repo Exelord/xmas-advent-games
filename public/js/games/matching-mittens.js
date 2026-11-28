@@ -310,7 +310,7 @@ export default {
     // A cheer from a relative sends a golden mitten with their face drifting
     // across the sky. Tap it and it finds a pair for you (+3 and a goal step).
     const helpers = [];
-    api.family?.onCheer(m => {
+    const goldenMitten = m => {
       const fromLeft = Math.random() < 0.5;
       const g = api.sprite({ html: mittenSVG('#ffd84d', '#e0a520', ''), size: 92, x: fromLeft ? -50 : api.W + 50, y: api.H * rand(0.12, 0.5), z: 7, tap: useHelper });
       g.el.style.filter = 'drop-shadow(0 0 16px rgba(255, 215, 90, .95))';
@@ -320,7 +320,12 @@ export default {
       g.data = { vx: (fromLeft ? 1 : -1) * rand(55, 75), by: g.y, ph: rand(0, 6) };
       helpers.push(g);
       api.sfx.bell();
-    });
+    };
+    api.family?.onCheer(goldenMitten);
+    // a relative's turn: they send a golden mitten with their face that finds a pair for you
+    api.family?.onTurn(goldenMitten);
+    // a relative playing along: the card nearest their tap gives a little wiggle and sparkle
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffffff', '#ffd84d']));
     function useHelper(g) {
       helpers.splice(helpers.indexOf(g), 1);
       api.sparkle(g.x, g.y, 16, ['#ffd84d', '#ffffff']);

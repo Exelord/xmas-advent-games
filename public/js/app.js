@@ -14,6 +14,7 @@ import * as story from './story.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
+import { watchPlayer } from './watch.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -24,7 +25,7 @@ const DOOR_ORDER = Array.from({ length: DAYS }, (_, i) => i + 1);
 const SOUND_ICONS = ['🔇', '🔈', '🔊'];
 const CHEER_EMOJI = ['👏', '❤️', '🎉', '🤗', '⭐', '😘'];
 
-let view = 'calendar'; // calendar | game
+let view = 'calendar'; // calendar | game | watch
 let crowd = null;      // crowd of the running game
 let gameFamily = null; // api.family of the running game
 let topTotal = null;
@@ -355,11 +356,13 @@ function familyStrip() {
   others.sort((a, b) => Number(net.isOnline(b.id)) - Number(net.isOnline(a.id)));
   for (const m of others) {
     const st = net.statusOf(m.id);
-    const b = h('button', { class: 'fam-member' + (st ? ' online' : ''), 'aria-label': displayName(m), onclick: () => memberCard(m) }, avatar(m, 54));
+    const playing = st?.state === 'playing' && st.day;
+    // someone playing right now: one tap to watch them live
+    const b = h('button', { class: 'fam-member' + (st ? ' online' : '') + (playing ? ' live' : ''), 'aria-label': displayName(m), onclick: () => (playing ? startWatch(m) : memberCard(m)) }, avatar(m, 54));
     b.dataset.id = m.id;
-    if (st?.state === 'playing' && st.day) {
+    if (playing) {
       const g = gameFor(st.day);
-      b.append(h('span', { class: 'fam-badge emoji' }, g?.icon || '🎮'), h('span', { class: 'fam-score' }, '⭐' + st.score));
+      b.append(h('span', { class: 'fam-badge emoji' }, g?.icon || '🎮'), h('span', { class: 'fam-score' }, '👀 ⭐' + st.score));
     }
     b.append(h('span', { class: 'fam-name' }, displayName(m)));
     strip.append(b);
@@ -374,7 +377,8 @@ function memberCard(m) {
   const paint = () => {
     const st = net.statusOf(m.id);
     if (!st) live.replaceChildren(h('span', { class: 'emoji' }, '💤'));
-    else if (st.state === 'playing' && st.day) live.replaceChildren(h('span', { class: 'emoji' }, gameFor(st.day)?.icon || '🎮'), h('b', {}, '⭐ ' + st.score));
+    else if (st.state === 'playing' && st.day) live.replaceChildren(h('span', { class: 'emoji' }, gameFor(st.day)?.icon || '🎮'), h('b', {}, '⭐ ' + st.score),
+      h('button', { class: 'big-btn blue emoji pulse watch-btn', 'aria-label': t('watchLive'), onclick: () => { close(); startWatch(m); } }, '👀'));
     else live.replaceChildren(h('span', { class: 'emoji' }, '🟢'));
   };
   paint();
@@ -414,7 +418,8 @@ function flyEmoji(emoji, x, y, target, size = 48) {
 function toast(m, ...parts) {
   let box = document.querySelector('.toasts');
   if (!box) { box = h('div', { class: 'toasts' }); document.body.append(box); }
-  const t = h('div', { class: 'toast' }, m ? avatar(m, 48) : null, ...parts);
+  const onclick = typeof parts[parts.length - 1] === 'function' ? parts.pop() : null;
+  const t = h('div', { class: 'toast' + (onclick ? ' tappable' : ''), onclick: onclick ? () => { t.remove(); onclick(); } : null }, m ? avatar(m, 48) : null, ...parts);
   box.append(t);
   setTimeout(() => t.classList.add('out'), 3800);
   setTimeout(() => t.remove(), 4300);
@@ -592,14 +597,24 @@ function playDay(day) {
       .map(m => ({ ...m, dim: !net.isOnline(m.id) }));
   } else members = getCrowd(innerWidth < 500 ? 5 : 7);
   crowd = createCrowd(avatar, members);
-  const offPresence = net.on('presence', list => crowd?.setAwake(list.map(o => o.id)));
+  // relatives who start watching me jump up in the crowd with 👀
+  let watchers = new Set(net.watchersOf(store.player()?.id));
+  const offPresence = net.on('presence', list => {
+    crowd?.setAwake(list.map(o => o.id));
+    const now = new Set(net.watchersOf(store.player()?.id));
+    for (const id of now) if (!watchers.has(id)) { crowd?.react(id, '👀'); sfx.bell(); }
+    watchers = now;
+  });
 
   let lastStatus = 0;
   let score = 0;
+  let goalNow = 0;
+  const status = (state = 'playing', pts = score) => net.setStatus(state, day, pts, { goal: goalNow, t: Math.round(handle?.time || 0) });
   net.setStatus('playing', day, 0);
   gameFamily?._destroy();
   const fam2 = gameFamily = createFamily(day);
-  const handle = runGame(game, screen, {
+  let handle = null;
+  handle = runGame(game, screen, {
     family: fam2,
     title: gameTitle(day, game),
     footer: crowd.el,
@@ -608,21 +623,32 @@ function playDay(day) {
       score += n;
       crowd.cheer(n >= 5);
       const t = performance.now();
-      if (t - lastStatus > 600) { lastStatus = t; net.setStatus('playing', day, score); }
+      if (t - lastStatus > 600) { lastStatus = t; status(); }
     },
+    onStep: g => { goalNow = g; lastStatus = performance.now(); status(); },
     onQuit: () => { offPresence(); fam2._destroy(); crowd.destroy(); sfx.tap(); renderCalendar(); },
-    onGoal: () => { crowd.cheer(true); net.setStatus('playing', day, score); },
+    onGoal: () => { crowd.cheer(true); status(); },
     onFinish: (points, done) => {
       offPresence();
       fam2._destroy();
       crowd.cheer(true);
       const c = crowd;
       setTimeout(() => c.destroy(), 1500);
-      net.setStatus('result', day, points);
+      status('result', points);
       showResult(day, game, points, done);
     },
   });
   return handle;
+}
+
+/** Watch a relative's round live (see watch.js). */
+function startWatch(m) {
+  sfx.tap();
+  closeOverlays();
+  view = 'watch';
+  crowd = null;
+  document.querySelector('.devbar')?.remove();
+  watchPlayer(m, app, { flyEmoji, onClose: () => { if (view === 'watch') renderCalendar(); } });
 }
 
 function showResult(day, game, points, done) {
@@ -832,7 +858,24 @@ net.on('family', () => {
   checkMyFace();
 });
 
-net.on('presence', () => refreshCalendar());
+// someone just started a round: offer to watch them
+const wasPlaying = new Set();
+net.on('presence', list => {
+  const me = store.player()?.id;
+  for (const o of list) {
+    const playing = o.state === 'playing' && o.day;
+    if (playing && !wasPlaying.has(o.id) && o.id !== me && view === 'calendar') {
+      const m = net.member(o.id);
+      if (m) {
+        toast(m, h('span', { class: 'emoji' }, gameFor(o.day)?.icon || '🎮'), h('span', { class: 'emoji big' }, '👀'), () => startWatch(m));
+        sfx.bell();
+      }
+    }
+  }
+  wasPlaying.clear();
+  for (const o of list) if (o.state === 'playing' && o.day) wasPlaying.add(o.id);
+  refreshCalendar();
+});
 
 net.on('scored', msg => {
   const m = net.member(msg.from);

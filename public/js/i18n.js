@@ -43,6 +43,8 @@ const TEXT = {
     done: 'Done',
     // game and result
     home: 'Home',
+    watchLive: 'Watch live',
+    cheer: 'Cheer',
     start: 'Start',
     goal: 'Goal',
     playAgain: 'Play again',
@@ -157,6 +159,8 @@ const TEXT = {
     shareLink: 'Udostępnij link',
     done: 'Gotowe',
     home: 'Do kalendarza',
+    watchLive: 'Oglądaj na żywo',
+    cheer: 'Dopinguj',
     start: 'Start',
     goal: 'Cel',
     playAgain: 'Zagraj jeszcze raz',

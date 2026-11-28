@@ -100,11 +100,16 @@ export default {
     // a live cheer from a relative: their stocking jumps, and they send a
     // present down the belt with their face on the tag (see spawn below)
     let cheerGifts = [];
-    api.family?.onCheer((m, emoji) => {
+    const familyGift = (m, emoji) => {
       const st = stockings.find(q => q.id === m.id);
       if (st) bounceStocking(st, emoji || '❤️');
       if (api.running && cheerGifts.length < 3) cheerGifts.push(m);
-    });
+    };
+    api.family?.onCheer(familyGift);
+    // a relative's turn: their stocking jumps and they send a present with their face down the belt
+    api.family?.onTurn(m => familyGift(m, '🎁'));
+    // a relative playing along: a few wood shavings and sparkles where they fixed a toy
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffd9a0', '#ffffff']));
 
     // wrapped presents piling up under the belt
     const pile = layer({ zIndex: 1, left: '2%', right: '2%', bottom: '2%', display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end' });

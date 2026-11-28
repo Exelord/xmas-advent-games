@@ -77,25 +77,55 @@ Every tap should make a sound and a visual, even a miss.
 
 ### Playing together: `api.family`
 
-The game is for a family far apart, so use the family wherever it fits.
+The game is for a family far apart, so **every game must feel played
+together**: relatives' faces inside the things you tap, relatives taking turns
+to help, and the taps of relatives playing the same door showing up live. A
+grandparent can also watch a child's round live (watch mode, below).
 
 | | |
 |---|---|
-| `api.family.members` | everyone else: `{ id, name, face, hat, color, online, playingNow, score, opened, npc }`. `playingNow` = playing this same door right now (with live `score`); `opened` = already opened today's present. Without a family these are stand-in characters (`npc: true`), so there are always faces. |
+| `api.family.members` | everyone else: `{ id, name, face, hat, color, online, playingNow, score, goal, opened, watchingMe, npc }`. `playingNow` = playing this same door right now (with live `score` and `goal` steps); `watchingMe` = watching my round live; `opened` = already opened today's present. Without a family these are stand-in characters (`npc: true`), so there are always faces. |
 | `api.family.real` | true when the members are real relatives |
 | `api.family.me` | my own character |
-| `api.family.avatar(member, size)` | a round character badge (an SVG drawing with their hat, scarf and colour) to put in your scene. Never show `member.face` as text: it is a kind emoji plus a look code. Use `hatEmoji(member.hat)` and `kindOf(member.face)` from character.js if you need emoji. |
-| `api.family.onCheer((member, emoji) => {})` | a relative sent a cheer during the round |
+| `api.family.next()` | the next relative to hand a face to. Cycles through everyone, those playing along or watching first. |
+| `api.family.wear(sprite, member = next(), { size, dx, dy })` | put a relative's face inside a sprite (a bauble, an elf, a window, a snowman). Sets `sprite.data.member`. Returns the member. |
+| `api.family.avatar(member, size)` | a round face element (with their hat and colour) to put in your scene. An SVG drawing. **Never show `member.face` as text** (it is a kind emoji plus a look code): use `avatar()` or `wear()`, and `hatEmoji(member.hat)` / `kindOf(member.face)` from character.js if you need emoji. |
+| `api.family.onTurn(member => {})` | **a relative's turn.** Every ~9 s the engine slides in a relative's face with a little fanfare and calls this. Do something helpful and visible in your scene with their face: they drop a present with their face, light a bulb for you, send a big bonus item. The player still taps to collect it. Never block, never take the player's targets. |
+| `api.family.onTap((member, x, y) => {})` | a relative playing the same door tapped at x, y (scaled to your stage). The engine already pops their face up there; use this to show *their* move in your scene (their snowball flies, their paint stroke glows, their bauble pops a sparkle). Visual only: never remove or score the player's targets. |
+| `api.family.onStep(member => {})` | a relative playing this door made a goal step |
+| `api.family.onCheer((member, emoji) => {})` | a relative sent a cheer during the round: drop a bonus item carrying their face |
 | `api.family.onPresence(members => {})` | someone came online, started this door, or their live score changed |
-| `api.family.playingNow`, `api.family.openedCount` | shortcuts |
+| `api.family.playingNow`, `api.family.watchers`, `api.family.openedCount`, `api.family.jar` | shortcuts; `jar` is the family jar `{ n, target }` for this door, or null |
 
-Ideas: relatives' faces as the elves that peek out, the snowmen you hit, the
-birds at the feeder or the windows that light up; a **cheer drops a bonus item
-carrying that relative's face** (Snow Globe does this: a big star with their
-face, worth 3 points and a goal step); a relative who is playing the same door
-right now skates or flies alongside; a "family row" of everyone who already
-opened today's present cheering at the finish. Test cheers in `/dev.html`:
-stand-in relatives send one every 7 seconds.
+The engine draws these on every stage by itself, so games don't need to:
+
+- **Playing along:** faces of relatives playing this door (with a ring that
+  fills with their goal) or watching (👀), top left.
+- **Mirrored taps:** a relative's face pops up wherever they tap.
+- **Turn banner:** the face of whoever's turn it is.
+- **Family jar:** every goal step anyone in the family makes on this door
+  drops a star in the shared jar (bottom right; only with a live family).
+
+**Watch mode.** A relative can tap a playing face in the family strip to
+watch that round live. Your game then runs on their screen with
+`watch` on: their taps are replayed into it as taps, `addPoints` only shows
+the effect, and the score and goal meter show the real player's numbers.
+Turns and `onTap` don't run there. Keep `setup` and taps free of side effects
+outside the stage, and it just works. Try it at `/dev.html?day=N&watch`.
+
+Every game should do at least these four:
+
+1. **Faces in the items you tap**: some or all targets carry a relative's
+   face via `wear()` (elves with their faces, baubles with a face inside,
+   snowmen wearing their hat...). Tapping one can make a happy sound.
+2. **`onTurn`**: the relative does something kind and visible for the
+   player, ideally worth a goal step when the player taps it, so a toddler
+   gets there with the family's help.
+3. **`onTap`**: show a relative's move in the scene.
+4. **`onCheer`**: a bonus item with the cheerer's face.
+
+In `/dev.html` one stand-in relative plays along (taps every second or so,
+climbs their goal), turns run every ~9 s, and cheers arrive every 7 s.
 
 The engine already handles the timer bar, the goal meter, the score, the
 countdown, the family crowd under the stage (they jump when you score and show
@@ -143,7 +173,7 @@ npm run dev            # http://localhost:8787
 ```
 
 Open **http://localhost:8787/dev.html?day=9** to run your game alone (add
-`&fast` for a 15 second round). No scores are saved there. To see it in the
+`&fast` for a 15 second round, `&watch` to see it as a watching relative). No scores are saved there. To see it in the
 calendar, open `/?preview`, enter the preview passphrase, and pick a date.
 
 Before opening a PR, check that:
