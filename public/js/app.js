@@ -11,6 +11,7 @@ import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js';
 import * as story from './story.js';
+import { showWelcome } from './welcome.js';
 import { village, trailPines, bigTree } from './decor.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
@@ -41,7 +42,7 @@ addEventListener('pointerdown', () => {
 }, { once: true });
 
 function closeOverlays() {
-  document.querySelectorAll('.overlay').forEach(o => o.remove());
+  document.querySelectorAll('.overlay, .welcome').forEach(o => o.remove());
 }
 
 // ---------------------------------------------------------------- calendar
@@ -58,7 +59,7 @@ function renderCalendar({ toToday = true } = {}) {
   if (!isPreview() && (!me || !net.familyCode())) {
     // no solo play: everyone starts by starting or joining a family
     app.replaceChildren(h('div', { class: 'screen' }));
-    if (!document.querySelector('.overlay')) familyOnboarding(net.codeFromUrl());
+    if (!document.querySelector('.overlay, .welcome')) familyOnboarding(net.codeFromUrl());
     return;
   }
   if (level() >= 2) startMusic();
@@ -471,7 +472,19 @@ function familyOnboarding(code = null, { switching = false } = {}) {
     }, { sfx, taken, title: title(1), canCancel: true, onCancel: () => { document.body.append(overlay); home(); } });
   }
 
+  // first time here: the welcome screen, which leads into create() or typeCode()
+  let closeWelcome = null;
+  function welcome(invite = null, code = null) {
+    overlay.remove();
+    closeWelcome?.();
+    const into = step => () => { sfx.tap(); closeWelcome(); closeWelcome = null; document.body.append(overlay); step(); };
+    closeWelcome = showWelcome(invite
+      ? { invite: { name: invite.family.name, members: invite.members }, onJoin: into(() => preview(code, { welcomed: true })) }
+      : { onStart: into(create), onJoinCode: into(typeCode) });
+  }
+
   function home() {
+    if (!switching) return welcome();
     fill(card, 
       h('div', { class: 'card-scene' }, village(), h('span', { class: 'emoji' }, '👨‍👩‍👧‍👦')),
       h('div', { class: 'btn-row' },
@@ -510,14 +523,14 @@ function familyOnboarding(code = null, { switching = false } = {}) {
   function typeCode() {
     sfx.tap();
     const input = h('input', { class: 'name-input code-input', maxlength: 12, placeholder: 'ABC123', autocomplete: 'off', autocapitalize: 'characters' });
-    const go = h('button', { class: 'big-btn emoji', 'aria-label': t('join'), onclick: () => preview(input.value.toUpperCase().replace(/[^A-Z0-9]/g, '')) }, '✅');
+    const go = h('button', { class: 'big-btn emoji', 'aria-label': t('join'), onclick: () => preview(input.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), { welcomed: true }) }, '✅');
     input.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
     fill(card, h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🔗'), input,
       h('div', { class: 'btn-row' }, backBtn(home), go));
     setTimeout(() => input.focus(), 50);
   }
 
-  async function preview(c) {
+  async function preview(c, { welcomed = false } = {}) {
     if (!c) return;
     fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
     let f;
@@ -530,6 +543,8 @@ function familyOnboarding(code = null, { switching = false } = {}) {
     }
     if (c === net.familyCode() && store.player()) return close();   // already here
     if (net.myFamilies().some(x => x.code === c)) { overlay.remove(); net.cancelNewProfile(); net.switchTo(c).finally(() => renderCalendar()); return; }
+    // opened from an invite link on a new device: say hello with the family's faces first
+    if (!welcomed && !switching) return welcome(f, c);
     const others = f.members.filter(m => m.id !== store.player()?.id);
     const join = () => profile(others, f.family.name, async () => {
       fill(card, h('div', { class: 'big-icon emoji pulse' }, '❄️'));
@@ -561,6 +576,7 @@ function familyOnboarding(code = null, { switching = false } = {}) {
   }
 
   if (code) preview(code);
+  else if (!switching) return welcome();
   else home();
   document.body.append(overlay);
 }
