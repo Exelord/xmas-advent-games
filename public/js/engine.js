@@ -27,7 +27,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   const timerFill = h('i');
   const scoreNum = h('span', {}, '0');
   const scorePill = h('div', { class: 'pill score-pill' }, h('span', { class: 'emoji' }, '⭐'), scoreNum);
-  const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => quit() }, '🏠');
+  const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => (running && !watch && !paused ? pause() : quit()) }, '🏠');
   const goalFill = h('i');
   const goalNum = h('span', { class: 'goal-num' }, '0/' + goal.n);
   const goalPill = h('div', { class: 'goal-pill', 'aria-label': t('goal') },
@@ -53,6 +53,8 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   let score = 0;
   let clock = 0; // ms of game time
   let running = false;
+  let paused = false;  // the 🏠 button pauses a running round first, so a toddler's stray tap never ends it
+  let pauseCard = null;
   let finished = false;
   let raf = 0;
   let last = 0;
@@ -110,7 +112,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     get timeLeft() { return Math.max(0, (duration - clock) / 1000); },
     /** 0 at the start of the round, 1 at the end */
     get progress() { return Math.min(1, clock / duration); },
-    get running() { return running; },
+    get running() { return running && !paused; },
     /** the family: faces, live cheers, who else is playing this door (see family.js) */
     family,
     sfx,
@@ -197,7 +199,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   }
 
   function pointerDown(e) {
-    if (!running || watch) return;
+    if (!running || watch || paused) return;
     e.preventDefault();
     const r = stage.getBoundingClientRect();
     const x = e.clientX - r.left;
@@ -207,7 +209,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   }
 
   function tapAt(x, y) {
-    if (!running) return;
+    if (!running || paused) return;
     for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return; }
     let best = null, bestScore = Infinity;
     for (const s of sprites) {
@@ -230,11 +232,32 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   stage.addEventListener('pointerdown', pointerDown);
   const onResize = () => measure();
   addEventListener('resize', onResize);
+  // leaving the tab (or locking the phone) pauses the round; ▶️ carries on
+  const onVisibility = () => { if (document.hidden) pause(); };
+  document.addEventListener('visibilitychange', onVisibility);
+
+  function pause() {
+    if (!running || paused || finished || watch) return;
+    paused = true;
+    hideHand();
+    pauseCard = h('div', { class: 'pause-card' },
+      h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start'), onclick: resume }, '▶️'),
+      h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: e => { e.stopPropagation(); quit(); } }, '🏠'));
+    stage.append(pauseCard);
+  }
+  function resume(e) {
+    e?.stopPropagation();
+    if (!paused) return;
+    paused = false;
+    pauseCard?.remove();
+    pauseCard = null;
+    last = performance.now();
+  }
 
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t;
-    if (running) {
+    if (running && !paused) {
       clock += dt * 1000;
       // timers
       for (let i = timers.length - 1; i >= 0; i--) {
@@ -255,6 +278,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     cancelAnimationFrame(raf);
     stage.removeEventListener('pointerdown', pointerDown);
     removeEventListener('resize', onResize);
+    document.removeEventListener('visibilitychange', onVisibility);
   }
 
   function finish() {
@@ -271,6 +295,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     if (finished) return;
     finished = true;
     running = false;
+    paused = false;
     cleanup();
     endHandlers.forEach(fn => fn());
     onQuit();

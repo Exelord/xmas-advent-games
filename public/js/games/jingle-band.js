@@ -91,6 +91,13 @@ export default {
       } else api.ripple(p.x, p.y);
     }
 
+    // little hands are not precise: a tap anywhere on the stage plays the nearest instrument
+    api.onMiss((x, y) => {
+      let best = 0;
+      pads.forEach((p, j) => { if (Math.hypot(p.x - x, p.y - y) < Math.hypot(pads[best].x - x, pads[best].y - y)) best = j; });
+      hit(best);
+    });
+
     api.family?.onTurn(m => { duet = m; });
     api.family?.onCheer(m => { duet = m; });
     // a relative playing along: the pad they hit glows in their colour

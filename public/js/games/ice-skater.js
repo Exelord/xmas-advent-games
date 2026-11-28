@@ -291,9 +291,11 @@ export default {
 
     // every tap: twirl if you are over a mark, otherwise a little swish on the ice
     api.onTap((x, y) => {
+      // measure from the skater's blades on the ice (the sprite floats above them)
+      const feet = at(pos);
       let best = null, bd = Infinity;
       for (const m of marks) {
-        const d = Math.hypot(m.s.x - skater.x, m.s.y - skater.y);
+        const d = Math.hypot(m.s.x - feet.x, m.s.y - feet.y);
         if (d < bd) { bd = d; best = m; }
       }
       if (best && bd <= HIT()) twirl(best, bd);

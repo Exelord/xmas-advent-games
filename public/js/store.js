@@ -66,6 +66,8 @@ export function seasonYear(d = now()) {
 
 const OPEN_UTC_HOUR = 17;          // 18:00 CET (December has no summer time)
 const DAY_MS = 86400000;
+// a round started just before the next door opened still counts for its own door
+const ROUND_GRACE_MS = 2 * 60 * 1000;
 
 /** When door `day` opens: December `day`, 18:00 CET. */
 export function releaseDate(day, d = now()) {
@@ -172,7 +174,7 @@ export function recordRound(day, points, done) {
   r.plays++;
   // points count once the door is open; the present only in its own 24 hours
   // (or any time for doors that opened before the family was started)
-  const onTime = isOnTime(day);
+  const onTime = isOnTime(day) || isOnTime(day, new Date(now().getTime() - ROUND_GRACE_MS));
   const counted = isUnlocked(day);
   let newBest = false, opened = false;
   if (counted) {
