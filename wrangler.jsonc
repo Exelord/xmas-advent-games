@@ -20,5 +20,22 @@
     "bindings": [{ "name": "ROOMS", "class_name": "FamilyRoom" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyRoom"] }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Pull request builds (npx wrangler preview) use these settings. They get
+  // their own Durable Object rooms automatically and a separate test database
+  // (same tables as production), so testing a branch never touches real
+  // family scores.
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "xmas-advent-games-preview",
+        "database_id": "7de9714e-8f81-4599-893e-657cb043f719",
+        "migrations_dir": "migrations"
+      }
+    ],
+    "durable_objects": {
+      "bindings": [{ "name": "ROOMS", "class_name": "FamilyRoom" }]
+    }
+  }
 }
