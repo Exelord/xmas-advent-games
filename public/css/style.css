@@ -226,7 +226,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door.eve.played .num { position: relative; top: auto; left: auto; font-size: clamp(40px, 11vw, 64px); }
 .eve-sparkles i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px #fff6c8; }
 /* the sparkles only twinkle on Christmas Eve itself (battery) */
-.door.eve.today .eve-sparkles i { animation: twinkle 2s ease-in-out infinite; }
+/* (one animation for the whole set of sparkles, not one per sparkle) */
+.door.eve.today .eve-sparkles { animation: twinkle 2s ease-in-out infinite; }
+.eve-sparkles { position: absolute; inset: 0; pointer-events: none; }
 .eve-sparkles i:nth-child(1) { left: 8%; top: 20%; } .eve-sparkles i:nth-child(2) { left: 22%; top: 70%; animation-delay: .3s; }
 .eve-sparkles i:nth-child(3) { left: 35%; top: 15%; animation-delay: .6s; } .eve-sparkles i:nth-child(4) { left: 62%; top: 78%; animation-delay: .9s; }
 .eve-sparkles i:nth-child(5) { left: 75%; top: 22%; animation-delay: 1.2s; } .eve-sparkles i:nth-child(6) { left: 88%; top: 60%; animation-delay: 1.5s; }

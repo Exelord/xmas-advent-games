@@ -271,9 +271,13 @@ export function bigTree(lit) {
   });
   // fairy lights: tiny warm dots, a few of them twinkle when lit
   const lights = [[70, 120], [96, 128], [124, 128], [150, 118], [48, 190], [74, 200], [100, 206], [126, 206], [152, 200], [176, 192], [62, 162], [88, 170], [116, 172], [144, 164], [96, 90], [124, 92]];
+  // (the twinkling ones share one group, so the lit tree runs a single light animation: battery)
+  let tw = '';
   lights.forEach(([x, y], i) => {
-    s += `<circle class="${lit && i % 3 === 0 ? 'tl' : ''}" style="animation-delay:${(i % 5) * .5}s" cx="${x}" cy="${y}" r="${lit ? 2.6 : 2}" fill="${lit ? '#fff2b8' : '#9aa7c4'}"/>`;
+    const dot = `<circle cx="${x}" cy="${y}" r="${lit ? 2.6 : 2}" fill="${lit ? '#fff2b8' : '#9aa7c4'}"/>`;
+    if (lit && i % 3 === 0) tw += dot; else s += dot;
   });
+  if (tw) s += `<g class="tl">${tw}</g>`;
   // the star on top: just an outline until Spark is home
   const star = 'M110 6 l8 17 18.5 2 -14 12.5 4 18.5 -16.5 -9.5 -16.5 9.5 4 -18.5 -14 -12.5 18.5 -2 Z';
   s += lit
