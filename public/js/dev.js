@@ -7,6 +7,7 @@ import { GAME_FILES, loadGames, gameFor } from './games/index.js';
 import { avatar, randomCharacter } from './character.js';
 import { createCrowd } from './social.js';
 import { createFamily } from './family.js';
+import { gameTitle } from './i18n.js';
 
 const app = document.getElementById('app');
 const day = Number(new URLSearchParams(location.search).get('day')) || 1;
@@ -59,6 +60,7 @@ async function play() {
   }
   runGame(g, screen, {
     family,
+    title: gameTitle(day, game),
     footer: crowd.el,
     badge: h('div', { class: 'game-me' }, avatar(randomCharacter(), 50)),
     onPoints: n => crowd.cheer(n >= 5),

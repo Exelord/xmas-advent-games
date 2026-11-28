@@ -35,6 +35,12 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ }
 }
 
+/** Forget my presents and scores on this device (start over). */
+export function clearScores() {
+  state.scores = {};
+  save();
+}
+
 export function resetAll() {
   state = blank();
   save();
@@ -104,9 +110,32 @@ export function player() { return state.player; }
 
 export function savePlayer(ch) {
   const id = state.player?.id || Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-  state.player = { ...ch, id, name: (ch.name || '').trim().slice(0, 16) };
+  state.player = { pin: state.player?.pin, ...ch, id, name: (ch.name || '').trim().slice(0, 16) };
   save();
   return state.player;
+}
+
+/**
+ * Become an existing family member on this device ("that's me"), and take
+ * back the presents and best scores the server kept for them.
+ * `days` is the family data's scores[playerId]: { day: { b: best, d: done } }.
+ */
+export function adoptPlayer(ch, days = {}) {
+  state.player = { id: ch.id, name: ch.name || '', face: ch.face, hat: ch.hat, color: ch.color, pin: ch.pin };
+  for (const [day, s] of Object.entries(days)) {
+    const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
+    if (s.d) r.done = true;
+    if (r.best === null || s.b > r.best) r.best = s.b;
+  }
+  save();
+  return state.player;
+}
+
+/** Remember my 4-digit PIN on this device (so I can look it up here). */
+export function setPin(pin) {
+  if (!state.player) return;
+  state.player.pin = pin;
+  save();
 }
 
 // ---------------- scores ----------------

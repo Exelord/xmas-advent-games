@@ -13,6 +13,7 @@ import { loadGames, gameFor } from './games/index.js';
 import { avatar, displayName } from './character.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
+import { t } from './i18n.js';
 
 const CHEERS = ['👏', '❤️', '🎉', '⭐', '😘'];
 
@@ -32,7 +33,7 @@ export function watchPlayer(member, host, { onClose, flyEmoji } = {}) {
     const target = face();
     const bar = h('div', { class: 'watch-bar' },
       target,
-      h('div', { class: 'watch-cheers' }, ...CHEERS.map(e => h('button', { class: 'cheer-btn big emoji', 'aria-label': 'Cheer ' + e, onclick: ev => {
+      h('div', { class: 'watch-cheers' }, ...CHEERS.map(e => h('button', { class: 'cheer-btn big emoji', 'aria-label': t('cheer') + ' ' + e, onclick: ev => {
         net.cheer(member.id, e);
         cheersSent++;
         sfx.chime();
@@ -82,7 +83,7 @@ export function watchPlayer(member, host, { onClose, flyEmoji } = {}) {
         h('b', {}, '⭐ ' + last.score))
       : h('div', { class: 'watch-result' }, h('span', { class: 'emoji big' }, '⏳'));
     host.replaceChildren(h('div', { class: 'screen watch-wait' },
-      h('div', { class: 'game-top' }, h('button', { class: 'round-btn emoji', 'aria-label': 'Home', onclick: () => close() }, '🏠')),
+      h('div', { class: 'game-top' }, h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => close() }, '🏠')),
       h('div', { class: 'watch-wait-body' },
         h('div', { class: 'watch-big' }, avatar(member, 140)),
         h('h2', {}, displayName(member)),

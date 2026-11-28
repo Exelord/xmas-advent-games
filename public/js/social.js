@@ -4,7 +4,7 @@
 // Keep this interface when swapping the provider:
 //   getCrowd(n)   -> [{ id, name, face, hat, color }]
 
-import { FACES, HATS, COLORS, FACE_NAMES } from './character.js';
+import { FACES, HATS, COLORS } from './character.js';
 import { h } from './fx.js';
 import * as store from './store.js';
 
@@ -22,7 +22,7 @@ export function getCrowd(n = 5) {
     const face = FACES[Math.floor(rnd() * FACES.length)];
     if (used.has(face)) continue;
     used.add(face);
-    out.push({ npc: true, id: 'npc' + out.length, face, name: FACE_NAMES[face], hat: HATS[1 + Math.floor(rnd() * (HATS.length - 1))], color: COLORS[Math.floor(rnd() * COLORS.length)] });
+    out.push({ npc: true, id: 'npc' + out.length, face, name: '', hat: HATS[1 + Math.floor(rnd() * (HATS.length - 1))], color: COLORS[Math.floor(rnd() * COLORS.length)] });
   }
   return out;
 }

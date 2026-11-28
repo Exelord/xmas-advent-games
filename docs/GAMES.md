@@ -45,6 +45,10 @@ export default {
 };
 ```
 
+The site speaks English and Polish. Games show no words, so there is nothing
+to translate in a game file; the game's name for Polish players lives in
+`GAME_TITLES` in `public/js/i18n.js` (it appears under the start button).
+
 `setup(api)` runs once, before the countdown. Loops and timers you register run
 on the **game clock**, which only ticks during the 45 second round, so it is
 safe to schedule things in `setup`.
@@ -85,7 +89,7 @@ grandparent can also watch a child's round live (watch mode, below).
 | `api.family.me` | my own character |
 | `api.family.next()` | the next relative to hand a face to. Cycles through everyone, those playing along or watching first. |
 | `api.family.wear(sprite, member = next(), { size, dx, dy })` | put a relative's face inside a sprite (a bauble, an elf, a window, a snowman). Sets `sprite.data.member`. Returns the member. |
-| `api.family.avatar(member, size)` | a round face element (with their hat and colour) to put in your scene. **Never print `m.face` as text**: always use `avatar()` or `wear()`. |
+| `api.family.avatar(member, size)` | a round face element (with their hat and colour) to put in your scene. An SVG drawing. **Never show `member.face` as text** (it is a kind emoji plus a look code): use `avatar()` or `wear()`, and `hatEmoji(member.hat)` / `kindOf(member.face)` from character.js if you need emoji. |
 | `api.family.onTurn(member => {})` | **a relative's turn.** Every ~9 s the engine slides in a relative's face with a little fanfare and calls this. Do something helpful and visible in your scene with their face: they drop a present with their face, light a bulb for you, send a big bonus item. The player still taps to collect it. Never block, never take the player's targets. |
 | `api.family.onTap((member, x, y) => {})` | a relative playing the same door tapped at x, y (scaled to your stage). The engine already pops their face up there; use this to show *their* move in your scene (their snowball flies, their paint stroke glows, their bauble pops a sparkle). Visual only: never remove or score the player's targets. |
 | `api.family.onStep(member => {})` | a relative playing this door made a goal step |

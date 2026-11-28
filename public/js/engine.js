@@ -9,6 +9,7 @@
 
 import { h, sparkle, ripple, floatText } from './fx.js';
 import { sfx } from './audio.js';
+import { t } from './i18n.js';
 
 const SLOP = 28; // extra px around every target: near misses count
 
@@ -17,7 +18,7 @@ const SLOP = 28; // extra px around every target: near misses count
 // with handle.replayTap(nx, ny), and the score and goal meter show their real
 // numbers via handle.setHud(score, goal). It never finishes by itself.
 
-export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, watch = null }) {
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, title, watch = null }) {
   const duration = (game.duration ?? 45) * 1000;
   const goal = game.goal || { n: 10, icon: '⭐' };
   let goalCount = 0;
@@ -26,10 +27,10 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   const timerFill = h('i');
   const scoreNum = h('span', {}, '0');
   const scorePill = h('div', { class: 'pill score-pill' }, h('span', { class: 'emoji' }, '⭐'), scoreNum);
-  const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': 'Home', onclick: () => quit() }, '🏠');
+  const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => quit() }, '🏠');
   const goalFill = h('i');
   const goalNum = h('span', { class: 'goal-num' }, '0/' + goal.n);
-  const goalPill = h('div', { class: 'goal-pill', 'aria-label': 'Goal' },
+  const goalPill = h('div', { class: 'goal-pill', 'aria-label': t('goal') },
     h('span', { class: 'emoji goal-icon' }, goal.icon), h('div', { class: 'goal-bar' }, goalFill), goalNum);
   const top = h('div', { class: 'game-top' }, homeBtn,
     h('div', { class: 'top-mid' }, h('div', { class: 'timer' }, timerFill), goalPill),
@@ -293,12 +294,13 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
         }
         if (g !== goalCount) { goalCount = Math.min(goal.n, g); showGoal(); }
       },
-      sync(t) { if (Math.abs(t * 1000 - clock) > 3000) clock = Math.min(duration - 1, t * 1000); },
+      sync(sec) { if (Math.abs(sec * 1000 - clock) > 3000) clock = Math.min(duration - 1, sec * 1000); },
     };
   }
 
   const go = h('div', { class: 'countdown-big' },
-    h('button', { class: 'big-btn pulse emoji', 'aria-label': 'Start', style: { pointerEvents: 'auto' }, onclick: start }, '▶️'));
+    h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start') + (title ? ': ' + title : ''), style: { pointerEvents: 'auto' }, onclick: start }, '▶️'),
+    title ? h('div', { class: 'game-title' }, title) : null);
   stage.append(go);
 
   function start(e) {
