@@ -20,14 +20,14 @@ const WOOL = [
 ];
 const BOARDS = [2, 2, 3, 4]; // pairs per board, then 4 forever
 
-// "Jolly Old St Nicholas" (traditional, 19th century), our own bell arrangement.
-const JOLLY = {
-  bpm: 116, beats: 4, style: 'bells',
+// "I Saw Three Ships" (traditional English), our own lilting bell arrangement in 6/8.
+const SHIPS = {
+  bpm: 150, beats: 3, style: 'bells',
   bars: [
-    ['C', 'E5:1 E5:1 E5:1 E5:1'], ['G', 'D5:1 D5:1 D5:2'], ['C', 'C5:1 C5:1 C5:1 C5:1'], ['C', 'E5:3 R:1'],
-    ['F', 'A5:1 A5:1 A5:1 A5:1'], ['C', 'G5:1 G5:1 G5:2'], ['D', 'D5:1 D5:1 E5:1 D5:1'], ['G', 'G5:3 R:1'],
-    ['C', 'E5:1 E5:1 E5:1 E5:1'], ['G', 'D5:1 D5:1 D5:2'], ['C', 'C5:1 C5:1 C5:1 C5:1'], ['C', 'E5:3 R:1'],
-    ['F', 'A5:1 A5:1 A5:1 A5:1'], ['C', 'G5:1 G5:1 G5:2'], ['G', 'D5:1 D5:1 E5:1 D5:1'], ['C', 'C5:3 R:1'],
+    ['G', 'G4:1 G4:0.5 A4:1 B4:0.5'], ['D', 'A4:1 F#4:0.5 D4:1 D4:0.5'], ['G', 'B4:1 B4:0.5 A4:1 G4:0.5'], ['D', 'A4:2.5 D4:0.5'],
+    ['G', 'G4:1 G4:0.5 A4:1 B4:0.5'], ['D', 'A4:1 F#4:0.5 D4:1 D4:0.5'], ['C', 'E4:1 G4:0.5 B4:1 A4:0.5'], ['G', 'G4:2.5 D4:0.5'],
+    ['C', 'E4:1 E4:0.5 G4:1 E4:0.5'], ['G', 'D4:1 G4:0.5 B4:1 G4:0.5'], ['D', 'A4:1 B4:0.5 C5:1 B4:0.5'], ['D', 'A4:2.5 D4:0.5'],
+    ['G', 'G4:1 G4:0.5 A4:1 B4:0.5'], ['D', 'A4:1 F#4:0.5 D4:1 D4:0.5'], ['C', 'E4:1 G4:0.5 B4:1 A4:0.5'], ['G', 'G4:3'],
   ],
 };
 
@@ -50,7 +50,7 @@ export default {
   icon: '🧤',
   goal: { n: 6, icon: '🧤' },
   stars: [15, 40, 80],
-  music: JOLLY,
+  music: SHIPS,
   setup(api) {
     // Dusky garden: violet sky, moon, the village and a snowy lawn.
     sc.sky(api.stage, '#1a1440', '#5a4a8a');
