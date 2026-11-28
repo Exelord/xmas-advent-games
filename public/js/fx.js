@@ -34,6 +34,7 @@ const SPARK_COLORS = ['#ffc93c', '#ffffff', '#ff6b81', '#7bed9f', '#70a1ff'];
 
 /** Burst of sparkles at x,y inside `parent`. */
 export function sparkle(parent, x, y, n = 10, colors = SPARK_COLORS) {
+  n = Math.min(n, 12); // more bits than this only costs battery
   for (let i = 0; i < n; i++) {
     const a = (Math.PI * 2 * i) / n + Math.random() * 0.5;
     const d = 40 + Math.random() * 50;

@@ -393,7 +393,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .sprite { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
 .floater { position: absolute; pointer-events: none; font-weight: 900; font-size: 32px; color: var(--gold); text-shadow: 0 0 12px rgba(255, 201, 74, .8), 0 3px 0 rgba(0,0,0,.35); animation: floatup .9s ease-out forwards; z-index: 20; transform: translate(-50%, -50%); }
 @keyframes floatup { to { transform: translate(-50%, -150%); opacity: 0; } }
-.spark { position: absolute; width: 9px; height: 9px; border-radius: 50%; pointer-events: none; z-index: 19; animation: spark .6s ease-out forwards; box-shadow: 0 0 8px currentColor; }
+.spark { position: absolute; width: 9px; height: 9px; border-radius: 50%; pointer-events: none; z-index: 19; animation: spark .6s ease-out forwards; }
 @keyframes spark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 .ripple { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; border: 3px solid rgba(255,255,255,.6); pointer-events: none; z-index: 18; animation: ripple .45s ease-out forwards; }
 @keyframes ripple { from { transform: scale(.2); } to { transform: scale(1.4); opacity: 0; } }

@@ -61,7 +61,7 @@ export default {
     };
 
     // ---- the night: milky way, stars, a snowy hill with a cosy cabin ----
-    layer({ left: '-30%', right: '-30%', top: '18%', height: '26%', transform: 'rotate(-18deg)', filter: 'blur(14px)',
+    layer({ left: '-30%', right: '-30%', top: '18%', height: '26%', transform: 'rotate(-18deg)',
       background: 'linear-gradient(180deg, transparent, rgba(150,170,255,.13) 30%, rgba(255,220,250,.16) 50%, rgba(150,170,255,.13) 70%, transparent)' });
     sc.stars(stage, 110, 85);
     layer({ left: '-10%', right: '-10%', bottom: 0, height: '24%', background: 'linear-gradient(180deg, #eef4ff, #b9cbe6)',

@@ -34,7 +34,7 @@ export default {
   music: HOLLY_AND_IVY,
   setup(api) {
     const stage = api.stage;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.25, window.devicePixelRatio || 1); // soft scenery: no need for full retina
     const layer = (style, ...kids) => { const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', ...style } }, ...kids); stage.append(el); return el; };
 
     // ---------------------------------------------------------------- scenery

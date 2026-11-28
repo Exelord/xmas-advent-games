@@ -100,9 +100,9 @@ export default {
 
     // snow drifting down over everything
     const flakes = h('div', { style: { position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 12, overflow: 'hidden' } });
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 16; i++) {
       const s = rand(3, 7);
-      const f = h('div', { style: { position: 'absolute', left: rand(0, 100) + '%', top: '-10px', width: s + 'px', height: s + 'px', borderRadius: '50%', background: '#fff', opacity: rand(0.5, 0.95), boxShadow: '0 0 4px #fff' } });
+      const f = h('div', { style: { position: 'absolute', left: rand(0, 100) + '%', top: '-10px', width: s + 'px', height: s + 'px', borderRadius: '50%', background: '#fff', opacity: rand(0.5, 0.95) } });
       flakes.append(f);
       f.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${rand(-40, 40)}px, ${api.H + 30}px)` }],
         { duration: rand(6000, 12000), delay: -rand(0, 12000), iterations: Infinity });

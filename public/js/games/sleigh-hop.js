@@ -40,7 +40,7 @@ export default {
     const cv = h('canvas', { style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 } });
     stage.append(cv);
     const g = cv.getContext('2d');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.25, window.devicePixelRatio || 1); // soft scenery: no need for full retina
     let cw = 0, ch = 0;
     function fit() {
       if (cw === api.W && ch === api.H) return;
@@ -237,9 +237,9 @@ export default {
           const s = 16 * u();
           g.fillStyle = '#3a2b45'; g.fillRect(x - s, base - s, s * 2, s);
           g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - s * 1.3, base - s); g.lineTo(x, base - s * 1.9); g.lineTo(x + s * 1.3, base - s); g.fill();
-          g.fillStyle = '#ffc66b'; g.shadowColor = '#ffb050'; g.shadowBlur = 12;
+          g.fillStyle = '#ffc66b'; 
           g.fillRect(x - s * 0.5, base - s * 0.7, s * 0.45, s * 0.4);
-          g.shadowBlur = 0;
+         
           continue;
         }
         if (r < 0.25) continue;
