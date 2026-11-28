@@ -9,6 +9,7 @@
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { randomCharacter, avatar } from '../character.js';
+import { artURL } from '../art.js';
 
 export default {
   title: 'Penguin Slide',
@@ -125,7 +126,7 @@ export default {
     let folkIdx = 0;
     function penguinHtml(color) {
       return `<div style="position:relative;width:80px;height:80px;display:grid;place-items:center">
-        <span style="font-size:64px;line-height:1">🐧</span>
+        <img src="${artURL('penguin')}" alt="" draggable="false" style="width:74px;height:74px;display:block">
         <div style="position:absolute;left:22px;top:42px;width:36px;height:9px;border-radius:5px;background:repeating-linear-gradient(90deg,${color} 0 7px,#fff 7px 10px);box-shadow:0 1px 0 rgba(0,0,0,.25)"></div>
         <div style="position:absolute;left:46px;top:46px;width:8px;height:18px;border-radius:3px;background:${color};transform:rotate(-12deg)"></div>
       </div>`;
