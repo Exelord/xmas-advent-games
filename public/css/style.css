@@ -719,6 +719,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .story.intro .scene .art .icon, .story.ending .scene .art .icon { width: 42px; height: 42px; }
 
 .story.intro p, .story.ending p { font-family: var(--serif); font-size: 19px; font-weight: 500; line-height: 1.45; font-variation-settings: "SOFT" 100; }
+/* a little storybook picture for a few of the best moments (static) */
+.story .vignette { position: relative; height: 104px; margin: 0 0 10px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #dbe5f7 0, #eaf0fb 62%, #f6f9ff 62%, #fff 100%); box-shadow: inset 0 0 0 2px rgba(227, 207, 165, .7); }
+.story .vignette .v-item { position: absolute; display: block; pointer-events: none; }
+.story .vignette .v-item img, .story .vignette .v-item svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.story .vignette .v-item.top::before { content: ""; position: absolute; inset: -60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 110, .75), rgba(255, 214, 110, 0)); }
 /* chapters still to come: a window covered in frost */
 /* chapters still to come: a pane of frosted glass with a drawn snowflake */
 .story.frosted { background: radial-gradient(ellipse 90% 80% at 50% 50%, rgba(214, 226, 250, .35), rgba(240, 246, 255, .62));

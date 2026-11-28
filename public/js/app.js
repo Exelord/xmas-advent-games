@@ -11,6 +11,7 @@ import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js';
 import * as story from './story.js';
+import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
 import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { artFor, artURL } from './art.js';
@@ -132,7 +133,7 @@ function snowTrail(today) {
     // I am standing by today's door
     if (day === here && me) spot.append(h('span', { class: 'walker' }, avatar(me, 40)));
     const chapter = open
-      ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop])
+      ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop], '', day)
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
           h('div', { class: 'scene' }, icon('flake')),
           h('p', {}, t('storyLater', { n: day })));
@@ -178,7 +179,7 @@ function trailParty(day) {
 }
 
 /** One chapter: the friends and a picture, very short lines, and a button that reads it aloud. */
-function storyCard(part, scene, extra = '') {
+function storyCard(part, scene, extra = '', day = 0) {
   const lines = story.lines(part);
   const read = h('button', { class: 'read-aloud', 'aria-label': t('readAloud'), onclick: e => { e.stopPropagation(); readAloud(lines.join(' ')); } }, icon('speak'));
   // the friends are drawn; the day's picture sits in a little round frame
@@ -190,7 +191,8 @@ function storyCard(part, scene, extra = '') {
     return p;
   };
   const card = h('div', { class: 'story ' + extra },
-    h('div', { class: 'scene' }, ...scene.map(pic)),
+    // a few of the best moments get a little storybook picture instead of the row of friends
+    vignette(day) || h('div', { class: 'scene' }, ...scene.map(pic)),
     // a little rhyme: one line of the verse per line
     h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))),
     'speechSynthesis' in window ? read : null);

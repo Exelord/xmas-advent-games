@@ -299,9 +299,11 @@ const ICONS = {
   // read aloud: a little speaker with sound waves
   speak: '<path d="M5 12h5l7-6v20l-7-6H5Z" fill="#5b5773"/><path d="M21 11.5a6 6 0 0 1 0 9M24.5 8a11 11 0 0 1 0 16" fill="none" stroke="#5b5773" stroke-width="2.4" stroke-linecap="round"/>',
   // the story's friends, drawn so they match the storybook pages
-  pip: '<path d="M7 15 L16 1.5 L25 15 Z" fill="#2f8a5a"/><path d="M16 1.5 L25 15 H19 Z" fill="#237049"/><circle cx="16" cy="2.4" r="2.4" fill="#fff3e0"/>'
-    + '<path d="M5.5 17 L2 13.5 L7.5 16Z M26.5 17 L30 13.5 L24.5 16Z" fill="#f1b98f"/>'
-    + '<circle cx="16" cy="19.5" r="9.5" fill="#f6c9a2"/><rect x="6" y="13.2" width="20" height="4.2" rx="2.1" fill="#c8423c"/>'
+  // (the head first, then the pointy hat sitting on top of it, so the whole hat shows)
+  pip: '<path d="M5.5 18 L1.5 14 L7.5 16.5Z M26.5 18 L30.5 14 L24.5 16.5Z" fill="#f1b98f"/>'
+    + '<circle cx="16" cy="20.5" r="9" fill="#f6c9a2"/>'
+    + '<path d="M7.5 14.5 Q11 7 16 3.2 Q21 7 24.5 14.5 Z" fill="#2f8a5a"/><path d="M16 3.2 Q21 7 24.5 14.5 H18.5 Q18 8 16 3.2 Z" fill="#237049"/>'
+    + '<circle cx="16" cy="3.4" r="2.6" fill="#fff" stroke="#d6bf94" stroke-width=".7"/><rect x="6" y="13.2" width="20" height="4.2" rx="2.1" fill="#c8423c"/>'
     + '<circle cx="12.4" cy="19.6" r="1.4" fill="#2a1d1a"/><circle cx="19.6" cy="19.6" r="1.4" fill="#2a1d1a"/>'
     + '<circle cx="10.4" cy="22.8" r="1.9" fill="#ef8f86" opacity=".7"/><circle cx="21.6" cy="22.8" r="1.9" fill="#ef8f86" opacity=".7"/>'
     + '<path d="M13 23.6 Q16 26.4 19 23.6" fill="none" stroke="#2a1d1a" stroke-width="1.4" stroke-linecap="round"/>',
