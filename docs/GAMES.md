@@ -71,6 +71,28 @@ safe to schedule things in `setup`.
 
 Every tap should make a sound and a visual, even a miss.
 
+### Playing together: `api.family`
+
+The game is for a family far apart, so use the family wherever it fits.
+
+| | |
+|---|---|
+| `api.family.members` | everyone else: `{ id, name, face, hat, color, online, playingNow, score, opened, npc }`. `playingNow` = playing this same door right now (with live `score`); `opened` = already opened today's present. Without a family these are stand-in characters (`npc: true`), so there are always faces. |
+| `api.family.real` | true when the members are real relatives |
+| `api.family.me` | my own character |
+| `api.family.avatar(member, size)` | a round face element (with their hat and colour) to put in your scene |
+| `api.family.onCheer((member, emoji) => {})` | a relative sent a cheer during the round |
+| `api.family.onPresence(members => {})` | someone came online, started this door, or their live score changed |
+| `api.family.playingNow`, `api.family.openedCount` | shortcuts |
+
+Ideas: relatives' faces as the elves that peek out, the snowmen you hit, the
+birds at the feeder or the windows that light up; a **cheer drops a bonus item
+carrying that relative's face** (Snow Globe does this: a big star with their
+face, worth 3 points and a goal step); a relative who is playing the same door
+right now skates or flies alongside; a "family row" of everyone who already
+opened today's present cheering at the finish. Test cheers in `/dev.html`:
+stand-in relatives send one every 7 seconds.
+
 The engine already handles the timer bar, the goal meter, the score, the
 countdown, the family crowd under the stage (they jump when you score and show
 live cheers from relatives), music volume, the result screen, saving and the
