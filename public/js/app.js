@@ -63,14 +63,41 @@ function renderCalendar() {
 
   const wrap = h('div', { class: 'calendar-wrap' });
   wrap.append(familyStrip());
+  const next = store.nextDoor();
   const sleeps = store.sleepsUntilStart();
-  if (sleeps > 0) {
+  if (next && next.at - store.now() < 36 * 3600000) wrap.append(nextDoorClock(next));
+  else if (sleeps > 0) {
     wrap.append(h('div', { class: 'countdown' }, h('span', { class: 'emoji' }, '🌙'), String(sleeps), h('span', { class: 'emoji' }, '💤')));
   }
   wrap.append(grid, h('div', { class: 'footer-links' }, h('a', { href: '#', onclick: e => { e.preventDefault(); showCredits(); } }, 'credits')));
 
   app.replaceChildren(h('div', { class: 'screen' }, top, wrap));
   renderDevBar();
+}
+
+/** "🎁 9  ⏳ 2:14:05": time until the next door opens (18:00 CET). Redraws the calendar when it opens. */
+let clockTimer = null;
+function nextDoorClock(next) {
+  const time = h('span', { class: 'clock' });
+  const el = h('div', { class: 'countdown next-door', 'aria-label': 'Next door' },
+    h('span', { class: 'emoji' }, '🎁'), String(next.day), h('span', { class: 'emoji' }, '⏳'), time);
+  let started = false;
+  const tick = () => {
+    const ms = next.at - store.now();
+    if (ms <= 0 || (started && !el.isConnected)) {
+      clearInterval(clockTimer);
+      if (ms <= 0) { loadGames([next.day]).then(() => refreshCalendar()); refreshCalendar(); }
+      return;
+    }
+    const sec = Math.floor(ms / 1000);
+    const hh = Math.floor(sec / 3600), mm = Math.floor(sec / 60) % 60, ss = sec % 60;
+    time.textContent = `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  };
+  clearInterval(clockTimer);
+  tick();
+  started = true;
+  clockTimer = setInterval(tick, 1000);
+  return el;
 }
 
 function refreshCalendar() {

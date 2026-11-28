@@ -8,8 +8,8 @@
 //   GET  /api/top                      global top players this season
 //   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
 //
-// Scores only count when the round is played on the game's own day in the
-// player's local time zone; the server checks this, not just the browser.
+// Scores only count while the game's door is the newest one: from 18:00 CET on
+// its day until the next door opens. The server checks this, not just the browser.
 
 import { DurableObject } from 'cloudflare:workers';
 
@@ -42,11 +42,10 @@ function cleanText(s, max) {
   return String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 }
 
-/** Local date of the player, from their UTC offset in minutes (east positive). */
-function localDate(tz) {
-  const off = Math.max(-720, Math.min(840, Number(tz) || 0));
-  return new Date(Date.now() + off * 60000);
-}
+// Door N opens on December N at 18:00 CET (17:00 UTC) for everyone, and its
+// rounds count for 24 hours, until the next door opens.
+const DAY_MS = 86400000;
+const doorOpens = (season, day) => Date.UTC(season, 11, day, 17);
 
 function seasonOf(d) {
   return d.getUTCMonth() <= 1 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
@@ -144,9 +143,10 @@ async function handleApi(req, env, url) {
     const day = Math.floor(Number(body.day));
     const points = Math.max(0, Math.min(MAX_POINTS, Math.floor(Number(body.points) || 0)));
     if (!(day >= 1 && day <= DAYS)) return bad('bad day');
-    const local = localDate(body.tz);
-    const counted = local.getUTCMonth() === 11 && local.getUTCDate() === day;
-    const season = seasonOf(local);
+    const nowUtc = Date.now();
+    const season = seasonOf(new Date(nowUtc));
+    const opens = doorOpens(season, day);
+    const counted = nowUtc >= opens && nowUtc < opens + DAY_MS;
     const done = body.done ? 1 : 0;
     let best = null, isDone = false;
     if (counted) {

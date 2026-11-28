@@ -1,9 +1,11 @@
 // Local persistence, players, scores and the calendar clock.
 //
 // Rules:
-//  - Door N opens on December N (player's local date).
-//  - A round "counts" only when it is played on its own day. The best counted
-//    round of that day is kept (not the sum).
+//  - Door N opens on December N at 18:00 CET (17:00 UTC), the same moment for
+//    the whole family wherever they live.
+//  - A round "counts" while its door is the newest one: from 18:00 CET on its
+//    day until the next door opens 24 hours later. The best counted round is
+//    kept (not the sum). The server checks this too.
 //  - Replays on later days are "just for fun": we remember the best fun score
 //    but it never adds to the total.
 
@@ -49,36 +51,50 @@ export function seasonYear(d = now()) {
   return d.getMonth() <= 1 ? d.getFullYear() - 1 : d.getFullYear();
 }
 
+const OPEN_UTC_HOUR = 17;          // 18:00 CET (December has no summer time)
+const DAY_MS = 86400000;
+
+/** When door `day` opens: December `day`, 18:00 CET. */
 export function releaseDate(day, d = now()) {
-  return new Date(seasonYear(d), 11, day);
+  return new Date(Date.UTC(seasonYear(d), 11, day, OPEN_UTC_HOUR));
 }
 
 export function isUnlocked(day, d = now()) {
   return d >= releaseDate(day, d);
 }
 
+/** True while door `day` is the newest one (its 24 hours, from 18:00 CET). */
 export function isScoringDay(day, d = now()) {
-  const r = releaseDate(day, d);
-  return d.getFullYear() === r.getFullYear() && d.getMonth() === 11 && d.getDate() === day;
+  const r = releaseDate(day, d).getTime();
+  return d.getTime() >= r && d.getTime() < r + DAY_MS;
 }
 
-/** Today's door number (1..24) or null. */
+/** The newest open door (1..24) whose 24 hours are running, or null. */
 export function todayDoor(d = now()) {
-  if (d.getMonth() !== 11 || d.getDate() > DAYS) return null;
-  if (d.getFullYear() !== seasonYear(d)) return null;
-  return d.getDate();
+  for (let day = DAYS; day >= 1; day--) if (isScoringDay(day, d)) return day;
+  return null;
 }
 
-/** Sleeps until December 1st (0 once December has started). */
+/** The next door to open and when, or null after door 24. */
+export function nextDoor(d = now()) {
+  for (let day = 1; day <= DAYS; day++) {
+    const at = releaseDate(day, d);
+    if (d < at) return { day, at };
+  }
+  return null;
+}
+
+/** Sleeps until door 1 (0 once it is open). */
 export function sleepsUntilStart(d = now()) {
   const start = releaseDate(1, d);
   if (d >= start) return 0;
+  const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
   const today = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  return Math.round((start - today) / 86400000);
+  return Math.max(1, Math.round((startDay - today) / DAY_MS));
 }
 
 export function seasonOver(d = now()) {
-  return d >= new Date(seasonYear(d), 11, DAYS + 1);
+  return d.getTime() >= releaseDate(DAYS, d).getTime() + DAY_MS;
 }
 
 // ---------------- player ----------------

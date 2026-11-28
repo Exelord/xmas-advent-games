@@ -372,3 +372,4 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @keyframes aurora { from { transform: translateX(-4%) skewX(-6deg); } to { transform: translateX(4%) skewX(6deg); } }
 @keyframes snowfall { from { transform: translateY(-20px); } to { transform: translateY(160px); } }
 @keyframes sway { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+.next-door .clock { font-variant-numeric: tabular-nums; min-width: 4.4em; text-align: left; }
