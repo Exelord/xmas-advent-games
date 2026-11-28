@@ -135,9 +135,10 @@ function snowTrail(today) {
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
           h('div', { class: 'scene' }, icon('flake')),
           h('p', {}, t('storyLater', { n: day })));
-    // a little pine or two by the path
-    const deco = h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailPines(day));
-    stop.append(spot, chapter, deco);
+        // a few pines by the path, not at every stop, so the snow can breathe
+    const deco = day % 3 === 0 ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailPines(day)) : null;
+    stop.append(spot, chapter);
+    if (deco) stop.append(deco);
     trail.append(stop);
   }
   // the big tree waiting at the end of the trail
