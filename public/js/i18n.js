@@ -1,4 +1,4 @@
-// Languages. English and Polish. The first visit follows the browser language;
+// Languages: English, Polish and Romanian. The first visit follows the browser language;
 // tapping the language button switches and remembers the choice on this device.
 //
 //   t('key')                 -> text in the current language
@@ -6,7 +6,7 @@
 //   gameTitle(day, game)     -> the game's name in the current language
 
 const KEY = 'xmas-advent:lang';
-export const LANGS = ['en', 'pl'];
+export const LANGS = ['en', 'pl', 'ro'];
 
 const TEXT = {
   en: {
@@ -328,6 +328,161 @@ const TEXT = {
     wShareText: '24 małe świąteczne gry, w które cała rodzina gra razem w Adwencie. Nowe drzwiczki co wieczór o 18:00 🎄',
     wCopied: 'Skopiowano link 📋',
   },
+  ro: {
+    appTitle: 'Jocuri de Advent',
+    calendarTitle: 'ADVENT',
+    langName: 'Română',
+    langSwitch: 'Limba',
+    sound: 'Sunet',
+    myCharacter: 'Personajul meu',
+    presentsTree: 'Cadouri și bradul familiei',
+    day: 'Ziua {n}',
+    credits: 'despre joc',
+    sleeps: 'Câte nopți până la prima ușiță',
+    family: 'Familia',
+    inviteFamily: 'Invită familia',
+    close: 'Închide',
+    startFamily: 'Creează o familie',
+    joinCode: 'Intră cu un cod',
+    playAlone: 'deocamdată joc singur',
+    familyNamePh: 'numele familiei (opțional)',
+    create: 'Creează',
+    back: 'Înapoi',
+    join: 'Intră',
+    notNow: 'Nu acum',
+    joinFamily: 'Intră în familie',
+    codeNotFound: 'Nu am găsit nicio familie cu acest cod.',
+    offline: 'Nu ne-am putut conecta la familie. Verifică internetul și încearcă din nou.',
+    ok: 'OK',
+    shareText: 'Hai să ne jucăm împreună în calendarul de Advent al familiei! 🎄',
+    inviteText: 'Trimite acest link familiei. Oricine îl deschide intră în calendarul familiei voastre.',
+    shareLink: 'Trimite linkul',
+    done: 'Gata',
+    home: 'Înapoi la calendar',
+    watchLive: 'Privește în direct',
+    treeTitle: 'Bradul familiei de azi',
+    nudge: 'Sună din clopoțel',
+    nudgeText: 'Bună, {name}! Hai să joci cu noi jocul de azi din calendarul de Advent: {icon} {game} 🎄',
+    shareWhatsApp: 'Trimite pe WhatsApp',
+    shareSms: 'Trimite un SMS',
+    cheer: 'Încurajează',
+    start: 'Start',
+    goal: 'Țintă',
+    playAgain: 'Mai joacă o dată',
+    grandTotal: 'Totalul',
+    presentOpened: 'cadou deschis!',
+    alreadyOpen: 'deja deschis',
+    justForFun: 'doar de distracție',
+    soClose: 'aproape, mai încearcă o dată!',
+    wholeWorld: 'toată lumea',
+    surpriseMe: 'Surprinde-mă',
+    yourName: 'numele tău',
+    creditsTitle: 'Despre joc',
+    credits1: 'Jocurile, codul și sunetele sunt originale și au fost făcute special pentru acest calendar. Toate efectele sonore sunt create pe loc în browser.',
+    credits2: 'Muzica din meniu: „Jingle Bells” de James Lord Pierpont (1857), domeniu public, cântată de un mic sintetizator încorporat.',
+    credits3: 'Imaginile sunt emoji-urile dispozitivului tău.',
+    credits4: 'Scorurile tale sunt salvate în acest browser. Când faci parte dintr-o familie, personajul tău și scorurile care contează sunt văzute de familie și în clasamentul mondial.',
+    leaveFamily: 'ieși din familia {code}',
+    thanks: 'Mulțumesc',
+    previewTitle: 'Previzualizare',
+    previewIntro: 'Modul de previzualizare te lasă să testezi zilele viitoare. Scorurile de test sunt ținute separat și nu ajung nicăieri.',
+    previewWrong: 'Nu chiar. Mai încearcă o dată.',
+    passphrase: 'parolă',
+    cancel: 'Renunță',
+    unlock: 'Deblochează',
+    pretendDate: 'Data de probă',
+    realDate: 'data reală',
+    nov30: '30 nov',
+    dec: '{n} dec',
+    clearTest: 'șterge datele de test',
+    exit: 'ieși',
+    friend: 'Prieten',
+    nextDoor: 'Ușița următoare',
+    imNew: 'Sunt nou aici',
+    alreadyPlay: 'Joc deja pe alt dispozitiv',
+    tryAgain: 'Încearcă din nou',
+    yourPin: 'PIN-ul tău: {pin}. Împreună cu codul familiei {code} te ajută să fii din nou tu pe alt dispozitiv.',
+    setPinLink: 'alege un PIN ca să joci pe alt dispozitiv',
+    addFamily: 'joacă și în altă familie',
+    addFamilyNote: '(acolo vei avea un profil separat)',
+    familyChip: 'Familia {code}',
+    yourFamily: 'Familia ta',
+    storyLater: 'Povestea continuă când se deschide ușița {n}',
+    readAloud: 'Citește-mi',
+    leaveAsk: 'Ieși din familia {code}? Personajul, cadourile și punctele tale de acolo vor fi șterse. Dacă revii mai târziu, o iei de la capăt.',
+    editCharacter: 'Personajul meu',
+    changePin: 'Schimbă PIN-ul',
+    latePoints: 'punctele contează, cadoul a fost ieri',
+    profileStep: 'profilul tău, pasul {n} din 2',
+    startOver: 'ia-o de la capăt',
+    logOut: 'deconectează-te',
+    delete: 'Șterge',
+    pinPick: 'Alege un PIN din 4 cifre. Cu el poți fi din nou tu pe alt telefon sau tabletă.',
+    later: 'mai târziu',
+    pinAgain: 'Încă o dată, același PIN.',
+    pinSaved: 'PIN-ul tău este {pin}. Păstrează-l într-un loc sigur. Îl poți vedea din nou atingând fețișoara ta.',
+    pinType: 'Scrie PIN-ul tău.',
+    pinTooMany: 'Prea multe încercări. Așteaptă 15 minute și încearcă din nou.',
+    pinNone: 'Acest jucător nu are încă PIN. Alege-l întâi pe dispozitivul lui vechi.',
+    pinWrong: 'PIN-ul nu e bun. Mai încearcă o dată.',
+    serverDown: 'Nu ne-am putut conecta la familie.',
+    whichOne: 'Care dintre ei ești tu?',
+    stay: 'rămâi',
+    noPinWarn: 'Nu ai încă un PIN. Fără el nu poți reveni ca tine. Alegi un PIN mai întâi?',
+    setPin: 'Alege un PIN',
+    logOutAnyway: 'Deconectează-te oricum',
+    logOutAsk: 'Te deconectezi de pe acest dispozitiv? Ca să revii, folosește codul familiei {code} și PIN-ul tău.',
+    logOutAskSolo: 'Te deconectezi de pe acest dispozitiv? Personajul și scorurile tale de aici vor fi uitate.',
+    resetAsk: 'O iei de la capăt? Toate cadourile 🎁 și punctele ⭐ vor fi șterse. Personajul rămâne.',
+    keepProgress: 'Păstrez ce am',
+    pinConfirm: 'Scrie PIN-ul ca să confirmi.',
+    tabWho: 'Cine',
+    tabLook: 'Păr și piele',
+    tabFace: 'Fețișoară',
+    tabHat: 'Căciulă',
+    tabScarf: 'Fular și culoare',
+    lookTaken: '{name} arată deja așa. Alege altceva!',
+    // ecranul de bun venit (pentru cine nu e încă într-o familie)
+    wKicker: 'O aventură de Advent în familie',
+    wTitle: '24 de ușițe până la Crăciun',
+    wLead: 'În acest Advent, hai să ne jucăm împreună, chiar și de departe.',
+    wStart: 'Creează-ți familia ✨',
+    wJoinCode: 'Am un cod de familie',
+    wInvited: 'Ești invitat în familie',
+    wJoin: 'Intră în familie ✨',
+    wFirstDoor: 'Prima ușiță se deschide pe <b>1 decembrie la {time}</b>',
+    wFirstDoorSoon: 'Prima ușiță se deschide <b>peste {n} zile</b>, la {time}',
+    wFirstDoorTomorrow: 'Prima ușiță se deschide <b>mâine la {time}</b>',
+    wFirstDoorToday: 'Prima ușiță se deschide <b>azi la {time}</b>',
+    wDoorOpen: '<b>Ușița {n} e deschisă acum.</b> Câte una nouă în fiecare seară la {time}',
+    wOver: '<b>Crăciun fericit!</b> Ne vedem în Adventul următor',
+    wStoryTitle: 'O poveste mică, ușiță cu ușiță',
+    wStory: 'Într-o noapte cu zăpadă, o steluță mică a căzut din cer. În fiecare seară se deschide o ușiță nouă, cu un joc scurt și următorul capitol din drumul spre bradul cel mare, unde Steluța vrea să strălucească în Ajunul Crăciunului.',
+    wPip: 'Ghiță', wPipWho: 'un spiriduș mic și curajos',
+    wMoss: 'Moțu', wMossWho: 'un ren bun și mereu flămând',
+    wSpark: 'Steluța', wSparkWho: 'o steluță căzută din cer',
+    wForTitle: 'Pentru toți, de la 2 la 60+ ani',
+    wForText: 'Jocurile sunt scurte și ușoare, așa că un copil mic și un bunic pot juca exact același joc.',
+    wForQuote: 'Dar nu asta contează. Contează să fim împreună, să facem lucruri împreună și să ne atingem țintele împreună.',
+    wForMore: 'Adunați toată familia, jucați în același timp, încurajați-vă unii pe alții și descoperiți împreună ce se ascunde după fiecare ușiță nouă, numărând zilele până la Crăciun.',
+    wHowTitle: 'Cum funcționează',
+    wStep1: 'Creează-ți familia', wStep1Text: 'Dă-i familiei un nume și fă-ți propriul personaj.',
+    wStep2: 'Trimite codul familiei', wStep2Text: 'Trimite linkul bunicilor, verișorilor, mătușilor și unchilor. Îl deschid și intră.',
+    wStep3: 'Deschideți o ușiță în fiecare seară', wStep3Text: 'Din 1 decembrie, la 18:00, vă așteaptă un joc nou. Jucați, încurajați și vedeți cine mai vine în seara asta.',
+    wWhyTitle: 'De ce te simți ca și cum ați fi împreună',
+    wF1: 'Vă vedeți în direct', wF1Text: 'Vezi cine joacă chiar acum, urmărește-i runda și trimite-i aplauze. Bunicilor le place la nebunie.',
+    wF2: 'Familia ta în jocuri', wF2Text: 'Fețele celor dragi apar în jocuri, așa că jucați cu ei, nu doar unul lângă altul.',
+    wF3: 'Un brad al familiei care se aprinde', wF3Text: 'În fiecare seară se aprinde câte un beculeț pentru fiecare care a jucat. Când a jucat toată familia, strălucește steaua.',
+    wF4: 'Mici aduceri aminte', wF4Text: 'Cineva n-a jucat încă? Sună-l dintr-un clopoțel sau trimite-i un mesaj pe WhatsApp.',
+    wF5: 'Cadouri de deschis', wF5Text: 'Atinge ținta unui joc chiar în seara lui și deschizi un cadou. Cine deschide cele mai multe până în Ajun?',
+    wF6: 'Un colind pentru fiecare ușiță', wF6Text: 'Fiecare seară are colindul ei. Totul merge în română, poloneză și engleză.',
+    wPrivacy: 'Fără conturi, fără e-mailuri, fără reclame.',
+    wPrivacyText: 'Doar un cod de familie și un PIN din 4 cifre. Merge în browser pe orice telefon, tabletă sau calculator, fără nimic de instalat.',
+    wFinal: 'Ne vedem după prima ușiță',
+    wShare: 'Trimite asta unui prieten',
+    wShareText: '24 de jocuri mici de Crăciun de jucat împreună cu familia în acest Advent. O ușiță nouă în fiecare seară la 18:00 🎄',
+    wCopied: 'Link copiat 📋',
+  },
 };
 
 // Default names for each character face (used until a player types a name).
@@ -342,6 +497,11 @@ const FACE_NAMES = {
     '🐶': 'Piesek', '🦉': 'Sówka', '🐸': 'Żabka', '🐼': 'Panda', '🐯': 'Tygrysek', '🐨': 'Koala', '🐷': 'Świnka', '🐵': 'Małpeczka',
     '🍪': 'Pierniczek', '🐭': 'Myszka',
   },
+  ro: {
+    '🦌': 'Renuț', '🐧': 'Pinguinel', '🧝': 'Spiridușel', '⛄': 'Omuleț de Zăpadă', '🐻‍❄️': 'Ursuleț Polar', '🦊': 'Vulpița', '🐰': 'Iepuraș', '🐱': 'Pisicuța',
+    '🐶': 'Cățeluș', '🦉': 'Bufnița', '🐸': 'Broscuța', '🐼': 'Panda', '🐯': 'Tigruț', '🐨': 'Koala', '🐷': 'Purceluș', '🐵': 'Maimuțica',
+    '🍪': 'Turtă Dulce', '🐭': 'Șoricel',
+  },
 };
 
 // Game names by day. The game files keep their English `title`; this is the
@@ -354,6 +514,14 @@ const GAME_TITLES = {
     13: 'Malowanie zorzy', 14: 'Łap śnieżynki', 15: 'Skoki saniami', 16: 'Pingwinia ślizgawka',
     17: 'Pary rękawiczek', 18: 'Wieża z kakao', 19: 'Sortowanie bombek', 20: 'Rzut śnieżką',
     21: 'Na łyżwach', 22: 'Warsztat zabawek', 23: 'Prezenty do komina', 24: 'Wigilijny lot',
+  },
+  ro: {
+    1: 'Globul cu zăpadă', 2: 'Globulețe pocnitoare', 3: 'Aprinde bradul', 4: 'Fă un om de zăpadă',
+    5: 'Hrănește renii', 6: 'Ce e în cadou?', 7: 'Fursecuri glazurate', 8: 'Orchestra de clopoței',
+    9: 'Cucu, spiridușule!', 10: 'Căsuța de turtă dulce', 11: 'Harta stelelor', 12: 'Căsuța păsărelelor',
+    13: 'Pictăm aurora', 14: 'Prinde fulgii', 15: 'Sărituri cu sania', 16: 'Pinguinii pe gheață',
+    17: 'Perechi de mănuși', 18: 'Turnul de cacao', 19: 'Sortăm globurile', 20: 'Bulgăreala',
+    21: 'Pe patine', 22: 'Atelierul de jucării', 23: 'Cadouri pe horn', 24: 'Zborul din Ajun',
   },
 };
 
@@ -371,6 +539,15 @@ function detect() {
   }
   return 'en';
 }
+
+const DESCRIPTION = {
+  en: 'A Christmas advent calendar of 24 little games for everyone from 2 to 99.',
+  pl: 'Świąteczny kalendarz adwentowy z 24 małymi grami dla każdego, od 2 do 99 lat.',
+  ro: 'Un calendar de Advent cu 24 de jocuri mici de Crăciun, pentru toată lumea, de la 2 la 99 de ani.',
+};
+
+/** Speech voice locale for reading the story aloud. */
+export const SPEECH = { en: 'en-GB', pl: 'pl-PL', ro: 'ro-RO' };
 
 let current = detect();
 const listeners = new Set();
@@ -420,12 +597,35 @@ export function nextLang() {
   return { code: l, label: l.toUpperCase(), name: TEXT[l].langName };
 }
 
+/**
+ * A row of language buttons (English · Polski · Română), the current one marked.
+ * onPick(lang) runs after switching.
+ */
+export function langPicker(onPick, cls = '') {
+  const row = document.createElement('div');
+  row.className = 'lang-picker ' + cls;
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', TEXT[current].langSwitch);
+  const paint = () => {
+    row.replaceChildren(...LANGS.map(l => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.lang = l;
+      b.className = 'lang-opt' + (l === current ? ' on' : '');
+      b.textContent = TEXT[l].langName;
+      b.setAttribute('aria-pressed', String(l === current));
+      b.addEventListener('click', e => { e.stopPropagation(); setLang(l); paint(); onPick?.(l); });
+      return b;
+    }));
+  };
+  paint();
+  return row;
+}
+
 function applyDocument() {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = current;
   document.title = TEXT[current].appTitle;
   const desc = document.querySelector('meta[name="description"]');
-  if (desc) desc.content = current === 'pl'
-    ? 'Świąteczny kalendarz adwentowy z 24 małymi grami dla każdego, od 2 do 99 lat.'
-    : 'A Christmas advent calendar of 24 little games for everyone from 2 to 99.';
+  if (desc) desc.content = DESCRIPTION[current] || DESCRIPTION.en;
 }
