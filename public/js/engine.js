@@ -1,0 +1,248 @@
+// The shared game shell: top bar, 45 second timer, score, sprites with
+// forgiving tap detection, tap hints, countdown and the round clock.
+//
+// A game is a module exporting:
+//   { title, icon, stars: [one, two, three], duration?, setup(api) }
+// setup(api) draws the scene and registers loops/timers. Loops and timers run
+// on the game clock, which only ticks during the round (not during the
+// countdown), so setup can safely schedule things.
+
+import { h, sparkle, ripple, floatText } from './fx.js';
+import { sfx } from './audio.js';
+
+const SLOP = 28; // extra px around every target: near misses count
+
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, footer, badge }) {
+  const duration = (game.duration ?? 45) * 1000;
+
+  const timerFill = h('i');
+  const scoreNum = h('span', {}, '0');
+  const scorePill = h('div', { class: 'pill score-pill' }, h('span', { class: 'emoji' }, '⭐'), scoreNum);
+  const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': 'Home', onclick: () => quit() }, '🏠');
+  const top = h('div', { class: 'game-top' }, homeBtn, h('div', { class: 'timer' }, timerFill), badge || null, scorePill);
+  const stage = h('div', { class: 'stage' });
+  if (game.background) stage.style.background = game.background;
+  stageHost.replaceChildren(top, stage);
+  if (footer) stageHost.append(footer);
+
+  let W = 0, H = 0;
+  const measure = () => { const r = stage.getBoundingClientRect(); W = r.width; H = r.height; };
+  measure();
+
+  const sprites = new Set();
+  const loops = [];
+  const timers = [];
+  const missHandlers = [];
+  const tapHandlers = [];
+  const endHandlers = [];
+  let score = 0;
+  let clock = 0; // ms of game time
+  let running = false;
+  let finished = false;
+  let raf = 0;
+  let last = 0;
+  let hand = null;
+  let handTarget = null;
+  let hintUntil = 0;
+
+  class Sprite {
+    constructor({ emoji = '', html = null, size = 64, x = 0, y = 0, r = null, tap = null, z = 1, cls = '' }) {
+      this.el = h('div', { class: 'sprite emoji ' + cls });
+      if (html != null) this.el.innerHTML = html; else this.el.textContent = emoji;
+      this.size = size;
+      this.el.style.fontSize = size + 'px';
+      this.el.style.width = this.el.style.height = size + 'px';
+      this.el.style.display = 'grid';
+      this.el.style.placeItems = 'center';
+      this.el.style.zIndex = z;
+      this.x = x; this.y = y; this.scale = 1; this.rot = 0; this.opacity = 1;
+      this.r = r ?? size / 2;
+      this.tap = tap;
+      this.alive = true;
+      this.data = {};
+      stage.append(this.el);
+      sprites.add(this);
+      this.render();
+    }
+    set(emoji) { this.el.textContent = emoji; return this; }
+    render() {
+      const s = this.size;
+      this.el.style.transform = `translate(${this.x - s / 2}px, ${this.y - s / 2}px) rotate(${this.rot}rad) scale(${this.scale})`;
+      if (this.el.style.opacity !== String(this.opacity)) this.el.style.opacity = this.opacity;
+    }
+    remove() {
+      this.alive = false;
+      sprites.delete(this);
+      this.el.remove();
+      if (handTarget === this) hideHand();
+    }
+  }
+
+  function hideHand() {
+    hand?.remove();
+    hand = null;
+    handTarget = null;
+  }
+
+  const api = {
+    stage,
+    get W() { return W; },
+    get H() { return H; },
+    get score() { return score; },
+    get time() { return clock / 1000; },
+    get timeLeft() { return Math.max(0, (duration - clock) / 1000); },
+    /** 0 at the start of the round, 1 at the end */
+    get progress() { return Math.min(1, clock / duration); },
+    get running() { return running; },
+    sfx,
+    sprite(opts) { return new Sprite(opts); },
+    /** every frame: fn(dtSeconds) */
+    loop(fn) { loops.push(fn); },
+    after(ms, fn) { timers.push({ at: clock + ms, fn }); },
+    every(ms, fn, firstDelay = ms) {
+      const t = { at: clock + firstDelay, fn: () => { fn(); t.at = clock + (typeof ms === 'function' ? ms() : ms); timers.push(t); } };
+      timers.push(t);
+    },
+    addPoints(n, x, y, color) {
+      if (!running || n <= 0) return;
+      score += n;
+      scoreNum.textContent = score;
+      onPoints?.(n);
+      scorePill.classList.remove('bump');
+      void scorePill.offsetWidth;
+      scorePill.classList.add('bump');
+      if (x != null) {
+        floatText(stage, x, y, '+' + n, color);
+        sparkle(stage, x, y, n >= 5 ? 18 : 10);
+      }
+    },
+    sparkle: (x, y, n, c) => sparkle(stage, x, y, n, c),
+    ripple: (x, y) => ripple(stage, x, y),
+    float: (x, y, t, c) => floatText(stage, x, y, t, c),
+    /** Called on a tap that hit no target. Default: ripple + soft sound. */
+    onMiss(fn) { missHandlers.push(fn); },
+    /** Called on every tap before target detection; return true to consume it. */
+    onTap(fn) { tapHandlers.push(fn); },
+    onEnd(fn) { endHandlers.push(fn); },
+    /** Show the looping hand over a sprite (or point) until the first hit. */
+    hint(target) {
+      hideHand();
+      hand = h('div', { class: 'hand emoji' }, '👆');
+      stage.append(hand);
+      handTarget = target;
+      hintUntil = clock + 7000;
+      placeHand();
+    },
+    hideHint: hideHand,
+    sprites() { return [...sprites]; },
+  };
+
+  function placeHand() {
+    if (!hand || !handTarget) return;
+    if (handTarget.alive === false) { hideHand(); return; }
+    hand.style.left = handTarget.x + 'px';
+    hand.style.top = handTarget.y + 'px';
+  }
+
+  function pointerDown(e) {
+    if (!running) return;
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return; }
+    let best = null, bestScore = Infinity;
+    for (const s of sprites) {
+      if (!s.tap || !s.alive) continue;
+      const d = Math.hypot(s.x - x, s.y - y);
+      const reach = s.r * s.scale + SLOP;
+      if (d <= reach) {
+        const sc = d / reach;
+        if (sc < bestScore) { bestScore = sc; best = s; }
+      }
+    }
+    if (best) {
+      hideHand();
+      best.tap(best, x, y);
+    } else {
+      if (missHandlers.length) missHandlers.forEach(fn => fn(x, y));
+      else { ripple(stage, x, y); sfx.tap(); }
+    }
+  }
+  stage.addEventListener('pointerdown', pointerDown);
+  const onResize = () => measure();
+  addEventListener('resize', onResize);
+
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    if (running) {
+      clock += dt * 1000;
+      // timers
+      for (let i = timers.length - 1; i >= 0; i--) {
+        if (timers[i].at <= clock) { const tm = timers.splice(i, 1)[0]; tm.fn(); }
+      }
+      for (const fn of loops) fn(dt);
+      timerFill.style.transform = `scaleX(${1 - api.progress})`;
+      if (hand && clock > hintUntil) hideHand();
+      if (clock >= duration) finish();
+    }
+    for (const s of sprites) s.render();
+    placeHand();
+    if (!finished) raf = requestAnimationFrame(frame);
+  }
+
+  function cleanup() {
+    cancelAnimationFrame(raf);
+    stage.removeEventListener('pointerdown', pointerDown);
+    removeEventListener('resize', onResize);
+  }
+
+  function finish() {
+    if (finished) return;
+    running = false;
+    finished = true;
+    endHandlers.forEach(fn => fn());
+    cleanup();
+    sfx.win();
+    onFinish(score);
+  }
+
+  function quit() {
+    finished = true;
+    running = false;
+    cleanup();
+    onQuit();
+  }
+
+  // Build the scene, then show the start button and countdown.
+  game.setup(api);
+  last = performance.now();
+  raf = requestAnimationFrame(frame);
+
+  const go = h('div', { class: 'countdown-big' },
+    h('button', { class: 'big-btn pulse emoji', 'aria-label': 'Start', style: { pointerEvents: 'auto' }, onclick: start }, '▶️'));
+  stage.append(go);
+
+  function start(e) {
+    e?.stopPropagation();
+    go.replaceChildren();
+    let n = 3;
+    const step = () => {
+      if (finished) return;
+      if (n === 0) {
+        go.remove();
+        sfx.go();
+        running = true;
+        return;
+      }
+      sfx.count();
+      go.replaceChildren(h('span', {}, n));
+      n--;
+      setTimeout(step, 700);
+    };
+    step();
+  }
+
+  return { quit };
+}

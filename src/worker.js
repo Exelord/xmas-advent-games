@@ -1,0 +1,306 @@
+// Cloudflare Worker: serves the site (static assets) and the family API.
+//
+//   POST /api/families                 create a family            -> { code, name }
+//   GET  /api/families/:code?player=   family, members, scores, hugs for me
+//   PUT  /api/players/:id              create/update my character (token protects it)
+//   POST /api/scores                   submit a finished round
+//   POST /api/hugs                     leave a hug for someone (works when they are offline)
+//   GET  /api/top                      global top players this season
+//   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
+//
+// Scores only count when the round is played on the game's own day in the
+// player's local time zone; the server checks this, not just the browser.
+
+import { DurableObject } from 'cloudflare:workers';
+
+const DAYS = 24;
+const MAX_POINTS = 1000;
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const FACE_MAX = 16, NAME_MAX = 16;
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status,
+  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+const bad = (msg, status = 400) => json({ error: msg }, status);
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function newCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return [...bytes].map(b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+}
+
+function cleanCode(c) {
+  return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+}
+
+function cleanText(s, max) {
+  return String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+}
+
+/** Local date of the player, from their UTC offset in minutes (east positive). */
+function localDate(tz) {
+  const off = Math.max(-720, Math.min(840, Number(tz) || 0));
+  return new Date(Date.now() + off * 60000);
+}
+
+function seasonOf(d) {
+  return d.getUTCMonth() <= 1 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
+}
+
+async function authPlayer(env, id, token) {
+  if (!id || !token) return null;
+  const p = await env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first();
+  if (!p) return null;
+  if (p.token_hash !== await sha256(token)) return null;
+  return p;
+}
+
+function publicPlayer(p) {
+  return { id: p.id, name: p.name, face: p.face, hat: p.hat, color: p.color };
+}
+
+function room(env, code) {
+  return env.ROOMS.get(env.ROOMS.idFromName(code));
+}
+
+async function tellRoom(env, code, msg) {
+  try {
+    await room(env, code).fetch('https://room/broadcast', { method: 'POST', body: JSON.stringify(msg) });
+  } catch { /* live room is best effort */ }
+}
+
+async function handleApi(req, env, url) {
+  const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
+  const method = req.method;
+
+  // ---- families
+  if (parts[1] === 'families' && parts.length === 2 && method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    const name = cleanText(body.name, 30);
+    for (let i = 0; i < 5; i++) {
+      const code = newCode();
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO families (code, name, created) VALUES (?, ?, ?)').bind(code, name, Date.now()).run();
+      if (r.meta.changes) return json({ code, name });
+    }
+    return bad('could not create family', 500);
+  }
+
+  if (parts[1] === 'families' && parts.length === 3 && method === 'GET') {
+    const code = cleanCode(parts[2]);
+    const fam = await env.DB.prepare('SELECT code, name FROM families WHERE code = ?').bind(code).first();
+    if (!fam) return bad('no such family', 404);
+    const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
+    const me = url.searchParams.get('player');
+    const [members, scores, hugs] = await env.DB.batch([
+      env.DB.prepare('SELECT id, name, face, hat, color, last_seen FROM players WHERE family = ? ORDER BY created').bind(code),
+      env.DB.prepare('SELECT s.player_id, s.day, s.best FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ?').bind(code, season),
+      env.DB.prepare('SELECT from_id, emoji, created FROM hugs WHERE family = ? AND to_id = ? AND created > ? ORDER BY created DESC LIMIT 30').bind(code, me || '', Date.now() - 3 * 86400000),
+    ]);
+    const byPlayer = {};
+    for (const s of scores.results) (byPlayer[s.player_id] ||= {})[s.day] = s.best;
+    return json({ family: fam, season, members: members.results, scores: byPlayer, hugs: hugs.results });
+  }
+
+  // ---- players
+  if (parts[1] === 'players' && parts.length === 3 && method === 'PUT') {
+    const id = cleanText(parts[2], 40);
+    const body = await req.json().catch(() => null);
+    if (!body || !id || !body.token || String(body.token).length < 20) return bad('missing fields');
+    const family = cleanCode(body.family);
+    const fam = await env.DB.prepare('SELECT code FROM families WHERE code = ?').bind(family).first();
+    if (!fam) return bad('no such family', 404);
+    const ch = body.character || {};
+    const row = {
+      name: cleanText(ch.name, NAME_MAX), face: cleanText(ch.face, FACE_MAX) || '🦌',
+      hat: cleanText(ch.hat, FACE_MAX) || 'none', color: cleanText(ch.color, 9) || '#e63946',
+    };
+    const hash = await sha256(body.token);
+    const existing = await env.DB.prepare('SELECT token_hash, family FROM players WHERE id = ?').bind(id).first();
+    const now = Date.now();
+    if (existing) {
+      if (existing.token_hash !== hash) return bad('not yours', 403);
+      await env.DB.prepare('UPDATE players SET family = ?, name = ?, face = ?, hat = ?, color = ?, last_seen = ? WHERE id = ?')
+        .bind(family, row.name, row.face, row.hat, row.color, now, id).run();
+      if (existing.family !== family) await tellRoom(env, existing.family, { type: 'members' });
+    } else {
+      await env.DB.prepare('INSERT INTO players (id, family, token_hash, name, face, hat, color, created, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, family, hash, row.name, row.face, row.hat, row.color, now, now).run();
+    }
+    await tellRoom(env, family, { type: 'members' });
+    return json({ ok: true, player: { id, ...row } });
+  }
+
+  // ---- scores
+  if (parts[1] === 'scores' && method === 'POST') {
+    const body = await req.json().catch(() => null);
+    if (!body) return bad('missing body');
+    const p = await authPlayer(env, body.playerId, body.token);
+    if (!p) return bad('unknown player', 403);
+    const day = Math.floor(Number(body.day));
+    const points = Math.max(0, Math.min(MAX_POINTS, Math.floor(Number(body.points) || 0)));
+    if (!(day >= 1 && day <= DAYS)) return bad('bad day');
+    const local = localDate(body.tz);
+    const counted = local.getUTCMonth() === 11 && local.getUTCDate() === day;
+    const season = seasonOf(local);
+    let best = null;
+    if (counted) {
+      await env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, plays, updated) VALUES (?, ?, ?, ?, 1, ?)
+        ON CONFLICT (player_id, season, day) DO UPDATE SET best = MAX(best, excluded.best), plays = plays + 1, updated = excluded.updated`)
+        .bind(p.id, season, day, points, Date.now()).run();
+      best = (await env.DB.prepare('SELECT best FROM scores WHERE player_id = ? AND season = ? AND day = ?').bind(p.id, season, day).first())?.best ?? points;
+    }
+    await env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(Date.now(), p.id).run();
+    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, counted, best });
+    return json({ counted, best, season });
+  }
+
+  // ---- hugs (kept for when the other person comes online)
+  if (parts[1] === 'hugs' && method === 'POST') {
+    const body = await req.json().catch(() => null);
+    if (!body) return bad('missing body');
+    const p = await authPlayer(env, body.playerId, body.token);
+    if (!p) return bad('unknown player', 403);
+    const emoji = cleanText(body.emoji, 8) || '🤗';
+    const to = cleanText(body.to, 40) || null;
+    await env.DB.prepare('INSERT INTO hugs (family, from_id, to_id, emoji, created) VALUES (?, ?, ?, ?, ?)').bind(p.family, p.id, to, emoji, Date.now()).run();
+    return json({ ok: true });
+  }
+
+  // ---- global top
+  if (parts[1] === 'top' && method === 'GET') {
+    const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
+    const top = await env.DB.prepare(`SELECT p.id, p.name, p.face, p.hat, p.color, SUM(s.best) AS total
+      FROM scores s JOIN players p ON p.id = s.player_id WHERE s.season = ? GROUP BY p.id ORDER BY total DESC LIMIT 20`).bind(season).all();
+    return json({ season, top: top.results });
+  }
+
+  // ---- live room
+  if (parts[1] === 'live' && parts.length === 3) {
+    if (req.headers.get('Upgrade') !== 'websocket') return bad('expected websocket', 426);
+    const code = cleanCode(parts[2]);
+    const p = await authPlayer(env, url.searchParams.get('player'), url.searchParams.get('token'));
+    if (!p || p.family !== code) return bad('not in this family', 403);
+    const fwd = new URL('https://room/connect');
+    fwd.searchParams.set('player', p.id);
+    return room(env, code).fetch(fwd, req);
+  }
+
+  return bad('not found', 404);
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/')) {
+      try {
+        return await handleApi(req, env, url);
+      } catch (e) {
+        console.error(e);
+        return bad('server error', 500);
+      }
+    }
+    return env.ASSETS.fetch(req);
+  },
+};
+
+// ---------------------------------------------------------------- live room
+
+/**
+ * One room per family. Everyone online in the family is connected here.
+ * Messages from clients:
+ *   { type: 'status', state: 'calendar' | 'playing' | 'result', day, score }
+ *   { type: 'cheer', to, emoji }
+ * Messages to clients:
+ *   { type: 'presence', online: [{ id, state, day, score }] }
+ *   { type: 'cheer', from, to, emoji }
+ *   { type: 'scored', from, day, points, counted, best }
+ *   { type: 'members' }     (someone joined or changed their character)
+ */
+export class FamilyRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.lastSent = new Map();
+  }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/broadcast') {
+      this.broadcast(await req.text());
+      return new Response('ok');
+    }
+    if (url.pathname === '/connect') {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      const player = url.searchParams.get('player');
+      this.ctx.acceptWebSocket(server, [player]);
+      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, since: Date.now() });
+      this.sendPresence();
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return new Response('not found', { status: 404 });
+  }
+
+  online() {
+    const seen = new Map();
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (!a) continue;
+      const prev = seen.get(a.id);
+      // a player with several tabs: show the most "active" one
+      if (!prev || (a.state === 'playing' && prev.state !== 'playing')) seen.set(a.id, a);
+    }
+    return [...seen.values()].map(({ id, state, day, score }) => ({ id, state, day, score }));
+  }
+
+  sendPresence() {
+    this.broadcast(JSON.stringify({ type: 'presence', online: this.online() }));
+  }
+
+  broadcast(text, exceptWs = null) {
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === exceptWs) continue;
+      try { ws.send(text); } catch { /* closing */ }
+    }
+  }
+
+  async webSocketMessage(ws, raw) {
+    if (typeof raw !== 'string' || raw.length > 500) return;
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    const a = ws.deserializeAttachment();
+    if (!a) return;
+    if (msg.type === 'ping') { ws.send('{"type":"pong"}'); return; }
+    if (msg.type === 'status') {
+      a.state = ['calendar', 'playing', 'result'].includes(msg.state) ? msg.state : 'calendar';
+      a.day = Number.isInteger(msg.day) ? msg.day : null;
+      a.score = Math.max(0, Math.min(MAX_POINTS, Number(msg.score) || 0));
+      ws.serializeAttachment(a);
+      this.sendPresence();
+      return;
+    }
+    if (msg.type === 'cheer') {
+      // a little rate limit so a toddler mashing the button can't flood everyone
+      const now = Date.now();
+      const last = this.lastSent.get(a.id) || 0;
+      if (now - last < 250) return;
+      this.lastSent.set(a.id, now);
+      const emoji = String(msg.emoji || '👏').slice(0, 8);
+      const to = msg.to ? String(msg.to).slice(0, 40) : null;
+      this.broadcast(JSON.stringify({ type: 'cheer', from: a.id, to, emoji }));
+    }
+  }
+
+  async webSocketClose(ws) {
+    try { ws.close(); } catch { /* already closed */ }
+    this.sendPresence();
+  }
+
+  async webSocketError() {
+    this.sendPresence();
+  }
+}

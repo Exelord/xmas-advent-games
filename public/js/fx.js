@@ -1,0 +1,129 @@
+// Small DOM and visual-effect helpers shared by the app and the games.
+
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const randInt = (a, b) => Math.floor(rand(a, b + 1));
+export const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const SPARK_COLORS = ['#ffc93c', '#ffffff', '#ff6b81', '#7bed9f', '#70a1ff'];
+
+/** Burst of sparkles at x,y inside `parent`. */
+export function sparkle(parent, x, y, n = 10, colors = SPARK_COLORS) {
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + Math.random() * 0.5;
+    const d = 40 + Math.random() * 50;
+    const s = h('i', { class: 'spark' });
+    s.style.left = x - 5 + 'px';
+    s.style.top = y - 5 + 'px';
+    s.style.background = colors[i % colors.length];
+    s.style.setProperty('--dx', Math.cos(a) * d + 'px');
+    s.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    parent.append(s);
+    setTimeout(() => s.remove(), 650);
+  }
+}
+
+export function ripple(parent, x, y) {
+  const r = h('i', { class: 'ripple' });
+  r.style.left = x + 'px';
+  r.style.top = y + 'px';
+  parent.append(r);
+  setTimeout(() => r.remove(), 500);
+}
+
+export function floatText(parent, x, y, text, color) {
+  const f = h('div', { class: 'floater' }, text);
+  f.style.left = x + 'px';
+  f.style.top = y + 'px';
+  if (color) f.style.color = color;
+  parent.append(f);
+  setTimeout(() => f.remove(), 950);
+}
+
+/** Full-screen confetti or fireworks. Returns a stop function. */
+export function celebrate(kind = 'confetti', ms = 3500) {
+  const c = h('canvas', { class: 'fx-canvas' });
+  document.body.append(c);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = (c.width = innerWidth * dpr);
+  const H = (c.height = innerHeight * dpr);
+  const g = c.getContext('2d');
+  const parts = [];
+  const colors = ['#ffc93c', '#ff4d6d', '#2ecc71', '#4dabf7', '#ffffff', '#c084fc'];
+  const end = performance.now() + ms;
+
+  function burst(x, y) {
+    const col = pick(colors);
+    for (let i = 0; i < 60; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = rand(2, 7) * dpr;
+      parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(50, 90), col, size: rand(2, 4) * dpr, fw: true });
+    }
+  }
+  if (kind === 'confetti') {
+    for (let i = 0; i < 160; i++) {
+      parts.push({ x: rand(0, W), y: rand(-H, 0), vx: rand(-1, 1) * dpr, vy: rand(2, 5) * dpr, rot: rand(0, 6), vr: rand(-0.2, 0.2), col: pick(colors), size: rand(6, 12) * dpr, life: 999 });
+    }
+  }
+  let nextBurst = 0;
+  let raf;
+  function frame(t) {
+    g.clearRect(0, 0, W, H);
+    if (kind === 'fireworks' && t < end && t > nextBurst) {
+      burst(rand(W * 0.15, W * 0.85), rand(H * 0.1, H * 0.5));
+      nextBurst = t + rand(250, 600);
+    }
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.fw) { p.vy += 0.06 * dpr; p.vx *= 0.98; p.life--; g.globalAlpha = Math.max(0, p.life / 90); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.size, 0, 7); g.fill(); }
+      else { p.rot += p.vr; g.globalAlpha = 1; g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.col; g.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); g.restore(); if (p.y > H + 20) p.life = 0; }
+      if (p.life <= 0) parts.splice(i, 1);
+    }
+    if (t < end || parts.length) raf = requestAnimationFrame(frame);
+    else c.remove();
+  }
+  raf = requestAnimationFrame(frame);
+  return () => { cancelAnimationFrame(raf); c.remove(); };
+}
+
+/** Gentle background snowfall made of DOM dots. */
+export function startBackgroundSnow(el, count = 40) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < count; i++) {
+    const s = h('i');
+    const size = rand(2, 6);
+    s.style.width = s.style.height = size + 'px';
+    s.style.left = rand(0, 100) + 'vw';
+    s.style.opacity = rand(0.3, 0.9);
+    s.style.animationDuration = rand(8, 18) + 's';
+    s.style.animationDelay = -rand(0, 18) + 's';
+    s.style.setProperty('--drift', rand(-40, 40) + 'px');
+    el.append(s);
+  }
+}
