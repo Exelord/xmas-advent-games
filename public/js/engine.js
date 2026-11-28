@@ -100,7 +100,10 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
         if (t > 0.45) this._boing = null;
         else { const k = Math.sin(t / 0.45 * Math.PI * 2.5) * (1 - t / 0.45) * 0.24; sx *= 1 + k; sy *= 1 - k; }
       }
-      this.el.style.transform = `translate(${this.x - s / 2}px, ${this.y - s / 2}px) rotate(${this.rot}rad) scale(${sx}, ${sy})`;
+      // round so a sprite that barely moves doesn't restyle every frame
+      const r2 = v => Math.round(v * 200) / 200;
+      const tf = `translate(${Math.round((this.x - s / 2) * 2) / 2}px, ${Math.round((this.y - s / 2) * 2) / 2}px) rotate(${r2(this.rot)}rad) scale(${r2(sx)}, ${r2(sy)})`;
+      if (tf !== this._tf) { this._tf = tf; this.el.style.transform = tf; }
       if (this.el.style.opacity !== String(this.opacity)) this.el.style.opacity = this.opacity;
     }
     remove() {
@@ -305,6 +308,9 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   // Build the scene, then show the start button and countdown.
   family?._bind?.(api, { watch: !!watch, goal: goal.n });
   game.setup(api);
+  calmDecor(stage);
+  const calmTimer = setInterval(() => calmDecor(stage), 4000);
+  endHandlers.push(() => clearInterval(calmTimer));
   last = performance.now();
   raf = requestAnimationFrame(frame);
 
@@ -352,4 +358,24 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   }
 
   return { quit, get time() { return clock / 1000; } };
+}
+
+/**
+ * Battery guard: endless decorative CSS loops (twinkling lights, flickering
+ * windows) each cost style work every frame on a phone. Keep at most
+ * MAX_LOOPS of them running in a game and freeze the rest where they stand.
+ * Game pieces (sprites) and the tap hint are never touched.
+ */
+const MAX_LOOPS = 14;
+function calmDecor(stage) {
+  if (!stage.getAnimations) return;
+  let n = 0;
+  for (const a of stage.getAnimations({ subtree: true })) {
+    const el = a.effect?.target;
+    if (!el || a.effect.getTiming().iterations !== Infinity) continue;
+    if (el.matches('.sprite, .hand') || el.closest('.countdown-big')) continue;
+    // inside a game piece, only calm pure decoration (lights), never its motion
+    if (el.closest('.sprite') && !/^(twinkle|flicker)$/.test(a.animationName)) continue;
+    if (++n > MAX_LOOPS) { if (a.animationName) el.style.animation = 'none'; else a.pause(); }
+  }
 }

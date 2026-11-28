@@ -140,17 +140,39 @@ function snowTrail(today) {
     // bunny...), so the snow can breathe; lamps light up once the trail reaches them
     const deco = day % 2 === 0 && day < DAYS ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailFriend(day / 2 - 1, day <= here)) : null;
     stop.append(spot, chapter);
-    if (deco) stop.append(deco);
+    if (deco && day !== here) stop.append(deco);
     // on a wide screen the snowfield is big: one more friend out in the snow beside each stop
     if (day < DAYS) stop.append(h('span', { class: 'trail-deco wide', 'aria-hidden': 'true' }, trailFriend(day + 3, day <= here)));
     trail.append(stop);
   }
+  // Pip, Moss and Spark have walked the trail this far, and wait on the road for the next door
+  if (here) trail.append(trailParty(here));
   // the big tree waiting at the end of the trail
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
     h('div', { class: 'big-tree' }, bigTree(eve)),
     eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending') : null));
   return trail;
+}
+
+/** The three friends of the story on the road by today's door. The first time
+ *  the page is drawn they walk in along the snow; then they wait for the next
+ *  door (Pip waves, Moss bobs, Spark twinkles). They only move while on screen. */
+let partyWalked = false, partyIO = null;
+function trailParty(day) {
+  const walk = !partyWalked;
+  partyWalked = true;
+  const next = day < DAYS && !store.isUnlocked(day + 1) ? day + 1 : 0;
+  const pal = (sym, cls, i) => h('span', { class: 'pal ' + cls, style: { animationDelay: (i * 0.25) + 's' } }, storyArt(sym));
+  const party = h('div', { class: 'party' + (walk ? ' walk' : ''), 'aria-hidden': 'true' },
+    h('div', { class: 'party-pals' }, pal('🧝', 'pal-pip', 0), pal('🦌', 'pal-moss', 1), pal('⭐', 'pal-spark', 2)),
+    next ? h('div', { class: 'party-wait' }, icon('moon'), h('span', {}, t('partyWait', { n: next }))) : null);
+  partyIO?.disconnect();
+  if ('IntersectionObserver' in window) {
+    partyIO = new IntersectionObserver(([e]) => party.classList.toggle('on', e.isIntersecting));
+    partyIO.observe(party);
+  } else party.classList.add('on');
+  return party;
 }
 
 /** One chapter: the friends and a picture, very short lines, and a button that reads it aloud. */
@@ -245,6 +267,18 @@ function drawTrail(trail) {
         prints += oval(-2, 3.2, 4.6) + oval(5, 2.6, 2.4);
       }
       wp.outerHTML = `<path class="prints" d="${prints}"/>`;
+      // the friends stand on the road just past today's stop, clear of its page
+      const party = trail.querySelector('.party'), stopEl = trail.querySelector('.stop.here');
+      const road = svg.querySelector('.snow-road');
+      if (party && stopEl && road) {
+        const below = stopEl.getBoundingClientRect().bottom - box.top + 30, total = road.getTotalLength();
+        let l = len, p = road.getPointAtLength(l);
+        while (p.y < below && l < total) { l += 8; p = road.getPointAtLength(l); }
+        const w = party.offsetWidth || 130;
+        party.style.left = Math.max(4, Math.min(box.width - w - 4, p.x - w / 2)) + 'px';
+        party.style.top = (p.y - 22) + 'px';
+        party.classList.add('placed');
+      }
     }
   };
   requestAnimationFrame(paint);

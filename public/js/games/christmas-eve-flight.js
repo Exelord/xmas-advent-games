@@ -7,6 +7,7 @@
 // A live cheer from a relative sends a shooting star with their face: tap it.
 // In the last seconds every window wakes up and the sleigh flies past the moon.
 import { h, rand, pick, clamp, shuffle } from '../fx.js';
+import { stars } from '../scenes.js';
 import * as store from '../store.js';
 import * as net from '../net.js';
 
@@ -89,11 +90,8 @@ export default {
     const layer = (style, ...kids) => { const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', zIndex: 0, ...style } }, ...kids); stage.append(el); return el; };
 
     // ---------------------------------------------------------------- night sky
-    for (let i = 0; i < 70; i++) {
-      const s = rand(1, 3.2);
-      layer({ left: rand(0, 100) + '%', top: rand(0, 55) + '%', width: s + 'px', height: s + 'px', borderRadius: '50%', background: '#fff', boxShadow: '0 0 6px #fff', opacity: rand(0.4, 1), animation: `twinkle ${rand(1.5, 4)}s ease-in-out ${-rand(0, 4)}s infinite` });
-    }
-    layer({ left: '-15%', right: '-15%', top: '0', height: '42%', background: 'radial-gradient(ellipse 35% 55% at 20% 45%, rgba(90, 255, 180, .2), transparent 70%), radial-gradient(ellipse 30% 45% at 55% 30%, rgba(120, 200, 255, .16), transparent 70%), radial-gradient(ellipse 30% 50% at 85% 50%, rgba(200, 120, 255, .18), transparent 70%)', filter: 'blur(12px)', animation: 'aurora 10s ease-in-out infinite alternate' });
+    stars(stage, 70, 55);
+    layer({ left: '-15%', right: '-15%', top: '0', height: '42%', background: 'radial-gradient(ellipse 35% 55% at 20% 45%, rgba(90, 255, 180, .2), transparent 70%), radial-gradient(ellipse 30% 45% at 55% 30%, rgba(120, 200, 255, .16), transparent 70%), radial-gradient(ellipse 30% 50% at 85% 50%, rgba(200, 120, 255, .18), transparent 70%)', animation: 'aurora 10s ease-in-out infinite alternate' });
     const moonSize = 92 * S;
     const moonX = W * 0.2, moonY = H * 0.13;
     layer({ left: moonX - moonSize / 2 + 'px', top: moonY - moonSize / 2 + 'px', width: moonSize + 'px', height: moonSize + 'px', borderRadius: '50%', background: 'radial-gradient(circle at 40% 40%, #fffdf0, #f6e8bb 60%, #dccb92)', boxShadow: '0 0 50px 16px rgba(255, 240, 190, .35), 0 0 140px 50px rgba(255, 240, 190, .14)' });

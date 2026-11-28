@@ -12,15 +12,42 @@ export function sky(stage, top = '#0b1a3d', bottom = '#24407a') {
   stage.style.background = `linear-gradient(180deg, ${top}, ${bottom})`;
 }
 
+/**
+ * A starry sky: every star is painted once into one still canvas that covers
+ * only the sky, and just a handful of small stars twinkle on top. Animating
+ * big full-screen layers is what makes phones hot, so nothing big moves here.
+ */
 export function stars(stage, n = 40, maxY = 60) {
-  for (let i = 0; i < n; i++) {
-    const s = rand(1, 3);
+  const pts = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), s: rand(1, 3), a: rand(0.4, 1) }));
+  const cv = h('canvas', { style: { position: 'absolute', left: 0, top: 0, width: '100%', height: maxY + '%', pointerEvents: 'none', zIndex: 0 } });
+  stage.append(cv);
+  for (let i = 0; i < Math.min(8, Math.ceil(n / 8)); i++) {
+    const s = rand(3, 5);
     layer(stage, {
-      left: rand(0, 100) + '%', top: rand(0, maxY) + '%', width: s + 'px', height: s + 'px', borderRadius: '50%',
-      background: '#fff', boxShadow: '0 0 6px #fff', opacity: rand(0.4, 1),
-      animation: `twinkle ${rand(1.5, 4)}s ease-in-out ${-rand(0, 4)}s infinite`,
+      left: rand(0, 100) + '%', top: rand(0, maxY) + '%', width: s * 3 + 'px', height: s * 3 + 'px', margin: -s * 1.5 + 'px',
+      background: 'radial-gradient(circle, #fff 0 18%, rgba(255,255,255,.35) 30%, transparent 65%)',
+      animation: `twinkle ${rand(2, 4.5)}s ease-in-out ${-rand(0, 4)}s infinite`,
     });
   }
+  const draw = () => {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width === Math.round(W * dpr) && cv.height === Math.round(H * dpr)) return;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const p of pts) {
+      const x = p.x * W, y = p.y * H, r = p.s / 2;
+      const glow = g.createRadialGradient(x, y, 0, x, y, r * 4);
+      glow.addColorStop(0, `rgba(255,255,255,${p.a * 0.5})`); glow.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = glow; g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+      g.fillStyle = `rgba(255,255,255,${p.a})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  };
+  requestAnimationFrame(draw);
+  if (window.ResizeObserver) new ResizeObserver(draw).observe(cv);
+  return cv;
 }
 
 export function moon(stage, left = '78%', top = '10%', size = 70) {
@@ -35,7 +62,7 @@ export function aurora(stage) {
   layer(stage, {
     left: '-10%', right: '-10%', top: '2%', height: '35%',
     background: 'radial-gradient(ellipse 40% 60% at 30% 50%, rgba(80, 255, 170, .22), transparent 70%), radial-gradient(ellipse 35% 50% at 70% 40%, rgba(150, 120, 255, .2), transparent 70%)',
-    filter: 'blur(10px)', animation: 'aurora 12s ease-in-out infinite alternate',
+    animation: 'aurora 12s ease-in-out infinite alternate',
   });
 }
 

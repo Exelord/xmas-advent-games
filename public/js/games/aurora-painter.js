@@ -22,7 +22,7 @@ export default {
     sc.aurora(stage);
 
     // ---- the painting canvas (behind the forest) and its lake reflection
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1, window.devicePixelRatio || 1); // soft scenery: no need for full retina
     const canvas = h('canvas', { style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 0, pointerEvents: 'none' } });
     stage.append(canvas);
     const g = canvas.getContext('2d');
@@ -32,7 +32,7 @@ export default {
       position: 'absolute', left: 0, right: 0, top: HORIZON * 100 + '%', bottom: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden',
       background: 'linear-gradient(180deg, #0b2233, #06141f 60%, #0a1c2a)',
     } });
-    const refl = h('canvas', { style: { position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.45, filter: 'blur(1.5px)' } });
+    const refl = h('canvas', { style: { position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.4 } });
     const rg = refl.getContext('2d');
     // ice sheen streaks on the lake
     for (let i = 0; i < 7; i++) {
@@ -95,6 +95,7 @@ export default {
     const LIFE = 5.5;
     const BRUSH = 48;
     const pts = [];   // {x, y, born, c, k}
+    let reflTick = false;
     let colorT = rand(0, AURORA.length);
 
     function sizeCanvas() {
@@ -159,7 +160,10 @@ export default {
     function addPoint(x, y, collect = true) {
       if (y > api.H * HORIZON - 4) y = api.H * HORIZON - 4; // light lives in the sky
       colorT += 0.035;
-      pts.push({ x, y, born: api.time, k: Math.floor(colorT) % AURORA.length, w: rand(0.8, 1.25) });
+      // a brush that barely moved adds nothing new to see, only drawing work
+      const lp = pts[pts.length - 1];
+      if (lp && api.time - lp.born < 0.2 && Math.abs(lp.x - x) + Math.abs(lp.y - y) < 6) { if (!collect) return; }
+      else pts.push({ x, y, born: api.time, k: Math.floor(colorT) % AURORA.length, w: rand(0.8, 1.25) });
       if (pts.length > 1400) pts.splice(0, pts.length - 1400);
       if (!collect) return;
       for (let i = sparks.length - 1; i >= 0; i--) {
@@ -315,11 +319,14 @@ export default {
       g.globalCompositeOperation = 'source-over';
 
       // mirror the sky into the frozen lake
+      reflTick = !reflTick; // the blurry lake mirror can update at half rate
+      if (reflTick) {
       rg.setTransform(1, 0, 0, 1, 0, 0);
       rg.clearRect(0, 0, refl.width, refl.height);
       rg.setTransform(1, 0, 0, -1, 0, refl.height);
       const srcH = Math.round(api.H * HORIZON * dpr);
       if (srcH > 0 && canvas.width > 0) rg.drawImage(canvas, 0, 0, canvas.width, srcH, 0, 0, refl.width, refl.height * 1.6);
+      }
 
       if (api.goalDone && !goalGlow) {
         goalGlow = true;

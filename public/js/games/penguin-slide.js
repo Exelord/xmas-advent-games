@@ -22,7 +22,7 @@ export default {
     sc.stars(stage, 45, 34);
     sc.aurora(stage);
     // a second, greener aurora ribbon for this lake
-    stage.append(h('div', { style: { position: 'absolute', left: '-20%', right: '-20%', top: '6%', height: '26%', pointerEvents: 'none', zIndex: 0, background: 'linear-gradient(100deg, transparent 10%, rgba(90, 255, 180, .28) 30%, rgba(120, 220, 255, .22) 50%, rgba(190, 130, 255, .2) 70%, transparent 90%)', filter: 'blur(14px)', borderRadius: '50%', animation: 'aurora 9s ease-in-out -3s infinite alternate-reverse' } }));
+    stage.append(h('div', { style: { position: 'absolute', left: '-20%', right: '-20%', top: '6%', height: '26%', pointerEvents: 'none', zIndex: 0, background: 'linear-gradient(100deg, transparent 10%, rgba(90, 255, 180, .28) 30%, rgba(120, 220, 255, .22) 50%, rgba(190, 130, 255, .2) 70%, transparent 90%)', borderRadius: '50%', animation: 'aurora 9s ease-in-out -3s infinite alternate-reverse' } }));
 
     const horizon = () => api.H * 0.43;
     const depth = y => clamp((y - horizon()) / (api.H - horizon()), 0, 1);
@@ -33,7 +33,7 @@ export default {
     const cv = h('canvas', { style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 } });
     stage.append(cv);
     const g = cv.getContext('2d');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1); // soft scenery: no need for full retina
     let cw = 0, chh = 0;
     const glints = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), p: rand(0, 6), s: rand(0.6, 1.6) }));
     const cracks = Array.from({ length: 7 }, () => {
@@ -42,6 +42,7 @@ export default {
       return pts;
     });
     const flakes = Array.from({ length: 45 }, () => ({ x: Math.random(), y: Math.random(), s: rand(1, 2.8), v: rand(0.03, 0.08), d: rand(0, 6) }));
+    let sceneryDt = 0;
     const trails = []; // fading sparkly belly-slide lines
 
     function draw(dt) {
@@ -65,7 +66,7 @@ export default {
       const cx = W * 0.8, cb = hz - 10;
       g.fillStyle = '#4a2c2a'; g.fillRect(cx - 14, cb - 14, 28, 14);
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - 19, cb - 14); g.lineTo(cx, cb - 27); g.lineTo(cx + 19, cb - 14); g.fill();
-      g.fillStyle = '#ffc66b'; g.shadowColor = '#ffb050'; g.shadowBlur = 14; g.fillRect(cx - 5, cb - 10, 7, 6); g.shadowBlur = 0;
+      g.fillStyle = '#ffc66b'; g.fillRect(cx - 5, cb - 10, 7, 6);
       // the aurora reflected on the ice
       const refl = g.createLinearGradient(0, hz, 0, hz + (H - hz) * 0.5);
       refl.addColorStop(0, 'rgba(120,255,200,.28)'); refl.addColorStop(1, 'rgba(120,255,200,0)');
@@ -363,7 +364,9 @@ export default {
         k.s.scale = 0.8;
       }
 
-      draw(dt);
+      // the ice scenery is calm: repaint it at ~30 fps to halve the work (pieces still move at 60)
+      sceneryDt += dt;
+      if (sceneryDt >= 1 / 32) { draw(sceneryDt); sceneryDt = 0; }
     });
 
     function fadeHole(hole) {

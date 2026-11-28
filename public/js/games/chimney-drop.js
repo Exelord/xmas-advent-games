@@ -7,6 +7,7 @@
 // Golden houses are worth 5, and serving every house in a row builds a streak.
 // Every gift fills the goal; only the first gift into each house scores.
 import { h, rand, pick, clamp } from '../fx.js';
+import { stars } from '../scenes.js';
 
 const WALLS = ['#3a2c4f', '#2d3f62', '#4b2f35', '#2c4a43', '#463a2a', '#33355e'];
 const ROOFS = ['#7a2e3a', '#3d4f7a', '#5a3d6b', '#2f5a4a', '#6b4a2e'];
@@ -63,11 +64,8 @@ export default {
 
     // ---------------------------------------------------------------- sky
     const layer = (style, ...kids) => { const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', zIndex: 0, ...style } }, ...kids); stage.append(el); return el; };
-    for (let i = 0; i < 55; i++) {
-      const s = rand(1, 3);
-      layer({ left: rand(0, 100) + '%', top: rand(0, 48) + '%', width: s + 'px', height: s + 'px', borderRadius: '50%', background: '#fff', boxShadow: '0 0 6px #fff', opacity: rand(0.4, 1), animation: `twinkle ${rand(1.5, 4)}s ease-in-out ${-rand(0, 4)}s infinite` });
-    }
-    layer({ left: '-10%', right: '-10%', top: '4%', height: '30%', background: 'radial-gradient(ellipse 40% 60% at 25% 50%, rgba(120, 255, 200, .13), transparent 70%), radial-gradient(ellipse 30% 50% at 75% 40%, rgba(170, 140, 255, .14), transparent 70%)', filter: 'blur(10px)', animation: 'aurora 14s ease-in-out infinite alternate' });
+    stars(stage, 55, 48);
+    layer({ left: '-10%', right: '-10%', top: '4%', height: '30%', background: 'radial-gradient(ellipse 40% 60% at 25% 50%, rgba(120, 255, 200, .13), transparent 70%), radial-gradient(ellipse 30% 50% at 75% 40%, rgba(170, 140, 255, .14), transparent 70%)', animation: 'aurora 14s ease-in-out infinite alternate' });
     const moonSize = 74 * S;
     layer({ right: '9%', top: '5%', width: moonSize + 'px', height: moonSize + 'px', borderRadius: '50%', background: 'radial-gradient(circle at 40% 40%, #fffbe8, #f3e3b0 60%, #d9c58a)', boxShadow: '0 0 40px 12px rgba(255, 240, 190, .35), 0 0 120px 40px rgba(255, 240, 190, .12)' });
     // rolling hills and pines far behind the town (they scroll slowly)
