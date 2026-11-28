@@ -4,8 +4,10 @@
 
 import * as store from './store.js';
 import { isPreview } from './preview.js';
+import * as profiles from './profiles.js';
 
-const LS = 'xmas-advent:family:v1';
+// this family profile's code and device key live in its slot (see profiles.js)
+const LS = () => profiles.famSlotKey();
 const listeners = new Map();
 
 let fam = loadFam();          // { code, token }
@@ -17,10 +19,10 @@ let wsTimer = null;
 let myStatus = { state: 'calendar', day: null, score: 0 };
 
 function loadFam() {
-  try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; }
+  try { return JSON.parse(localStorage.getItem(LS())) || {}; } catch { return {}; }
 }
 function saveFam() {
-  try { localStorage.setItem(LS, JSON.stringify(fam)); } catch { /* ignore */ }
+  try { localStorage.setItem(LS(), JSON.stringify(fam)); } catch { /* ignore */ }
 }
 
 function token() {
@@ -82,17 +84,75 @@ export async function peekFamily(code) {
   return api('/families/' + encodeURIComponent(code));
 }
 
+/** Create a family on the server (no members yet). Join it with joinFamily(code). */
+export async function newFamily(name) {
+  return api('/families', { method: 'POST', body: { name } });
+}
+
 export async function createFamily(name) {
-  const f = await api('/families', { method: 'POST', body: { name } });
+  const f = await newFamily(name);
   await joinFamily(f.code);
   return f;
 }
 
 export async function joinFamily(code) {
   fam.code = code;
-  saveFam();
-  await syncPlayer();
+  try {
+    await syncPlayer();
+  } catch (e) {
+    if (profiles.slot() === 'new') fam.code = null;
+    throw e;
+  }
+  keepProfile(code);
   await refresh();
+  connect();
+}
+
+/** A new profile was accepted by family `code`: it becomes that family's saved, active profile. */
+function keepProfile(code) {
+  if (profiles.slot() === 'new') profiles.commitNew(code, store.snapshot(), fam);
+  saveFam();
+}
+
+function dropConnection() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  ws = null;
+  clearTimeout(wsTimer);
+  family = null;
+  online = [];
+}
+
+/** Families this device has a profile in: [{ code, player, presents, active }] */
+export function myFamilies() {
+  return profiles.codes().map(c => ({ ...profiles.summary(c), active: c === profiles.active() && !profiles.isPending() }));
+}
+
+/** Switch to my profile in another family on this device. */
+export async function switchTo(code) {
+  dropConnection();
+  profiles.setActive(code);
+  store.reloadSlot();
+  fam = loadFam();
+  emit('family', null);
+  await refresh();
+  connect();
+}
+
+/** Start a separate, new profile for another family (nothing moves over). */
+export function beginNewProfile() {
+  dropConnection();
+  profiles.beginNew();
+  store.reloadSlot();
+  fam = loadFam();
+}
+
+/** Back out of a new profile: return to the active family. */
+export function cancelNewProfile() {
+  if (!profiles.isPending()) return;
+  profiles.cancelNew();
+  store.reloadSlot();
+  fam = loadFam();
+  refresh();
   connect();
 }
 
@@ -104,12 +164,10 @@ export async function joinFamily(code) {
 export async function claimPlayer(code, memberId, pin) {
   await api('/players/' + encodeURIComponent(memberId) + '/claim', { method: 'POST', body: { token: token(), family: code, pin } });
   fam.code = code;
-  saveFam();
-  ws?.close();
-  ws = null;
   const f = await api(`/families/${code}?player=${encodeURIComponent(memberId)}&season=${store.seasonYear()}`);
   const m = f.members.find(x => x.id === memberId);
   store.adoptPlayer({ ...m, pin }, f.scores[memberId] || {});
+  keepProfile(code);
   family = f;
   emit('family', family);
   connect();
@@ -127,24 +185,21 @@ export async function resetProgress(pin) {
   emit('family', family);
 }
 
-/** Log out: this device forgets the player, the family and its key. The
- *  profile stays on the server; come back with the family code and PIN. */
+/** Log out of this family's profile: this device forgets it (the player,
+ *  scores and key). It stays on the server; come back with the family code
+ *  and PIN. Another family profile on this device, if any, becomes active. */
 export function logout() {
-  ws?.close();
-  ws = null;
-  fam = {};
-  family = null;
-  online = [];
-  try { localStorage.removeItem(LS); } catch { /* ignore */ }
-  store.resetAll();
+  dropConnection();
+  const code = fam.code;
+  if (code && profiles.has(code)) profiles.remove(code);
+  else try { localStorage.removeItem(LS()); } catch { /* ignore */ }
+  store.reloadSlot();
+  fam = loadFam();
 }
 
+/** The family is gone from the server: forget its profile here. */
 export function leaveFamily() {
-  fam.code = null;
-  saveFam();
-  family = null;
-  online = [];
-  ws?.close();
+  logout();
   emit('family', null);
 }
 
@@ -162,6 +217,7 @@ export async function refresh() {
   if (!fam.code) return null;
   try {
     family = await api(`/families/${fam.code}?player=${encodeURIComponent(store.player()?.id || '')}&season=${store.seasonYear()}`);
+    if (family.family?.name !== fam.name) { fam.name = family.family?.name || ''; saveFam(); }
     emit('family', family);
     return family;
   } catch (e) {

@@ -153,6 +153,8 @@ async function handleApi(req, env, url) {
     const existing = await env.DB.prepare('SELECT id, token_hash, family, created FROM players WHERE id = ?').bind(id).first();
     const now = Date.now();
     if (existing && !await ownsPlayer(env, existing, body.token)) return bad('not yours', 403);
+    // profiles belong to one family; playing in another family makes a separate profile there
+    if (existing && existing.family !== family) return bad('profiles stay in their family', 400);
     // the face must be free in this family; whoever joined first keeps it
     const arriving = !existing || existing.family !== family;
     const key = faceKey(row.face);

@@ -10,8 +10,10 @@
 //    but it never adds to the total.
 
 import { isPreview, previewDate } from './preview.js';
+import * as profiles from './profiles.js';
 
-const KEY = isPreview() ? 'xmas-advent:dev:v1' : 'xmas-advent:v1';
+// Each family has its own profile slot (see profiles.js); preview mode has its own.
+const key = () => isPreview() ? 'xmas-advent:dev:v1' : profiles.storeSlotKey();
 export const DAYS = 24;
 
 function blank() {
@@ -22,7 +24,7 @@ let state = load();
 
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key());
     if (raw) {
       const s = JSON.parse(raw);
       if (s && s.version === 3) return { ...blank(), ...s };
@@ -32,8 +34,14 @@ function load() {
 }
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ }
+  try { localStorage.setItem(key(), JSON.stringify(state)); } catch { /* storage full or blocked */ }
 }
+
+/** Load the profile of the current slot (after switching family). */
+export function reloadSlot() { state = load(); }
+
+/** The whole saved profile, to hand to another slot. */
+export function snapshot() { return JSON.parse(JSON.stringify(state)); }
 
 /** Forget my presents and scores on this device (start over). */
 export function clearScores() {

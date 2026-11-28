@@ -57,7 +57,7 @@ export function pinPad(onFull) {
 }
 
 /** Ask the player to choose a PIN (typed twice). Calls onDone() once it is saved. */
-export function askSetPin(onDone, { canSkip = false } = {}) {
+export function askSetPin(onDone, { canSkip = false, title = null } = {}) {
   const card = h('div', { class: 'card' });
   const overlay = h('div', { class: 'overlay' }, card);
   const me = store.player();
@@ -65,13 +65,16 @@ export function askSetPin(onDone, { canSkip = false } = {}) {
 
   function first() {
     fill(card, 
+      title ? h('div', { class: 'maker-title' }, title) : null,
       h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🔒')),
+      me?.name ? h('h2', {}, me.name) : null,
       h('p', {}, t('pinPick')),
       pinPad(pin => { second(pin); return true; }),
       canSkip ? h('button', { class: 'small-link', onclick: finish }, t('later')) : null);
   }
   function second(firstPin) {
     fill(card, 
+      title ? h('div', { class: 'maker-title' }, title) : null,
       h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🔁')),
       h('p', {}, t('pinAgain')),
       pinPad(async pin => {
