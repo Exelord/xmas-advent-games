@@ -175,15 +175,14 @@ export async function claimPlayer(code, memberId, pin) {
   return m;
 }
 
-/** Start over: delete my presents and scores on the server (PIN if I set one). */
-export async function resetProgress(pin) {
+/** Leave this family: my profile and its progress are deleted on the server
+ *  (PIN if I set one) and forgotten on this device. Joining again starts fresh. */
+export async function leaveForGood(pin) {
   const p = store.player();
   if (p && fam.code) {
-    await api('/players/' + encodeURIComponent(p.id) + '/reset', { method: 'POST', body: { token: token(), pin } });
+    await api('/players/' + encodeURIComponent(p.id) + '/leave', { method: 'POST', body: { token: token(), pin } });
   }
-  store.clearScores();
-  if (family?.scores && p) delete family.scores[p.id];
-  emit('family', family);
+  logout();
 }
 
 /** Log out of this family's profile: this device forgets it (the player,

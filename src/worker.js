@@ -4,14 +4,15 @@
 //   GET  /api/families/:code?player=   family, members, scores, hugs for me
 //   PUT  /api/players/:id              create/update my character (token protects it)
 //   POST /api/players/:id/claim        "that's me": continue as this family member on a new device
-//   POST /api/players/:id/reset        start over: delete my presents and scores (PIN needed if set)
+//   POST /api/players/:id/leave        leave the family: delete my profile and progress (PIN needed if set)
 //   POST /api/scores                   submit a finished round
 //   POST /api/hugs                     leave a hug for someone (works when they are offline)
 //   GET  /api/top                      global top players this season
 //   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
 //
-// Scores only count while the game's door is the newest one: from 18:00 CET on
-// its day until the next door opens. The server checks this, not just the browser.
+// A door's present (and family goals) only count while it is the newest door:
+// from 18:00 CET on its day until the next door opens. Points count any time
+// after the door opens. The server checks this, not just the browser.
 
 import { DurableObject } from 'cloudflare:workers';
 
@@ -204,9 +205,11 @@ async function handleApi(req, env, url) {
     return json({ ok: true, player: publicPlayer(p) });
   }
 
-  // Start over: the player deletes their own presents and scores. Needs this
-  // device's token, and the PIN when one is set (same 5-try lock as claims).
-  if (parts[1] === 'players' && parts.length === 4 && parts[3] === 'reset' && method === 'POST') {
+  // Leave the family: the player removes their own profile and everything in
+  // it (presents, scores, device keys). Their face is free again; joining
+  // later starts fresh. Needs this device's token, and the PIN when one is
+  // set (same 5-try lock as claims).
+  if (parts[1] === 'players' && parts.length === 4 && parts[3] === 'leave' && method === 'POST') {
     const body = await req.json().catch(() => null);
     if (!body) return bad('missing body');
     const p = await authPlayer(env, cleanText(parts[2], 40), body.token);
@@ -220,7 +223,13 @@ async function handleApi(req, env, url) {
         return bad('wrong pin', 403);
       }
     }
-    await env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(p.id).run();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(p.id),
+      env.DB.prepare('DELETE FROM player_tokens WHERE player_id = ?').bind(p.id),
+      env.DB.prepare('DELETE FROM claim_tries WHERE player_id = ?').bind(p.id),
+      env.DB.prepare('DELETE FROM hugs WHERE from_id = ? OR to_id = ?').bind(p.id, p.id),
+      env.DB.prepare('DELETE FROM players WHERE id = ?').bind(p.id),
+    ]);
     await tellRoom(env, p.family, { type: 'members' });
     return json({ ok: true });
   }
@@ -237,8 +246,11 @@ async function handleApi(req, env, url) {
     const nowUtc = Date.now();
     const season = seasonOf(new Date(nowUtc));
     const opens = doorOpens(season, day);
-    const counted = nowUtc >= opens && nowUtc < opens + DAY_MS;
-    const done = body.done ? 1 : 0;
+    // points count whenever the door is open; the present (and family goals)
+    // only during the door's own 24 hours, before the next door opens
+    const counted = nowUtc >= opens;
+    const onTime = counted && nowUtc < opens + DAY_MS;
+    const done = body.done && onTime ? 1 : 0;
     let best = null, isDone = false;
     if (counted) {
       await env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, done, plays, updated) VALUES (?, ?, ?, ?, ?, 1, ?)
@@ -249,8 +261,8 @@ async function handleApi(req, env, url) {
       isDone = !!row?.done;
     }
     await env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(Date.now(), p.id).run();
-    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!done, counted, best, isDone });
-    return json({ counted, best, done: isDone, season });
+    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!body.done, counted, onTime, best, isDone });
+    return json({ counted, onTime, best, done: isDone, season });
   }
 
   // ---- hugs (kept for when the other person comes online)
@@ -317,7 +329,9 @@ export default {
  *   { type: 'live', from, day, k, x, y }   relayed to everyone else, so they can mirror it
  *   { type: 'jars', season, jars: { [day]: n } }  the family jar for each day (on connect and on change)
  *   { type: 'cheer', from, to, emoji }
- *   { type: 'scored', from, day, points, done, counted, best, isDone }
+ *   { type: 'scored', from, day, points, done, counted, onTime, best, isDone }
+ *     counted: the points count (door open); onTime: within the door's 24 hours,
+ *     so presents and family goals count; isDone: the present is opened
  *   { type: 'members' }     (someone joined or changed their character)
  */
 export class FamilyRoom extends DurableObject {

@@ -8,7 +8,7 @@ import * as characters from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
-import { askSetPin, thatsMe, confirmLogout, confirmReset } from './pin.js';
+import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, nextLang, toggleLang, onLangChange } from './i18n.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
@@ -64,7 +64,7 @@ function renderCalendar() {
   const soundBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('sound'), onclick: () => { unlock(); const l = cycleLevel(); soundBtn.textContent = SOUND_ICONS[l]; l >= 2 ? startMusic() : stopMusic(); } }, SOUND_ICONS[level()]);
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
-    h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => makeCharacter() }, avatar(me, 54)),
+    h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 54)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), t('calendarTitle'), h('span', { class: 'flake' }, '❄')),
     h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: showRanking }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
@@ -77,7 +77,11 @@ function renderCalendar() {
 
   const today = store.todayDoor();
   const grid = h('div', { class: 'calendar' });
-  for (const day of DOOR_ORDER) grid.append(door(day, today));
+  for (const day of DOOR_ORDER) {
+    // after door 23: a little tree tile, then door 24 across the whole row
+    if (day === DAYS) grid.append(h('div', { class: 'door-filler', 'aria-hidden': 'true' }, h('span', { class: 'emoji' }, '🎄'), h('i'), h('i'), h('i')));
+    grid.append(door(day, today));
+  }
 
   const wrap = h('div', { class: 'calendar-wrap' });
   wrap.append(familySwitcher(), familyStrip());
@@ -87,7 +91,7 @@ function renderCalendar() {
   else if (sleeps > 0) {
     wrap.append(h('div', { class: 'countdown', title: t('sleeps') }, h('span', { class: 'emoji' }, '🌙'), String(sleeps), h('span', { class: 'emoji' }, '💤')));
   }
-  wrap.append(grid, h('div', { class: 'footer-links' }, h('a', { href: '#', onclick: e => { e.preventDefault(); showCredits(); } }, t('credits')), ' · ', langLink()));
+  wrap.append(grid);
 
   app.replaceChildren(h('div', { class: 'screen' }, top, wrap));
   renderDevBar();
@@ -126,6 +130,35 @@ function refreshCalendar() {
   if (w) w.scrollTop = scroll;
 }
 
+// Every door has its own look: a shape, a wrapping and a little picture
+// hinting at that day's game. Door 24 (Christmas Eve) is wide and golden.
+const DOOR_LOOKS = [
+  /*  1 snow globe      */ { shape: 'round',  wrap: 'snow',    a: '#1c3a7a', b: '#0d1a40', rim: '#9fd3ff', hint: '🔮' },
+  /*  2 bauble pop      */ { shape: 'gift',   wrap: 'dots',    a: '#b3243a', b: '#6e1022', rim: '#ff6b78', hint: '🔴', ribbon: '#ffd36b' },
+  /*  3 light the tree  */ { shape: 'arch',   wrap: 'plain',   a: '#174d33', b: '#0b2a1b', rim: '#2fd27a', hint: '💡' },
+  /*  4 snowman         */ { shape: 'house',  wrap: 'knit',    a: '#3c5aa8', b: '#1f3170', rim: '#cfe3ff', hint: '⛄' },
+  /*  5 reindeer        */ { shape: 'tag',    wrap: 'plaid',   a: '#7a3b1e', b: '#3f1c0c', rim: '#ffb347', hint: '🥕' },
+  /*  6 present peek    */ { shape: 'gift',   wrap: 'stripes', a: '#1f6f5c', b: '#0e3b30', rim: '#57e3b5', hint: '🎁', ribbon: '#ff4d5e' },
+  /*  7 cookies         */ { shape: 'round',  wrap: 'dots',    a: '#a8652d', b: '#5e3313', rim: '#ffcf8a', hint: '🍪' },
+  /*  8 jingle band     */ { shape: 'arch',   wrap: 'stars',   a: '#5b2a86', b: '#2c1145', rim: '#c79bff', hint: '🔔' },
+  /*  9 elf peekaboo    */ { shape: 'house',  wrap: 'zigzag',  a: '#2b7a3a', b: '#14401c', rim: '#ff4d5e', hint: '🧝' },
+  /* 10 gingerbread     */ { shape: 'house',  wrap: 'icing',   a: '#9a5526', b: '#552a0e', rim: '#fff3e0', hint: '🏠' },
+  /* 11 star map        */ { shape: 'round',  wrap: 'stars',   a: '#16224f', b: '#070b22', rim: '#ffc94a', hint: '⭐' },
+  /* 12 bird feeder     */ { shape: 'tag',    wrap: 'leaves',  a: '#36603a', b: '#1a321c', rim: '#ff8c42', hint: '🐦' },
+  /* 13 aurora          */ { shape: 'arch',   wrap: 'aurora',  a: '#0f4a5c', b: '#1d1450', rim: '#6effc8', hint: '🌌' },
+  /* 14 snowflakes      */ { shape: 'gift',   wrap: 'snow',    a: '#4c7fc9', b: '#22457f', rim: '#e8f4ff', hint: '❄️', ribbon: '#e8f4ff' },
+  /* 15 sleigh hop      */ { shape: 'tag',    wrap: 'stripes', a: '#c2283c', b: '#7a1020', rim: '#ffffff', hint: '🛷' },
+  /* 16 penguin slide   */ { shape: 'round',  wrap: 'ice',     a: '#6fb3d9', b: '#2d6a96', rim: '#ffffff', hint: '🐧' },
+  /* 17 mittens         */ { shape: 'gift',   wrap: 'knit',    a: '#8b2f6e', b: '#4c1239', rim: '#ff9ad5', hint: '🧤', ribbon: '#ffd36b' },
+  /* 18 cocoa tower     */ { shape: 'arch',   wrap: 'dots',    a: '#5a3423', b: '#2d170e', rim: '#ffd9b0', hint: '☕' },
+  /* 19 ornament sort   */ { shape: 'house',  wrap: 'plaid',   a: '#1e5b44', b: '#0d2f22', rim: '#ffc94a', hint: '🎄' },
+  /* 20 snowball toss   */ { shape: 'round',  wrap: 'snow',    a: '#5d6fa8', b: '#2e3a6e', rim: '#ffffff', hint: '☃️' },
+  /* 21 ice skater      */ { shape: 'tag',    wrap: 'ice',     a: '#8fc3e8', b: '#3c79a8', rim: '#ff9ad5', hint: '⛸️' },
+  /* 22 toy workshop    */ { shape: 'gift',   wrap: 'zigzag',  a: '#d26a1f', b: '#7a3608', rim: '#5ab0ff', hint: '🧸', ribbon: '#5ab0ff' },
+  /* 23 chimney drop    */ { shape: 'house',  wrap: 'bricks',  a: '#8a3324', b: '#4a1710', rim: '#ffb347', hint: '🏘️' },
+  /* 24 Christmas Eve   */ { shape: 'eve',    wrap: 'gold',    a: '#ffd86b', b: '#b8770f', rim: '#ffe9a8', hint: '🎅', ribbon: '#d7263d' },
+];
+
 function door(day, today) {
   const game = gameFor(day);
   const unlocked = store.isUnlocked(day);
@@ -136,7 +169,17 @@ function door(day, today) {
   if (day === today) cls.push('today');
   if (played) cls.push('played');
 
-  const el = h('button', { class: cls.join(' '), 'aria-label': t('day', { n: day }) + (unlocked && game ? ': ' + gameTitle(day, game) : '') });
+  const look = DOOR_LOOKS[day - 1];
+  cls.push('shape-' + look.shape, 'wrap-' + look.wrap);
+  if (day === DAYS) cls.push('eve');
+  const el = h('button', {
+    class: cls.join(' '), 'aria-label': t('day', { n: day }) + (unlocked && game ? ': ' + gameTitle(day, game) : ''),
+  });
+  for (const k of ['a', 'b', 'rim']) el.style.setProperty('--' + k, look[k]);
+  if (look.ribbon) { const r = h('span', { class: 'ribbon' }); r.style.setProperty('--rib', look.ribbon); el.append(r); }
+  // a faint picture of what is behind the door (until it has been played)
+  if (!played) el.append(h('span', { class: 'hint emoji' }, look.hint));
+  if (day === DAYS) el.append(h('span', { class: 'eve-sparkles', 'aria-hidden': 'true' }, ...Array.from({ length: 9 }, () => h('i'))));
   el.append(h('span', { class: 'num' }, day));
   if (unlocked && played && game) {
     el.append(h('span', { class: 'icon emoji' }, game.icon));
@@ -168,11 +211,6 @@ function door(day, today) {
 }
 
 /** The language switch: shows the other language, tapping switches and remembers. */
-function langLink() {
-  const next = nextLang();
-  return h('a', { href: '#', lang: next.code, 'aria-label': t('langSwitch') + ': ' + next.name, onclick: e => { e.preventDefault(); sfx.tap(); toggleLang(); } }, next.name);
-}
-
 onLangChange(() => refreshCalendar());
 
 // ---------------------------------------------------------------- family switcher
@@ -508,7 +546,8 @@ function showResult(day, game, points, done) {
     : h('div', { class: 'result-present not-yet' }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji lockline' }, '🔁'));
 
   const note = h('div', { class: 'result-note' });
-  if (done && res.counted) note.append(h('span', { class: 'tag' }, '✅ ', res.opened ? t('presentOpened') : t('alreadyOpen')));
+  if (done && res.onTime) note.append(h('span', { class: 'tag' }, '✅ ', res.opened ? t('presentOpened') : t('alreadyOpen')));
+  else if (done && res.counted) note.append(h('span', { class: 'tag fun' }, '⏰ ' + t('latePoints')));
   else if (done) note.append(h('span', { class: 'tag fun' }, '🎈 ' + t('justForFun')));
   else note.append(h('span', { class: 'tag fun' }, '🔁 ', t('soClose')));
 
@@ -667,26 +706,32 @@ function showFinale() {
   document.body.append(overlay);
 }
 
-function showCredits() {
-  const close = () => overlay.remove();
+/** My profile (tap my own face): my character and everything about my
+ *  account here. Each action is a big picture button with a short label. */
+function showProfile() {
+  const me = store.player();
+  if (!me) return;
   const code = net.familyCode();
+  const famName = net.familyData()?.family?.name;
+  const close = () => overlay.remove();
+  const then = fn => () => { sfx.tap(); close(); fn(); };
+  const action = (icon, label, onclick, cls = '') => h('button', { class: 'profile-action ' + cls, onclick },
+    h('span', { class: 'emoji' }, icon), h('span', {}, label));
+  const next = nextLang();
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
-    h('div', { class: 'card', style: { textAlign: 'left' } },
-      h('h2', {}, t('creditsTitle')),
-      h('p', {}, t('credits1')),
-      h('p', {}, t('credits2')),
-      h('p', {}, t('credits3')),
-      h('p', {}, t('credits4')),
-      store.player()?.pin
-        ? h('p', {}, '🔒 ', t('yourPin', { pin: store.player().pin, code: code || '…' }))
-        : store.player() ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); askSetPin(null); } }, '🔒 ' + t('setPinLink'))) : null,
-      code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); familyOnboarding(null, { switching: true }); } }, '🏠 ' + t('addFamily')), ' ' + t('addFamilyNote')) : null,
-      store.player() ? h('p', {},
-        h('button', { class: 'small-link', onclick: () => { close(); confirmReset(() => renderCalendar()); } }, '🗑️ ' + t('startOver')),
-        ' · ',
-        h('button', { class: 'small-link', onclick: () => { close(); confirmLogout(); } }, '🚪 ' + t('logOut'))) : null,
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍')),
-    ));
+    h('div', { class: 'card profile' },
+      h('div', { class: 'profile-me' }, avatar(me, 96)),
+      h('h2', {}, displayName(me)),
+      code ? h('p', { class: 'profile-fam' }, '🏠 ', famName || t('yourFamily'), ' · ', h('b', {}, code)) : '',
+      me.pin ? h('p', { class: 'profile-pin' }, '🔒 PIN ', h('b', {}, me.pin)) : '',
+      h('div', { class: 'profile-actions' },
+        action('✏️', t('editCharacter'), then(() => makeCharacter())),
+        code ? action('🔗', t('inviteFamily'), then(() => inviteCard(code))) : '',
+        action('🔒', me.pin ? t('changePin') : t('setPin'), then(() => askSetPin(() => renderCalendar()))),
+        action('🌐', next.name, () => { sfx.tap(); toggleLang(); close(); showProfile(); }),
+        action('🏠', t('addFamily'), then(() => familyOnboarding(null, { switching: true }))),
+        code ? action('👋', t('leaveFamily', { code }), then(() => confirmLeave()), 'warn') : ''),
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍'))));
   document.body.append(overlay);
 }
 
@@ -723,7 +768,7 @@ net.on('scored', msg => {
   if (!m || msg.from === store.player()?.id) return;
   const g = gameFor(msg.day);
   if (view === 'game') { crowd?.react(m.id, '🎉'); return; }
-  if (msg.done && msg.counted) toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('span', { class: 'emoji big' }, '🎁'));
+  if (msg.done && msg.onTime) toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('span', { class: 'emoji big' }, '🎁'));
   else toast(m, h('span', { class: 'emoji' }, g?.icon || '🎮'), h('b', {}, '⭐ ' + msg.points));
   sfx.chime();
 });
