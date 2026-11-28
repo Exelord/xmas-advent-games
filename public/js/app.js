@@ -150,7 +150,8 @@ function storyCard(part, scene, extra = '') {
   const read = h('button', { class: 'read-aloud emoji', 'aria-label': t('readAloud'), onclick: e => { e.stopPropagation(); readAloud(lines.join(' ')); } }, '🔊');
   const card = h('div', { class: 'story ' + extra },
     h('div', { class: 'scene emoji' }, ...scene.map((s, i) => h('span', { style: { animationDelay: (i * 0.35) + 's' } }, s))),
-    h('p', {}, lines.join(' ')),
+    // a little rhyme: one line of the verse per line
+    h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))),
     'speechSynthesis' in window ? read : null);
   return card;
 }

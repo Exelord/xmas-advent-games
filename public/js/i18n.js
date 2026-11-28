@@ -11,7 +11,7 @@ export const LANGS = ['en', 'pl', 'ro'];
 const TEXT = {
   en: {
     appTitle: 'Advent Games',
-    calendarTitle: 'ADVENT',
+    calendarTitle: '24 Doors to Christmas',
     langName: 'English',
     langSwitch: 'Language',
     // top bar and calendar
@@ -135,7 +135,7 @@ const TEXT = {
   },
   pl: {
     appTitle: 'Gry Adwentowe',
-    calendarTitle: 'ADWENT',
+    calendarTitle: '24 drzwi do Świąt',
     langName: 'Polski',
     langSwitch: 'Język',
     sound: 'Dźwięk',
@@ -250,7 +250,7 @@ const TEXT = {
   },
   ro: {
     appTitle: 'Jocuri de Advent',
-    calendarTitle: 'ADVENT',
+    calendarTitle: '24 de uși până la Crăciun',
     langName: 'Română',
     langSwitch: 'Limba',
     sound: 'Sunet',

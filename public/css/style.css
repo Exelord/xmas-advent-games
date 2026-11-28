@@ -67,12 +67,26 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- falling background snow ---------- */
 #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-/* two layers of dots sliding down: cheap for the phone (composited, no per-flake work) */
-#snow .snow-layer { position: absolute; left: -10%; right: -10%; top: -400px; height: calc(100% + 400px); will-change: transform;
-  background-image: radial-gradient(circle, rgba(255,255,255,.85) 0 1.8px, transparent 2.4px), radial-gradient(circle, rgba(255,255,255,.6) 0 1.2px, transparent 1.7px), radial-gradient(circle, rgba(255,255,255,.75) 0 2.4px, transparent 3px);
-  background-size: 233px 200px, 151px 80px, 311px 400px; background-position: 17px 40px, 97px 121px, 190px 260px; animation: snow-slide 26s linear infinite; }
-#snow .snow-layer.far { opacity: .5; background-size: 127px 100px, 89px 80px, 173px 200px; background-position: 41px 7px, 13px 61px, 101px 89px; animation-duration: 40s; }
-@keyframes snow-slide { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 400px, 0); } }
+/* Snow in three depths, each a dotted tile: a slow fall (outer layer) and a
+   gentle side-to-side sway (inner layer). Transform-only, so the phone's
+   compositor does it without waking the page (battery). Each tile height
+   divides 600px, so the fall loops without a jump. */
+#snow .snow-fall { position: absolute; left: -12%; right: -12%; top: -600px; height: calc(100% + 600px); will-change: transform; animation: snow-fall 60s linear infinite; }
+#snow .snow-sway { position: absolute; inset: 0; will-change: transform; animation: snow-sway 7s ease-in-out infinite alternate; }
+#snow .far .snow-sway { opacity: .45;
+  background-image: radial-gradient(circle, #fff 0 .9px, rgba(255,255,255,.4) 1.4px, transparent 2px), radial-gradient(circle, #fff 0 .7px, rgba(255,255,255,.3) 1.2px, transparent 1.7px);
+  background-size: 97px 100px, 71px 60px; background-position: 13px 21px, 52px 37px; }
+#snow .mid .snow-sway { opacity: .7; animation-duration: 5.5s;
+  background-image: radial-gradient(circle, #fff 0 1.4px, rgba(255,255,255,.45) 2.2px, transparent 3.2px), radial-gradient(circle, #fff 0 1.1px, rgba(255,255,255,.4) 1.9px, transparent 2.7px);
+  background-size: 173px 150px, 131px 200px; background-position: 41px 64px, 101px 13px; }
+#snow .near .snow-sway { opacity: .9; animation-duration: 4.2s;
+  background-image: radial-gradient(circle, #fff 0 2.2px, rgba(255,255,255,.5) 3.4px, transparent 5px), radial-gradient(circle, rgba(255,255,255,.95) 0 1.8px, rgba(255,255,255,.4) 3px, transparent 4.4px);
+  background-size: 263px 300px, 211px 200px; background-position: 77px 140px, 19px 47px; }
+#snow .far { animation-duration: 95s; }
+#snow .mid { animation-duration: 62s; }
+#snow .near { animation-duration: 40s; }
+@keyframes snow-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 600px, 0); } }
+@keyframes snow-sway { from { transform: translate3d(-14px, 0, 0); } to { transform: translate3d(14px, 0, 0); } }
 
 #app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
 
@@ -80,7 +94,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .topbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top)) 14px 6px; flex: 0 0 auto; }
 .topbar .title {
   flex: 1; text-align: center; font-family: var(--serif); font-weight: 700;
-  font-size: clamp(20px, 5.6vw, 36px); letter-spacing: .14em; padding-left: .14em; white-space: nowrap; overflow: hidden;
+  font-size: clamp(16px, 4.4vw, 26px); line-height: 1.15; letter-spacing: .01em; padding: 0 4px; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   color: #ffe7ad; text-shadow: 0 2px 0 rgba(0,0,0,.35);
   font-variation-settings: "SOFT" 100, "opsz" 72;
 }
@@ -717,3 +732,17 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lang-opt.on { box-shadow: none; }
 .card .lang-opt { background: #fffdf7; border: 2px solid var(--paper-edge); box-shadow: 0 2px 0 var(--paper-edge); color: var(--ink-soft); font-weight: 650; }
 .card .lang-opt.on { background: #fff6dc; border-color: var(--gold); box-shadow: 0 2px 0 var(--gold); color: var(--ink); }
+
+/* the story is a little rhyme: one verse line per row; a line that has to
+   wrap on a narrow phone is indented, so the verse still reads as verse */
+.story p.verse { font-size: 15.5px; line-height: 1.32; }
+.story p.verse span { display: block; padding-left: .9em; text-indent: -.9em; }
+.story p.verse span:nth-child(2n) { margin-bottom: .28em; }
+@media (max-width: 460px) {
+  .stop { grid-template-columns: 96px 1fr; gap: 10px; }
+  .stop.right { grid-template-columns: 1fr 96px; }
+  .stop.mid { grid-template-columns: 1fr; }
+  .stop .story { padding-left: 11px; padding-right: 11px; }
+  .story p.verse { font-size: 14px; line-height: 1.3; letter-spacing: -.1px; }
+  .stop .door .num { font-size: 36px; }
+}
