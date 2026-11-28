@@ -15,6 +15,7 @@ import * as story from './story.js';
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
 import { watchPlayer } from './watch.js';
+import { todayTree, NUDGE } from './today.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -79,6 +80,9 @@ function renderCalendar({ toToday = true } = {}) {
   const today = store.todayDoor();
   const wrap = h('div', { class: 'calendar-wrap' });
   const head = h('div', { class: 'trail-head' }, familySwitcher(), familyStrip());
+  // today's shared goal: everyone's bulb on the family tree
+  const tree = todayTree({ onPlay: playDay });
+  if (tree) head.append(tree);
   const next = store.nextDoor();
   const sleeps = store.sleepsUntilStart();
   if (next && next.at - store.now() < 36 * 3600000) head.append(nextDoorClock(next));
@@ -896,6 +900,11 @@ net.on('cheer', msg => {
       crowd.react(from.id, msg.emoji);
       gameFamily?._cheer(from.id, msg.emoji);
       sfx.chime();
+    } else if (msg.emoji === NUDGE && store.todayDoor()) {
+      // a relative rings my bell: come play today's game (tap to start)
+      const day = store.todayDoor();
+      toast(from, h('span', { class: 'emoji big' }, NUDGE), h('span', { class: 'emoji big' }, gameFor(day)?.icon || '🎄'), () => { if (gameFor(day)) playDay(day); });
+      sfx.bell();
     } else {
       toast(from, h('span', { class: 'emoji big' }, msg.emoji));
       sfx.bonus();
