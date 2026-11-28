@@ -263,8 +263,42 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 }
 .door.locked .num { opacity: .8; }
 .door.played .num { position: absolute; top: 6px; left: 10px; font-size: clamp(15px, 3.8vw, 22px); }
-/* a present opened: the door glows warm from the inside */
-.door.opened { background: radial-gradient(circle at 50% 58%, #ffe2a3 0, #ffb24d 30%, #b65a24 70%, #5a2614); --rim: #ffe7ad; }
+/* a present won: the door glows warm from the inside and the present sits in it,
+   with soft rays behind it (static) and one shine that sweeps across once */
+.door.opened { background: radial-gradient(circle at 50% 58%, #fff1c9 0, #ffd27a 26%, #e0892f 58%, #8a3d16 86%, #5a2614); --rim: #ffe7ad; overflow: hidden; }
+.door.opened::before {
+  background:
+    repeating-conic-gradient(from 0deg at 50% 58%, rgba(255, 250, 225, .32) 0 10deg, rgba(255, 250, 225, 0) 10deg 30deg),
+    radial-gradient(ellipse 70% 45% at 30% 12%, rgba(255,255,255,.22), transparent 70%);
+}
+.door .won { position: absolute; z-index: 1; left: 50%; top: 52%; width: 86%; max-width: 116px; aspect-ratio: 1; transform: translate(-50%, -50%); line-height: 0; }
+.door .won .art-img { width: 100%; height: 100%; display: block; transform-origin: 50% 92%; }
+.door.opened .ribbon { display: none; }
+.door.opened::after { content: ""; position: absolute; z-index: 2; top: -20%; bottom: -20%; left: 0; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+  transform: translateX(-120%) skewX(-12deg); animation: door-shine 1.4s ease-out .6s 1 both; }
+@keyframes door-shine { to { transform: translateX(320%) skewX(-12deg); } }
+/* while on screen the present hops, squashes and wiggles now and then, and two glints twinkle */
+.door.opened.awake .won .art-img { animation: present-hop 3.6s cubic-bezier(.3, .7, .4, 1) infinite; animation-delay: var(--hop-delay, 0s); }
+@keyframes present-hop {
+  0%, 62%, 100% { transform: none; }
+  66% { transform: scale(1.08, .9); }
+  74% { transform: translateY(-14%) scale(.94, 1.08); }
+  82% { transform: translateY(0) scale(1.06, .94); }
+  86% { transform: rotate(-5deg); }
+  90% { transform: rotate(4deg); }
+  94% { transform: rotate(-2deg); }
+}
+.door .won .glint { position: absolute; z-index: 2; width: 18%; aspect-ratio: 1; opacity: 0;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); background: #fffbe6; }
+.door .won .g1 { left: -4%; top: 44%; }
+.door .won .g2 { right: 0; top: 2%; width: 14%; }
+.door.opened.awake .won .glint { animation: glint 3.6s ease-in-out infinite; animation-delay: var(--hop-delay, 0s); }
+.door.opened.awake .won .g2 { animation-delay: calc(var(--hop-delay, 0s) - 1.8s); }
+@keyframes glint { 0%, 70%, 100% { opacity: 0; transform: scale(.4); } 80% { opacity: 1; transform: scale(1.1); } 90% { opacity: 0; transform: scale(.6); } }
+.door.opened .num { z-index: 3; }
+.door.opened.shape-round .num, .door.opened.shape-arch .num { left: 22%; top: 7%; }
+@media (prefers-reduced-motion: reduce) { .door.opened::after, .door.opened.awake .won .art-img, .door.opened.awake .won .glint { animation: none; } .door.opened::after { opacity: 0; } }
 /* today's door: a ring of gold (static: battery) */
 .door.today { --rim: var(--gold); z-index: 2;
   box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 0 5px rgba(0,0,0,.16), inset 0 -16px 24px rgba(0,0,0,.2),

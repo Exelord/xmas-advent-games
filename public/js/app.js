@@ -301,6 +301,14 @@ const DOOR_LOOKS = [
   /* 24 Christmas Eve   */ { shape: 'eve',    wrap: 'gold',    a: '#ffd86b', b: '#b8770f', rim: '#ffe9a8', hint: '🎅', ribbon: '#d7263d' },
 ];
 
+// won presents only bounce while they are on screen (battery)
+let seenIO = null;
+function wakeWhenSeen(el) {
+  if (!('IntersectionObserver' in window)) { el.classList.add('awake'); return; }
+  seenIO ||= new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle('awake', e.isIntersecting); });
+  seenIO.observe(el);
+}
+
 /** a drawn picture for an emoji (see art.js), or the emoji itself when there is no drawing */
 function picture(emoji, cls) {
   const name = artFor(emoji);
@@ -331,9 +339,18 @@ function door(day, today) {
   if (day === DAYS) el.append(h('span', { class: 'eve-sparkles', 'aria-hidden': 'true' }, ...Array.from({ length: 9 }, () => h('i'))));
   el.append(h('span', { class: 'num' }, day));
   if (unlocked && played && game) {
-    el.append(picture(game.icon, 'icon'));
-    if (rec.done) { el.classList.add('opened'); el.append(h('span', { class: 'stars emoji' }, '🎁')); }
-    else if (rec.funDone) el.append(h('span', { class: 'stars emoji' }, '🎈'));
+    if (rec.done) {
+      // the present that was won sits in the open door, wrapped and shiny
+      el.classList.add('opened');
+      el.append(h('span', { class: 'won', 'aria-hidden': 'true' },
+        h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }),
+        h('img', { class: 'art-img', src: artURL('prize' + (day % 6)), alt: '', draggable: 'false', decoding: 'async' })));
+      el.style.setProperty('--hop-delay', -((day * 0.7) % 3.6).toFixed(2) + 's');
+      wakeWhenSeen(el);
+    } else {
+      el.append(picture(game.icon, 'icon'));
+      if (rec.funDone) el.append(picture('🎈', 'stars'));
+    }
   } else if (!unlocked) {
     el.append(h('span', { class: 'keyhole', 'aria-hidden': 'true' }));
   }

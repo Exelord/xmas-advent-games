@@ -90,6 +90,24 @@ const D = {
     + `<rect x="44" y="26" width="12" height="66" ${st(r)}/>`
     + `<path d="M50 26 C36 4 18 14 30 24 Q38 28 50 26 Z" ${st(r)}/><path d="M50 26 C64 4 82 14 70 24 Q62 28 50 26 Z" ${st(r)}/>`
     + face(30, 64, .85) + `<path d="M64 60 l4 4 l4 -4 M64 70 l4 4 l4 -4" fill="none" stroke="#fff" stroke-width="2.5" opacity=".6" stroke-linecap="round"/>`,
+  // a present that was won: shiny paper, a big bow, a gift tag and sparkles
+  prize: (c = '#ff5d73', r = '#ffd23f', dark = '#c8323f') => `<rect x="14" y="40" width="72" height="52" rx="9" ${st(c)}/>`
+    + `<path d="M14 72 H86 V83 Q86 92 77 92 H23 Q14 92 14 83 Z" fill="${dark}" opacity=".35"/>`
+    + `<rect x="9" y="29" width="82" height="18" rx="7" ${st(c)}/>`
+    + `<path d="M18 33 Q30 31 40 33" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/><path d="M20 48 V64" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>`
+    + `<rect x="43" y="29" width="14" height="63" ${st(r)}/><rect x="9" y="56" width="82" height="9" fill="${r}" stroke="${INK}" stroke-width="2.4" opacity=".95"/>`
+    + `<path d="M50 30 C30 2 10 14 24 25 Q34 32 50 30 Z" ${st(r)}/><path d="M50 30 C70 2 90 14 76 25 Q66 32 50 30 Z" ${st(r)}/>`
+    + `<path d="M50 30 C36 14 26 18 30 23 Q38 28 50 30 Z M50 30 C64 14 74 18 70 23 Q62 28 50 30 Z" fill="#fff" opacity=".35"/>`
+    + `<circle cx="50" cy="29" r="7" ${st(r)}/>`
+    + `<path d="M8 12 Q9 18 15 19 Q9 20 8 26 Q7 20 1 19 Q7 18 8 12 Z" fill="#fff6c8" stroke="${INK}" stroke-width="1.6"/>`
+    + `<path d="M90 2 Q91.5 9 98 10 Q91.5 11 90 18 Q88.5 11 82 10 Q88.5 9 90 2 Z" fill="#fff6c8" stroke="${INK}" stroke-width="1.6"/>`
+    + face(30, 80, .75),
+  prize0: () => D.prize('#ff5d73', '#ffd23f', '#c8323f'),
+  prize1: () => D.prize('#5aa6ff', '#ff8fb1', '#2f6fd0'),
+  prize2: () => D.prize('#3cb371', '#ff5d73', '#1f7a4a'),
+  prize3: () => D.prize('#b07bff', '#ffd23f', '#6f45c8'),
+  prize4: () => D.prize('#ffc93c', '#e8473f', '#c88a10'),
+  prize5: () => D.prize('#ff8fb1', '#5aa6ff', '#d0507a'),
   giftBlue: () => D.gift('#5aa6ff', '#ff8fb1'),
   giftGreen: () => D.gift('#3cb371', '#ff5d73'),
   bell: () => `<path d="M50 10 C28 10 24 34 24 50 C24 62 16 70 12 76 H88 C84 70 76 62 76 50 C76 34 72 10 50 10 Z" ${st('#ffc93c')}/>`
