@@ -67,12 +67,19 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- falling background snow ---------- */
 #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-/* two layers of dots sliding down: cheap for the phone (composited, no per-flake work) */
-#snow .snow-layer { position: absolute; left: -10%; right: -10%; top: -400px; height: calc(100% + 400px); will-change: transform;
-  background-image: radial-gradient(circle, rgba(255,255,255,.85) 0 1.8px, transparent 2.4px), radial-gradient(circle, rgba(255,255,255,.6) 0 1.2px, transparent 1.7px), radial-gradient(circle, rgba(255,255,255,.75) 0 2.4px, transparent 3px);
-  background-size: 233px 200px, 151px 80px, 311px 400px; background-position: 17px 40px, 97px 121px, 190px 260px; animation: snow-slide 26s linear infinite; }
-#snow .snow-layer.far { opacity: .5; background-size: 127px 100px, 89px 80px, 173px 200px; background-position: 41px 7px, 13px 61px, 101px 89px; animation-duration: 40s; }
-@keyframes snow-slide { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 400px, 0); } }
+/* PERFORMANCE: the snow is ONE layer (a dotted tile with three flake sizes)
+   moving with ONE transform-only animation. The keyframes zigzag a little
+   on the way down, so it drifts like snow, not straight like rain. Keep it a
+   single small layer: several full-screen layers made phones lag and heat.
+   The tile height (300px) divides the fall (600px), so it loops seamlessly. */
+#snow .snow-fall { position: absolute; left: -24px; right: -24px; top: -600px; height: calc(100% + 600px); will-change: transform;
+  background-image: radial-gradient(circle, rgba(255,255,255,.95) 0 2px, rgba(255,255,255,.45) 3px, transparent 4.2px), radial-gradient(circle, rgba(255,255,255,.8) 0 1.3px, rgba(255,255,255,.35) 2.1px, transparent 3px), radial-gradient(circle, rgba(255,255,255,.6) 0 .8px, transparent 1.6px);
+  background-size: 241px 300px, 157px 150px, 89px 100px; background-position: 61px 40px, 17px 97px, 44px 13px;
+  opacity: .8; animation: snow-fall 48s linear infinite; }
+@keyframes snow-fall {
+  0% { transform: translate3d(0, 0, 0); } 12.5% { transform: translate3d(14px, 75px, 0); } 25% { transform: translate3d(0, 150px, 0); }
+  37.5% { transform: translate3d(-14px, 225px, 0); } 50% { transform: translate3d(0, 300px, 0); } 62.5% { transform: translate3d(14px, 375px, 0); }
+  75% { transform: translate3d(0, 450px, 0); } 87.5% { transform: translate3d(-14px, 525px, 0); } 100% { transform: translate3d(0, 600px, 0); } }
 
 #app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
 
@@ -80,7 +87,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .topbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top)) 14px 6px; flex: 0 0 auto; }
 .topbar .title {
   flex: 1; text-align: center; font-family: var(--serif); font-weight: 700;
-  font-size: clamp(20px, 5.6vw, 36px); letter-spacing: .14em; padding-left: .14em; white-space: nowrap; overflow: hidden;
+  font-size: clamp(16px, 4.4vw, 26px); line-height: 1.15; letter-spacing: .01em; padding: 0 4px; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   color: #ffe7ad; text-shadow: 0 2px 0 rgba(0,0,0,.35);
   font-variation-settings: "SOFT" 100, "opsz" 72;
 }
@@ -117,13 +125,23 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .fam-name { font-size: 13px; font-weight: 800; color: var(--cream); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fam-badge { position: absolute; top: 30px; left: 0; font-size: 22px; animation: pulse 1s infinite; }
 .fam-score { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 900; background: var(--gold); color: #3a2a00; padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
-.fam-invite { width: 54px; height: 54px; font-size: 22px; border-style: dashed; background: transparent; box-shadow: none; }
+.fam-invite { width: 54px; height: 54px; font-size: 32px; font-weight: 800; line-height: 1; color: #ffe7ad; background: #1c2c60; border: 2px solid rgba(242, 193, 78, .5); }
 .fam-join { display: flex; align-items: center; gap: 4px; padding: 8px 16px; border-radius: 30px; background: #1c2c60; border: 2px dashed var(--line); font-size: 30px; }
 .fam-join .plus { font-size: 20px; }
 
 /* ---------- calendar ---------- */
 .calendar-wrap { flex: 1; overflow-y: auto; padding: 4px 14px calc(24px + var(--safe-bottom)); -webkit-overflow-scrolling: touch; }
 .countdown { text-align: center; margin: 4px auto 14px; font-size: 26px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--serif); }
+.icon { display: inline-block; width: 1em; height: 1em; flex: none; vertical-align: middle; }
+/* the small paper sign under the family: when the first / next door opens */
+.countdown.sign { width: fit-content; max-width: calc(100% - 24px); padding: 8px 18px 8px 12px; gap: 10px; border-radius: 30px;
+  font-family: var(--sans); font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--ink); text-align: left;
+  background: var(--paper); border: 1px solid var(--paper-edge);
+  box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px rgba(227, 207, 165, .8), 0 4px 0 rgba(0,0,0,.25), 0 10px 20px rgba(0,0,0,.25); }
+.countdown.sign .icon { width: 30px; height: 30px; }
+.countdown.sign b { color: var(--gold-ink); font-weight: 900; }
+.countdown.sign .clock { font-family: var(--serif); font-weight: 700; font-size: 19px; color: var(--ink); }
+.sign-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--paper-edge); flex: none; }
 .countdown .emoji { font-size: 34px; }
 .calendar { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); max-width: 980px; margin: 0 auto; }
 @media (min-width: 700px) { .calendar { grid-template-columns: repeat(6, 1fr); gap: 16px; } }
@@ -171,14 +189,17 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door .ribbon { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, transparent calc(50% - 5px), var(--rib) calc(50% - 5px), var(--rib) calc(50% + 5px), transparent calc(50% + 5px)),
               linear-gradient(0deg, transparent calc(50% - 5px), var(--rib) calc(50% - 5px), var(--rib) calc(50% + 5px), transparent calc(50% + 5px)); opacity: .85; }
-.door .ribbon::after { content: "🎀"; position: absolute; left: 50%; top: -2px; transform: translateX(-50%); font-size: clamp(18px, 5vw, 28px);
-  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-.door:has(.ribbon) .num { background: rgba(0,0,0,.35); border-radius: 50%; min-width: 1.5em; line-height: 1.5em; text-align: center; }
+.door .ribbon::before, .door .ribbon::after { /* a drawn bow: two loops of ribbon */
+  content: ""; position: absolute; top: -3px; width: clamp(14px, 4vw, 20px); height: clamp(10px, 3vw, 14px);
+  border: 4px solid var(--rib); border-radius: 50%; box-shadow: inset 0 -2px 0 rgba(0,0,0,.18); }
+.door .ribbon::before { left: 50%; transform: translateX(-100%) rotate(-24deg); transform-origin: right center; }
+.door .ribbon::after { left: 50%; transform: rotate(24deg); transform-origin: left center; }
+.door:has(.ribbon) .num { background: rgba(0,0,0,.3); border-radius: 50%; min-width: 1.5em; line-height: 1.5em; text-align: center; }
 
 /* a faint picture of what is behind the door */
 .door .hint { position: absolute; right: 7%; bottom: 6%; font-size: clamp(16px, 4.6vw, 26px); opacity: .5; filter: saturate(.7); pointer-events: none; }
-.door.locked .hint { opacity: .28; filter: grayscale(.6); }
-.door.locked .lock { left: 9%; }
+.door.locked .hint { display: none; }
+
 
 /* the tile before door 24: a little tree with twinkling lights */
 .door-filler { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 1.12; font-size: clamp(34px, 10vw, 60px); filter: drop-shadow(0 0 14px rgba(47,210,122,.45)); }
@@ -198,7 +219,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
     0 0 0 3px rgba(242, 193, 78, .5), 0 6px 0 rgba(10, 16, 40, .35), 0 0 46px 8px rgba(255, 201, 74, .35); }
 .door.eve::before { display: none; }
 .door.eve .num { font-size: clamp(56px, 16vw, 96px); color: #5a2d00; text-shadow: 0 2px 0 #fff4c4; background: none; }
-.door.eve .ribbon::after { font-size: clamp(34px, 9vw, 52px); top: -6px; }
+.door.eve .ribbon::before, .door.eve .ribbon::after { width: 30px; height: 20px; border-width: 6px; top: -6px; }
 .door.eve .hint { font-size: clamp(30px, 8vw, 48px); opacity: .9; filter: none; right: 7%; }
 .door.eve.locked { filter: saturate(.8) brightness(.9); }
 .door.eve.played .num { position: relative; top: auto; left: auto; font-size: clamp(40px, 11vw, 64px); }
@@ -222,7 +243,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 }
 .door .icon { position: relative; font-size: clamp(32px, 9vw, 56px); filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
 .door .stars { position: absolute; bottom: 6%; right: 8%; font-size: clamp(16px, 4vw, 24px); }
-.door .lock { position: absolute; bottom: 8%; font-size: clamp(12px, 3vw, 18px); opacity: .7; }
+/* a little brass keyhole on doors that are still shut */
+.door .keyhole { position: absolute; left: 50%; bottom: 8%; width: 12px; height: 17px; transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(circle at 50% 34%, #2a1c14 0 2.6px, transparent 3px), linear-gradient(#2a1c14, #2a1c14) 50% 72% / 3px 7px no-repeat, #e3b85a;
+  box-shadow: 0 1px 0 rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.5); }
+.door.shape-house .keyhole { bottom: 7%; }
+.door.locked .num { margin-bottom: 14%; }
+.door.locked.shape-house .num { margin-top: 12%; margin-bottom: 0; }
 /* not open yet: frosted over, like a window on a cold night */
 .door.locked { filter: saturate(.55) brightness(.92); }
 .door.locked::before {
@@ -383,6 +410,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* ---------- characters ---------- */
 .avatar { position: relative; flex: 0 0 auto; }
 .av-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
+/* PERFORMANCE: no filters on the main page (each one is an extra paint surface while scrolling) */
+.calendar-wrap .av-svg, .topbar .av-svg { filter: none; }
 .av-eyes { animation: blink 6s infinite; }
 /* no blinking on the calendar: it keeps the phone redrawing (battery) */
 .calendar-wrap .av-eyes, .topbar .av-eyes { animation: none; }
@@ -581,12 +610,14 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .maker-title small { display: block; color: var(--cream-dim); font-size: 13px; }
 .door.eve .ribbon { background: linear-gradient(90deg, transparent calc(18% - 6px), var(--rib) calc(18% - 6px), var(--rib) calc(18% + 6px), transparent calc(18% + 6px)),
   linear-gradient(0deg, transparent calc(78% - 6px), var(--rib) calc(78% - 6px), var(--rib) calc(78% + 6px), transparent calc(78% + 6px)); }
-.door.eve .ribbon::after { left: 18%; }
+.door.eve .ribbon::before, .door.eve .ribbon::after { left: 18%; }
 
 /* ---------- my profile (tap your own face) ---------- */
 .card.profile h2 { margin-top: 2px; }
 .profile-me { display: flex; justify-content: center; }
 .profile-fam, .profile-pin { margin: 4px 0; }
+.pin-eye { font-size: 20px; padding: 4px 8px; margin-left: 2px; vertical-align: middle; border-radius: 12px; }
+.pin-eye:active { transform: scale(.9); }
 .profile-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
 .profile-action {
   display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 12px; border-radius: 18px; text-align: left;
@@ -601,7 +632,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
    there the trail winds down a moonlit snowy hill to the big tree. */
 .calendar-wrap { overflow-x: hidden; }
 .trail-head { max-width: 620px; margin: 0 auto; }
-.trail { --village-h: clamp(190px, 54vw, 280px); position: relative; max-width: 620px; margin: 0 auto; padding: 0 0 40px; }
+.trail { --village-h: min(max(clamp(190px, 54vw, 280px), 30vw), 460px); /* >= 30% of the width so the sliced village keeps its moon and roofs */ position: relative; max-width: 620px; margin: 0 auto; padding: 0 0 40px; }
 /* the snowfield, full width behind the trail (static, painted once) */
 .trail::before {
   content: ""; position: absolute; z-index: 0; pointer-events: none;
@@ -622,27 +653,35 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .story { position: relative; z-index: 1; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); border-radius: 20px;
   padding: 10px 14px 12px; box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px rgba(227, 207, 165, .8), 0 4px 0 rgba(30, 40, 80, .18), 0 12px 22px rgba(20, 30, 70, .28); }
 .story p { margin: 0 0 2px; font-size: 17px; line-height: 1.4; color: var(--ink); font-weight: 650; }
-.story .scene { display: flex; gap: 4px; font-size: 30px; line-height: 1.1; margin-bottom: 6px; }
+.story .scene { display: flex; align-items: center; gap: 2px; line-height: 1; margin-bottom: 8px; }
 .story .scene span { display: inline-block; }
 /* only today's chapter (and the intro) moves, to save battery */
 .stop.here .story .scene span { animation: bob 2.4s ease-in-out infinite; }
-.story .scene span:last-child { font-size: 38px; margin-left: auto; }
-.story .read-aloud { position: absolute; right: 8px; bottom: 6px; border: 0; background: none; font-size: 20px; opacity: .75; cursor: pointer; padding: 4px; }
+.story .scene .art .icon { width: 36px; height: 36px; display: block; }
+/* the day's picture in a little round frame, like a sticker in the storybook */
+.story .scene .prop { margin-left: auto; width: 48px; height: 48px; display: grid; place-items: center; font-size: 27px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fffdf7, var(--paper-2)); box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--paper-edge), 0 3px 0 2px rgba(180, 140, 70, .25); }
+.story .read-aloud { position: absolute; right: 8px; bottom: 6px; border: 0; background: none; cursor: pointer; padding: 6px; line-height: 0; }
+.story .read-aloud .icon { width: 22px; height: 22px; opacity: .8; }
 .story:has(.read-aloud) p:last-of-type { padding-right: 30px; }
-.story.intro { margin: -34px auto 30px; max-width: 460px; text-align: center; padding: 14px 18px 16px; }
+.story.intro { margin: -34px auto 30px; max-width: 460px; text-align: center; padding: 30px 18px 16px; }
+.story.ending { padding-top: 30px; }
 .story.intro::before, .story.ending::before { /* a little gold star pinned on top */
   content: "✦"; position: absolute; left: 50%; top: -15px; transform: translateX(-50%); width: 30px; height: 30px; border-radius: 50%;
   display: grid; place-items: center; font-size: 16px; color: #fff8e0; background: var(--gold); box-shadow: 0 0 0 3px var(--paper), 0 3px 0 3px rgba(30, 40, 80, .15);
 }
-.story.intro .scene, .story.ending .scene { justify-content: center; font-size: 38px; }
-.story.intro .scene span:last-child, .story.ending .scene span:last-child { margin-left: 0; font-size: 38px; }
+.story.intro .scene, .story.ending .scene { justify-content: center; gap: 8px; }
+.story.intro .scene .art .icon, .story.ending .scene .art .icon { width: 42px; height: 42px; }
+
 .story.intro p, .story.ending p { font-family: var(--serif); font-size: 19px; font-weight: 500; line-height: 1.45; font-variation-settings: "SOFT" 100; }
 /* chapters still to come: a window covered in frost */
-.story.frosted { background: linear-gradient(180deg, rgba(236, 243, 255, .5), rgba(214, 226, 250, .38)); border: 2px dashed rgba(255,255,255,.7);
-  box-shadow: none; text-align: center; color: #26336a; }
-.story.frosted .scene { justify-content: center; font-size: 26px; opacity: .75; }
-.story.frosted .scene span:last-child { margin-left: 0; font-size: 26px; }
-.story.frosted p { font-size: 14px; font-weight: 800; color: #26336a; opacity: .85; }
+/* chapters still to come: a pane of frosted glass with a drawn snowflake */
+.story.frosted { background: radial-gradient(ellipse 90% 80% at 50% 50%, rgba(214, 226, 250, .35), rgba(240, 246, 255, .62));
+  border: 1px solid rgba(255,255,255,.75); box-shadow: inset 0 0 0 4px rgba(255,255,255,.18), 0 6px 14px rgba(20, 30, 70, .14);
+  text-align: center; color: #26336a; padding: 12px 14px; }
+.story.frosted .scene { justify-content: center; margin-bottom: 4px; }
+.story.frosted .icon-flake { width: 26px; height: 26px; }
+.story.frosted p { font-family: var(--serif); font-style: italic; font-size: 15px; font-weight: 500; color: #26336a; }
 
 .stop { position: relative; display: grid; grid-template-columns: minmax(104px, 132px) 1fr; gap: 16px; align-items: center; margin-bottom: 38px; z-index: 1; }
 .stop.right { grid-template-columns: 1fr minmax(104px, 132px); }
@@ -667,7 +706,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .stop .door.played .num { font-size: 18px; }
 .stop.mid .door .num { font-size: clamp(56px, 16vw, 96px); }
 .stop.mid .door.played .num { font-size: clamp(40px, 11vw, 64px); }
-.walker { position: absolute; z-index: 3; bottom: -18px; right: -16px; animation: bob 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 4px rgba(20, 30, 70, .4)); pointer-events: none; }
+.walker { position: absolute; z-index: 3; bottom: -18px; right: -16px; animation: bob 1.6s ease-in-out infinite; pointer-events: none; }
 .walker .avatar { border-radius: 50%; box-shadow: 0 0 0 3px #fff8e6; }
 .stop.right .walker { right: auto; left: -16px; }
 .stop.mid .walker { right: 6%; bottom: -18px; }
@@ -717,3 +756,17 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lang-opt.on { box-shadow: none; }
 .card .lang-opt { background: #fffdf7; border: 2px solid var(--paper-edge); box-shadow: 0 2px 0 var(--paper-edge); color: var(--ink-soft); font-weight: 650; }
 .card .lang-opt.on { background: #fff6dc; border-color: var(--gold); box-shadow: 0 2px 0 var(--gold); color: var(--ink); }
+
+/* the story is a little rhyme: one verse line per row; a line that has to
+   wrap on a narrow phone is indented, so the verse still reads as verse */
+.story p.verse { font-size: 15.5px; line-height: 1.32; }
+.story p.verse span { display: block; padding-left: .9em; text-indent: -.9em; }
+.story p.verse span:nth-child(2n) { margin-bottom: .28em; }
+@media (max-width: 460px) {
+  .stop { grid-template-columns: 96px 1fr; gap: 10px; }
+  .stop.right { grid-template-columns: 1fr 96px; }
+  .stop.mid { grid-template-columns: 1fr; }
+  .stop .story { padding-left: 11px; padding-right: 11px; }
+  .story p.verse { font-size: 14px; line-height: 1.3; letter-spacing: -.1px; }
+  .stop .door .num { font-size: 36px; }
+}

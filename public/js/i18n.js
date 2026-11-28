@@ -11,7 +11,7 @@ export const LANGS = ['en', 'pl', 'ro'];
 const TEXT = {
   en: {
     appTitle: 'Advent Games',
-    calendarTitle: 'ADVENT',
+    calendarTitle: '24 Doors to Christmas',
     langName: 'English',
     langSwitch: 'Language',
     // top bar and calendar
@@ -101,6 +101,7 @@ const TEXT = {
     leaveAsk: 'Leave family {code}? Your character, presents and points there will be deleted. If you join again later, you start fresh.',
     editCharacter: 'My character',
     changePin: 'Change PIN',
+    showPin: 'Show PIN',
     latePoints: 'points count, the present was yesterday',
     profileStep: 'your profile, step {n} of 2',
     startOver: 'start over',
@@ -175,7 +176,7 @@ const TEXT = {
   },
   pl: {
     appTitle: 'Gry Adwentowe',
-    calendarTitle: 'ADWENT',
+    calendarTitle: '24 drzwi do Świąt',
     langName: 'Polski',
     langSwitch: 'Język',
     sound: 'Dźwięk',
@@ -257,6 +258,7 @@ const TEXT = {
     leaveAsk: 'Opuścić rodzinę {code}? Twoja postać, prezenty i punkty w tej rodzinie zostaną usunięte. Jeśli dołączysz ponownie, zaczniesz od nowa.',
     editCharacter: 'Moja postać',
     changePin: 'Zmień PIN',
+    showPin: 'Pokaż PIN',
     latePoints: 'punkty się liczą, prezent był wczoraj',
     profileStep: 'twój profil, krok {n} z 2',
     startOver: 'zacznij od nowa',
@@ -330,7 +332,7 @@ const TEXT = {
   },
   ro: {
     appTitle: 'Jocuri de Advent',
-    calendarTitle: 'ADVENT',
+    calendarTitle: '24 de uși până la Crăciun',
     langName: 'Română',
     langSwitch: 'Limba',
     sound: 'Sunet',
@@ -412,6 +414,7 @@ const TEXT = {
     leaveAsk: 'Ieși din familia {code}? Personajul, cadourile și punctele tale de acolo vor fi șterse. Dacă revii mai târziu, o iei de la capăt.',
     editCharacter: 'Personajul meu',
     changePin: 'Schimbă PIN-ul',
+    showPin: 'Arată PIN-ul',
     latePoints: 'punctele contează, cadoul a fost ieri',
     profileStep: 'profilul tău, pasul {n} din 2',
     startOver: 'ia-o de la capăt',

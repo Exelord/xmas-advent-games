@@ -45,7 +45,7 @@ const tree = () => h('div', { html: `<svg class="tree" viewBox="0 0 120 150" ari
 </svg>` });
 
 /** The line under the buttons: when the first door opens, or which door is open. */
-function whenLine() {
+export function whenLine() {
   const now = store.now();
   const first = store.releaseDate(1, now);
   const time = first.toLocaleTimeString(lang(), { hour: 'numeric', minute: '2-digit' });

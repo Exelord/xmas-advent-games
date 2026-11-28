@@ -113,9 +113,10 @@ export function celebrate(kind = 'confetti', ms = 3500) {
 }
 
 /** Gentle background snowfall made of DOM dots. */
-/** Gentle falling snow behind everything: two dotted layers sliding down
+/** Gentle falling snow behind everything: one dotted layer drifting down
  *  (cheap on phone batteries). `count` is kept for older callers. */
 export function startBackgroundSnow(el, count = 0) { // eslint-disable-line no-unused-vars
   if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  el.replaceChildren(h('div', { class: 'snow-layer far' }), h('div', { class: 'snow-layer' }));
+  // one layer only (see #snow in style.css): several layers made phones lag
+  el.replaceChildren(h('div', { class: 'snow-fall' }));
 }

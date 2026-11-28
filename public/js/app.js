@@ -11,8 +11,8 @@ import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js';
 import * as story from './story.js';
-import { showWelcome } from './welcome.js';
-import { village, trailPines, bigTree } from './decor.js';
+import { showWelcome, whenLine } from './welcome.js';
+import { village, trailPines, bigTree, icon, storyArt } from './decor.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -89,7 +89,10 @@ function renderCalendar({ toToday = true } = {}) {
   const sleeps = store.sleepsUntilStart();
   if (next && next.at - store.now() < 36 * 3600000) head.append(nextDoorClock(next));
   else if (sleeps > 0) {
-    head.append(h('div', { class: 'countdown', title: t('sleeps') }, h('span', { class: 'emoji' }, '🌙'), String(sleeps), h('span', { class: 'emoji' }, '💤')));
+    // a small paper sign: "The first door opens in 3 days, at 18:00"
+    const words = h('span', { class: 'sign-text' });
+    words.innerHTML = whenLine();
+    head.append(h('div', { class: 'countdown sign', title: t('sleeps') }, icon('moon'), words));
   }
   const path = snowTrail(today);
   wrap.append(head, path);
@@ -130,7 +133,7 @@ function snowTrail(today) {
     const chapter = open
       ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop])
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
-          h('div', { class: 'scene emoji' }, '❄️'),
+          h('div', { class: 'scene' }, icon('flake')),
           h('p', {}, t('storyLater', { n: day })));
     // a little pine or two by the path
     const deco = h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailPines(day));
@@ -148,10 +151,16 @@ function snowTrail(today) {
 /** One chapter: the friends and a picture, very short lines, and a button that reads it aloud. */
 function storyCard(part, scene, extra = '') {
   const lines = story.lines(part);
-  const read = h('button', { class: 'read-aloud emoji', 'aria-label': t('readAloud'), onclick: e => { e.stopPropagation(); readAloud(lines.join(' ')); } }, '🔊');
+  const read = h('button', { class: 'read-aloud', 'aria-label': t('readAloud'), onclick: e => { e.stopPropagation(); readAloud(lines.join(' ')); } }, icon('speak'));
+  // the friends are drawn; the day's picture sits in a little round frame
+  const pic = (s, i) => {
+    const art = storyArt(s);
+    return h('span', { class: art ? 'art' : 'prop emoji', style: { animationDelay: (i * 0.35) + 's' } }, art || s);
+  };
   const card = h('div', { class: 'story ' + extra },
-    h('div', { class: 'scene emoji' }, ...scene.map((s, i) => h('span', { style: { animationDelay: (i * 0.35) + 's' } }, s))),
-    h('p', {}, lines.join(' ')),
+    h('div', { class: 'scene' }, ...scene.map(pic)),
+    // a little rhyme: one line of the verse per line
+    h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))),
     'speechSynthesis' in window ? read : null);
   return card;
 }
@@ -225,12 +234,12 @@ function drawTrail(trail) {
   }
 }
 
-/** "🎁 9  ⏳ 2:14:05": time until the next door opens (18:00 CET). Redraws the calendar when it opens. */
+/** A small paper sign, "Next door 9 · 2:14:05": time until the next door opens (18:00 CET). Redraws the calendar when it opens. */
 let clockTimer = null;
 function nextDoorClock(next) {
   const time = h('span', { class: 'clock' });
-  const el = h('div', { class: 'countdown next-door', 'aria-label': t('nextDoor') },
-    h('span', { class: 'emoji' }, '🎁'), String(next.day), h('span', { class: 'emoji' }, '⏳'), time);
+  const el = h('div', { class: 'countdown sign next-door', 'aria-label': t('nextDoor') },
+    icon('door'), h('span', { class: 'sign-text' }, t('nextDoor') + ' ', h('b', {}, String(next.day))), h('span', { class: 'sign-dot', 'aria-hidden': 'true' }), time);
   let started = false;
   const tick = () => {
     const ms = next.at - store.now();
@@ -314,7 +323,7 @@ function door(day, today) {
     if (rec.done) { el.classList.add('opened'); el.append(h('span', { class: 'stars emoji' }, '🎁')); }
     else if (rec.funDone) el.append(h('span', { class: 'stars emoji' }, '🎈'));
   } else if (!unlocked) {
-    el.append(h('span', { class: 'lock emoji' }, '❄️'));
+    el.append(h('span', { class: 'keyhole', 'aria-hidden': 'true' }));
   }
   // faces of family members who already opened this door
   const meId = store.player()?.id;
@@ -381,7 +390,7 @@ function familyStrip() {
     b.append(h('span', { class: 'fam-name' }, displayName(m)));
     strip.append(b);
   }
-  strip.append(h('button', { class: 'fam-invite round-btn emoji', 'aria-label': t('inviteFamily'), onclick: () => inviteCard(net.familyCode()) }, '➕'));
+  strip.append(h('button', { class: 'fam-invite round-btn', 'aria-label': t('inviteFamily'), onclick: () => inviteCard(net.familyCode()) }, '+'));
   return strip;
 }
 
@@ -579,6 +588,20 @@ function familyOnboarding(code = null, { switching = false } = {}) {
   else if (!switching) return welcome();
   else home();
   document.body.append(overlay);
+}
+
+/** My PIN in the profile: hidden as dots until I tap the eye. */
+function pinLine(pin) {
+  const value = h('b', {}, '•'.repeat(pin.length));
+  let shown = false;
+  const eye = h('button', { class: 'pin-eye emoji', type: 'button', 'aria-label': t('showPin'), 'aria-pressed': 'false', onclick: e => {
+    e.stopPropagation();
+    shown = !shown;
+    value.textContent = shown ? pin : '•'.repeat(pin.length);
+    eye.textContent = shown ? '🙈' : '👁️';
+    eye.setAttribute('aria-pressed', String(shown));
+  } }, '👁️');
+  return h('p', { class: 'profile-pin' }, '🔒 PIN ', value, ' ', eye);
 }
 
 function inviteCard(code, fresh = false) {
@@ -865,7 +888,7 @@ function showProfile() {
       h('div', { class: 'profile-me' }, avatar(me, 96)),
       h('h2', {}, displayName(me)),
       code ? h('p', { class: 'profile-fam' }, '🏠 ', famName || t('yourFamily'), ' · ', h('b', {}, code)) : '',
-      me.pin ? h('p', { class: 'profile-pin' }, '🔒 PIN ', h('b', {}, me.pin)) : '',
+      me.pin ? pinLine(me.pin) : '',
       h('div', { class: 'profile-actions' },
         action('✏️', t('editCharacter'), then(() => makeCharacter())),
         code ? action('🔗', t('inviteFamily'), then(() => inviteCard(code))) : '',

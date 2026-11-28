@@ -76,7 +76,7 @@ const DEFS = `<defs>
 export function village() {
   let s = DEFS;
   // the moon
-  s += `<circle cx="548" cy="52" r="80" fill="url(#dc-moon)"/>`
+  s += `<circle cx="548" cy="52" r="44" fill="url(#dc-moon)"/>`
     + `<circle cx="548" cy="52" r="24" fill="#fdf2d2"/>`
     + `<circle cx="540" cy="47" r="4.5" fill="#efdcae" opacity=".7"/><circle cx="555" cy="59" r="3" fill="#efdcae" opacity=".6"/>`;
   // far blue hills with a dark fringe of forest
@@ -159,4 +159,46 @@ export function bigTree(lit) {
     + `<path d="M${x + w / 2} ${258 - h} q-8 -9 -11 -1 q4 4 11 1 q8 -9 11 -1 q-4 4 -11 1" fill="${rib}"/>`;
   s += gift(44, 34, 24, '#c8423c', '#f2c14e') + gift(140, 30, 30, '#3f6fc0', '#eef3fb') + gift(170, 22, 18, '#2e8a5f', '#c8423c');
   return svg('0 0 220 272', s, 'big-tree-art' + (lit ? ' lit' : ''));
+}
+
+// ---------------------------------------------------------------- little icons
+
+const ICONS = {
+  // a crescent moon with a tiny star: "sleeps until the first door"
+  moon: '<path d="M19 2a14 14 0 1 0 11 22.5A11 11 0 0 1 19 2Z" fill="#f2c14e"/><path d="M26 6l1 2.2 2.4.3-1.8 1.6.5 2.3-2.1-1.2-2.1 1.2.5-2.3-1.8-1.6 2.4-.3Z" fill="#ffe7ad"/>',
+  // a little arched door with a wreath: "next door"
+  door: '<path d="M7 30V14a9 9 0 0 1 18 0v16Z" fill="#c8423c"/><path d="M7 30V14a9 9 0 0 1 18 0v16" fill="none" stroke="#7a2420" stroke-width="2"/><circle cx="16" cy="15" r="4.2" fill="none" stroke="#2f7d5a" stroke-width="2.6"/><circle cx="16" cy="11" r="1.2" fill="#f2c14e"/><circle cx="21" cy="22" r="1.3" fill="#f2c14e"/>',
+  // a snowflake drawn with lines: chapters still to come
+  flake: '<g stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none"><path d="M16 3v26M4.7 9.5l22.6 13M4.7 22.5l22.6-13"/><path d="M12.5 5.5 16 8l3.5-2.5M12.5 26.5 16 24l3.5 2.5M5.2 13.7 8.6 15.7 8.4 11.6M26.8 18.3 23.4 16.3l.2 4.1M5.2 18.3l3.4-2 -.2 4.1M26.8 13.7l-3.4 2 .2-4.1"/></g>',
+  // read aloud: a little speaker with sound waves
+  speak: '<path d="M5 12h5l7-6v20l-7-6H5Z" fill="#5b5773"/><path d="M21 11.5a6 6 0 0 1 0 9M24.5 8a11 11 0 0 1 0 16" fill="none" stroke="#5b5773" stroke-width="2.4" stroke-linecap="round"/>',
+  // the story's friends, drawn so they match the storybook pages
+  pip: '<path d="M7 15 L16 1.5 L25 15 Z" fill="#2f8a5a"/><path d="M16 1.5 L25 15 H19 Z" fill="#237049"/><circle cx="16" cy="2.4" r="2.4" fill="#fff3e0"/>'
+    + '<path d="M5.5 17 L2 13.5 L7.5 16Z M26.5 17 L30 13.5 L24.5 16Z" fill="#f1b98f"/>'
+    + '<circle cx="16" cy="19.5" r="9.5" fill="#f6c9a2"/><rect x="6" y="13.2" width="20" height="4.2" rx="2.1" fill="#c8423c"/>'
+    + '<circle cx="12.4" cy="19.6" r="1.4" fill="#2a1d1a"/><circle cx="19.6" cy="19.6" r="1.4" fill="#2a1d1a"/>'
+    + '<circle cx="10.4" cy="22.8" r="1.9" fill="#ef8f86" opacity=".7"/><circle cx="21.6" cy="22.8" r="1.9" fill="#ef8f86" opacity=".7"/>'
+    + '<path d="M13 23.6 Q16 26.4 19 23.6" fill="none" stroke="#2a1d1a" stroke-width="1.4" stroke-linecap="round"/>',
+  moss: '<g fill="none" stroke="#8a5a34" stroke-width="2.2" stroke-linecap="round"><path d="M10 11 Q6 6 7 1.8M8 6.5 L4 4.5M21.5 11 Q26 6 25 1.8M24 6.5 L28 4.5"/></g>'
+    + '<ellipse cx="7.5" cy="13.5" rx="3.4" ry="2" fill="#a86a3c" transform="rotate(-25 7.5 13.5)"/><ellipse cx="24.5" cy="13.5" rx="3.4" ry="2" fill="#a86a3c" transform="rotate(25 24.5 13.5)"/>'
+    + '<path d="M9 15 Q9 8 16 8 Q23 8 23 15 L21.5 25 Q16 31 10.5 25 Z" fill="#b97a47"/><ellipse cx="16" cy="25" rx="5.6" ry="4.3" fill="#e6c09a"/>'
+    + '<circle cx="12.8" cy="15.6" r="1.4" fill="#2a1d1a"/><circle cx="19.2" cy="15.6" r="1.4" fill="#2a1d1a"/>'
+    + '<circle cx="16" cy="22.6" r="2.7" fill="#d63a33"/><circle cx="15.2" cy="21.8" r=".8" fill="#fff" opacity=".8"/>',
+  spark: '<path d="M16 2.5 L19.9 10.6 L28.8 11.8 L22.3 18 L23.9 26.9 L16 22.6 L8.1 26.9 L9.7 18 L3.2 11.8 L12.1 10.6 Z" fill="#f6c443" stroke="#d99a1c" stroke-width="1.4" stroke-linejoin="round"/>'
+    + '<circle cx="13.3" cy="15.4" r="1.3" fill="#5a3a06"/><circle cx="18.7" cy="15.4" r="1.3" fill="#5a3a06"/>'
+    + '<path d="M13.8 18.6 Q16 20.6 18.2 18.6" fill="none" stroke="#5a3a06" stroke-width="1.2" stroke-linecap="round"/><circle cx="11.4" cy="17.8" r="1.2" fill="#f08a6a" opacity=".55"/><circle cx="20.6" cy="17.8" r="1.2" fill="#f08a6a" opacity=".55"/>',
+  shine: '<circle cx="16" cy="16" r="15" fill="#ffd54f" opacity=".25"/><path d="M16 2.5 L19.9 10.6 L28.8 11.8 L22.3 18 L23.9 26.9 L16 22.6 L8.1 26.9 L9.7 18 L3.2 11.8 L12.1 10.6 Z" fill="#ffd54f" stroke="#fff3c4" stroke-width="1.4" stroke-linejoin="round"/>'
+    + '<circle cx="13.3" cy="15.4" r="1.3" fill="#5a3a06"/><circle cx="18.7" cy="15.4" r="1.3" fill="#5a3a06"/><path d="M13.4 18.4 Q16 21.2 18.6 18.4" fill="none" stroke="#5a3a06" stroke-width="1.3" stroke-linecap="round"/>',
+  snow: '<g stroke="#6f9be0" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M16 3v26M4.7 9.5l22.6 13M4.7 22.5l22.6-13"/><path d="M12.5 5.5 16 8l3.5-2.5M12.5 26.5 16 24l3.5 2.5M5.2 13.7 8.6 15.7 8.4 11.6M26.8 18.3 23.4 16.3l.2 4.1M5.2 18.3l3.4-2 -.2 4.1M26.8 13.7l-3.4 2 .2-4.1"/></g>',
+};
+
+/** the story's picture symbols that have a drawing; anything else stays as it is */
+const STORY_ART = { '🧝': 'pip', '🦌': 'moss', '⭐': 'spark', '🌟': 'shine', '🌙': 'moon', '❄️': 'snow' };
+export function storyArt(sym) {
+  return STORY_ART[sym] ? icon(STORY_ART[sym], 'story-art') : null;
+}
+
+/** a small inline icon, sized by CSS (1em by default) */
+export function icon(name, cls = '') {
+  return svg('0 0 32 32', ICONS[name] || '', 'icon icon-' + name + (cls ? ' ' + cls : ''));
 }
