@@ -39,5 +39,8 @@ format and the list of all 24 days. Each game is one file; try it alone at
 ## Credits
 
 All games, code and sound effects are original; sounds are synthesized in the
-browser. Menu tune: "Jingle Bells" (James Lord Pierpont, 1857, public domain).
+browser, including every instrument of the carol band (no sample files). The
+24 carols and the menu tune ("Jingle Bells") are public domain, in our own
+arrangements; the list with composers is in `public/js/carols.js`. Hear them at
+`/jukebox.html`.
 Pictures are the device's own emoji.

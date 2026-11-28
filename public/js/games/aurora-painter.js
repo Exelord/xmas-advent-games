@@ -5,19 +5,6 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// "Hark! The Herald Angels Sing", Felix Mendelssohn 1840 (adapted by
-// W. H. Cummings 1856). Our own bell arrangement.
-const HARK = {
-  bpm: 112, beats: 4, style: 'bells',
-  bars: [
-    ['G', 'D4:1 G4:1 G4:1.5 F#4:0.5'], ['G', 'G4:1 B4:1 B4:1 A4:1'], ['G', 'D5:1 D5:1 D5:1.5 C5:0.5'], ['D', 'B4:1 A4:1 B4:2'],
-    ['G', 'D4:1 G4:1 G4:1.5 F#4:0.5'], ['G', 'G4:1 B4:1 B4:1 A4:1'], ['D', 'D5:1 A4:1 A4:1.5 F#4:0.5'], ['D', 'F#4:1 E4:1 D4:2'],
-    ['G', 'D5:1 D5:1 D5:1 G4:1'], ['C', 'C5:1 B4:1 B4:1 A4:1'], ['G', 'D5:1 D5:1 D5:1 G4:1'], ['C', 'C5:1 B4:1 B4:1 A4:1'],
-    ['C', 'E5:1 E5:1 E5:1 D5:1'], ['G', 'C5:1 B4:1 C5:2'], ['D', 'A4:1 B4:0.5 C5:0.5 D5:1.5 G4:0.5'], ['G', 'G4:1 A4:1 B4:2'],
-    ['C', 'E5:1.5 E5:0.5 E5:1 D5:1'], ['G', 'C5:1 B4:1 C5:2'], ['D', 'A4:1 B4:0.5 C5:0.5 D5:1.5 G4:0.5'], ['G', 'G4:1 A4:1 G4:2'],
-  ],
-};
-
 // Aurora colours: greens and teals with violet and rose at the edges.
 const AURORA = ['#5dffb0', '#3dffd0', '#4be8ff', '#6fd3ff', '#9b8cff', '#c77dff', '#ff8ad8', '#7dffa0'];
 const SPARK_COLS = ['#ffffff', '#bff8ff', '#d9c8ff', '#c8ffe0', '#fff2b8'];
@@ -27,7 +14,7 @@ export default {
   icon: '🌌',
   goal: { n: 25, icon: '✨' },
   stars: [30, 75, 140],
-  music: HARK,
+  music: 'hark',
   setup(api) {
     const stage = api.stage;
     sc.sky(stage, '#01040f', '#0c2a3f');

@@ -5,22 +5,6 @@
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// Angels We Have Heard on High (traditional French carol "Les Anges dans nos
-// campagnes", 18th century); our own chiptune arrangement.
-const ANGELS = {
-  bpm: 132, beats: 4, style: 'tracker',
-  bars: [
-    ['G', 'B4:1 B4:1 B4:1 D5:1'], ['D', 'D5:1.5 C5:0.5 B4:2'], ['G', 'B4:1 A4:1 B4:1 D5:1'], ['D', 'B4:1.5 A4:0.5 G4:2'],
-    ['G', 'B4:1 B4:1 B4:1 D5:1'], ['D', 'D5:1.5 C5:0.5 B4:2'], ['G', 'B4:1 A4:1 B4:1 D5:1'], ['D', 'B4:1.5 A4:0.5 G4:2'],
-    ['G', 'D5:2 E5:0.5 D5:0.5 C5:0.5 B4:0.5'], ['C', 'C5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5'],
-    ['G', 'B4:2 C5:0.5 B4:0.5 A4:0.5 G4:0.5'], ['D', 'A4:1.5 D4:0.5 D4:2'],
-    ['G', 'G4:1 A4:1 B4:1 C5:1'], ['D', 'B4:2 A4:2'],
-    ['G', 'D5:2 E5:0.5 D5:0.5 C5:0.5 B4:0.5'], ['C', 'C5:2 D5:0.5 C5:0.5 B4:0.5 A4:0.5'],
-    ['G', 'B4:2 C5:0.5 B4:0.5 A4:0.5 G4:0.5'], ['D', 'A4:1.5 D4:0.5 D4:2'],
-    ['G', 'G4:1 A4:1 B4:1 C5:1'], ['D', 'B4:2 A4:2'], ['G', 'G4:4'],
-  ],
-};
-
 const SPECIES = {
   robin:     { back: '#8a6440', head: '#8a6440', face: '#e4572e', breast: '#e4572e', wing: '#6f4c2c', beak: '#3a2a1a' },
   bluetit:   { back: '#86b062', head: '#2f7fd8', face: '#ffffff', breast: '#f6d33c', wing: '#3a86d6', beak: '#333333' },
@@ -64,7 +48,7 @@ export default {
   icon: '🐦',
   goal: { n: 10, icon: '🐦' },
   stars: [12, 40, 80],
-  music: ANGELS,
+  music: 'angels',
   background: 'linear-gradient(180deg, #48649f 0%, #8c86bf 38%, #e7aebb 66%, #fbd9c3 100%)',
   setup(api) {
     const { stage } = api;

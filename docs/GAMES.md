@@ -145,24 +145,35 @@ server. Your game only draws and reacts.
 
 ## Music
 
-`music` is a carol name from `public/js/carols.js` (jingle, silent, deck,
-wewish, wenceslas, adeste, noel, godrest), or a song object in the same format
-that your game file defines itself (so you don't need to edit the shared
-file):
+`music` names a carol in `public/js/carols.js`; every door already has its
+own. To add one, write the melody and chords there (keyed by a short name):
 
 ```js
-const MY_CAROL = {
-  bpm: 120, beats: 3, style: 'musicbox', // tracker | bells | musicbox
-  bars: [['C', 'E4:1 E4:1 G4:1'], ['G', 'D4:3'] /* [chord, "note:beats ..."], R = rest */],
-};
+mycarol: {
+  title: 'My Carol', bpm: 120, beats: 3, style: 'waltz',
+  bars: [['C', 'E4:1 E4:1 G4:1'], ['G7', 'D4:3'] /* [chords, "note:beats ..."], R = rest */],
+},
 ```
 
-Only public-domain carols (traditional, or composed before 1900): for example
-Up on the Housetop, Jolly Old St Nicholas, O Christmas Tree, Joy to the World,
-Hark the Herald, Away in a Manger, Good Christian Men Rejoice, The Holly and the
-Ivy, I Saw Three Ships, Here We Come A-Wassailing, Ding Dong Merrily on High.
-Write the melody yourself from the tune; don't copy modern arrangements. The
-sound should be cheerful and retro, like a 90s Christmas computer game.
+Two chords in one bar split it evenly (`'C G7'`); chords can be `C Am G7 Dm7
+Fmaj7 C/E Bdim Csus4`. Write the melody in any octave; the band moves it to
+suit each instrument.
+
+The band in `public/js/band.js` arranges the carol: lead, a harmony or descant
+voice, bell answers in long notes, a voice-led pad, bass, accompaniment and
+percussion, all from samples it synthesises itself (music box, celesta,
+glockenspiel, church bells, harp, flute, recorder, strings, choir, organ, sleigh
+bells...), with a hall reverb and a soft echo. `style` picks the band:
+`sleigh` (flute, oom-pah, sleigh bells), `tracker` (90s PC game), `waltz` (bell
+waltz), `musicbox` (lullaby), `hymn` (organ, bells, timpani), `march`, `folk`
+(recorder, harp, tambourine) and `nocturne` (Christmas Eve). `lead`, `alt`,
+`counter`, `pad` or `perc` on a song swap one part. Each loop varies: a light
+first pass, then the full band, then the tune on another instrument.
+
+Hear them all at **/jukebox.html**.
+
+Only public-domain carols (traditional, or composed before 1900). Write the
+melody yourself from the tune; don't copy modern arrangements.
 
 ## Try it
 

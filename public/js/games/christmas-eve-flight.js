@@ -10,19 +10,6 @@ import { h, rand, pick, clamp, shuffle } from '../fx.js';
 import * as store from '../store.js';
 import * as net from '../net.js';
 
-// "O Holy Night" (Cantique de Noel), Adolphe Adam, 1847 (public domain).
-// Our own shimmering bells arrangement of the opening, in lilting 12/8
-// (each bar here is half a 12/8 bar, counted in eighth notes).
-const HOLY_NIGHT = {
-  bpm: 168, beats: 6, style: 'bells',
-  bars: [
-    ['C', 'E4:4 E4:1 E4:1'], ['C', 'G4:5 G4:1'], ['F', 'A4:2 A4:1 F4:2 A4:1'], ['F', 'C5:6'],
-    ['C', 'G4:5 G4:1'], ['G', 'E4:2 D4:1 C4:2 E4:1'], ['G', 'F4:2 G4:1 F4:2 D4:1'], ['C', 'C4:6'],
-    ['C', 'E4:4 E4:1 E4:1'], ['C', 'G4:5 G4:1'], ['F', 'A4:2 A4:1 F4:2 A4:1'], ['F', 'C5:6'],
-    ['C', 'G4:5 G4:1'], ['G', 'E4:2 D4:1 C4:2 E4:1'], ['G', 'F4:2 G4:1 F4:2 D4:1'], ['C', 'C4:6'], ['C', 'R:6'],
-  ],
-};
-
 const GLOW = ['#ffcf6b', '#ff6b7a', '#7cf0a0', '#7ab8ff', '#ffe08a', '#ff9de0'];
 const WALLS = ['#2e2846', '#28385a', '#3d2a33', '#26423d', '#3b3326'];
 const ROOFS = ['#6b2a35', '#34466e', '#4c3560', '#2a5244'];
@@ -92,7 +79,7 @@ export default {
   icon: '🌟',
   goal: { n: 24, icon: '🕯️' },
   stars: [24, 60, 110],
-  music: HOLY_NIGHT,
+  music: 'holynight',
   background: 'linear-gradient(180deg, #050a22 0%, #0f1a48 40%, #2b2f6e 72%, #4a3f7e 100%)',
   setup(api) {
     injectCss();

@@ -7,17 +7,6 @@
 import { h, rand, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// "Up on the Housetop" (Benjamin Hanby, 1864), our own chiptune arrangement.
-const HOUSETOP = {
-  bpm: 140, beats: 4, style: 'tracker',
-  bars: [
-    ['C', 'G5:1 G5:1 A5:1 G5:1'], ['C', 'E5:1 C5:1 E5:1 G5:1'], ['F', 'A5:1 A5:1 G5:1 G5:1'], ['G', 'E5:1 E5:1 D5:2'],
-    ['C', 'G5:1 G5:1 A5:1 G5:1'], ['C', 'E5:1 C5:1 E5:1 G5:1'], ['F', 'A5:1 A5:1 G5:1 E5:1'], ['G', 'D5:1 D5:1 C5:2'],
-    ['F', 'F5:1 F5:1 A5:2'], ['C', 'E5:1 E5:1 G5:2'], ['G', 'D5:1 D5:1 G5:1 F5:1'], ['C', 'E5:1 D5:1 C5:2'],
-    ['C', 'G5:1 G5:1 A5:1 G5:1'], ['C', 'E5:1 E5:1 E5:2'], ['F', 'A5:1 A5:1 G5:1 E5:1'], ['G', 'D5:1 E5:1 D5:1 B4:1'], ['C', 'C5:3 R:1'],
-  ],
-};
-
 const MALLOW_W = 58, MALLOW_H = 40;
 const MELT_AT = 6;
 
@@ -30,7 +19,7 @@ export default {
   icon: '☕',
   goal: { n: 10, icon: '☕' },
   stars: [20, 60, 110],
-  music: HOUSETOP,
+  music: 'housetop',
   setup(api) {
     // Cosy kitchen at night: wood wall, frosty window, garland, warm hearth glow.
     sc.wood(api.stage, '#5b3a25');

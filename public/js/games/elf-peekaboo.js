@@ -8,19 +8,6 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// Jolly Old Saint Nicholas (traditional, 19th century), our own chiptune arrangement.
-const JOLLY_OLD = {
-  bpm: 138, beats: 4, style: 'tracker',
-  bars: [
-    ['C', 'E5:1 E5:1 E5:1 E5:1'], ['G', 'D5:1 D5:1 D5:2'], ['C', 'C5:1 C5:1 C5:1 C5:1'], ['C', 'E5:3 R:1'],
-    ['F', 'G5:1 G5:1 G5:1 G5:1'], ['C', 'F5:1 F5:1 E5:2'], ['G', 'E5:1 E5:0.5 D5:0.5 D5:1 E5:1'], ['G', 'D5:3 R:1'],
-    ['C', 'E5:1 E5:1 E5:1 E5:1'], ['G', 'D5:1 D5:1 D5:2'], ['C', 'C5:1 C5:1 C5:1 C5:1'], ['C', 'E5:3 R:1'],
-    ['F', 'G5:1 G5:1 G5:1 G5:1'], ['C', 'F5:1 F5:1 E5:2'], ['G', 'E5:1 D5:1 C5:1 D5:1'], ['C', 'C5:3 R:1'],
-    // a little "ho ho ho" bridge before it loops
-    ['F', 'A5:1 A5:1 A5:2'], ['C', 'G5:1 G5:1 E5:2'], ['G', 'D5:1 E5:1 F5:1 D5:1'], ['C', 'C5:2 G4:2'],
-  ],
-};
-
 const ELVES = ['🧝', '🧝‍♀️', '🧝‍♂️', '🧝🏽', '🧝🏻‍♀️', '🧝🏾‍♂️', '🧝🏼‍♂️', '🧝🏿‍♀️'];
 
 // Hiding places as fractions of the stage. kind decides how an elf peeks:
@@ -74,7 +61,7 @@ export default {
   icon: '🧝',
   goal: { n: 10, icon: '🧝' },
   stars: [12, 35, 60],
-  music: JOLLY_OLD,
+  music: 'jollyold',
   background: 'linear-gradient(180deg, #120d33 0%, #23306b 45%, #4a5d9c 70%, #8aa0cf 100%)',
   setup(api) {
     const stage = api.stage;

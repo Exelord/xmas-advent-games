@@ -7,22 +7,6 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// O Christmas Tree (O Tannenbaum, traditional German), our own music-box-and-bells arrangement.
-const TANNENBAUM = {
-  bpm: 104, beats: 3, style: 'bells',
-  bars: [
-    ['G', 'R:2 D4:1'],
-    ['G', 'G4:0.75 G4:0.25 G4:1.5 A4:0.5'], ['G', 'B4:0.75 B4:0.25 B4:1.5 B4:0.5'],
-    ['C', 'A4:1 B4:1 C5:1'], ['D', 'F#4:1 A4:1 G4:1'],
-    ['G', 'G4:0.75 G4:0.25 G4:1.5 A4:0.5'], ['G', 'B4:0.75 B4:0.25 B4:1.5 B4:0.5'],
-    ['C', 'A4:1 B4:1 C5:1'], ['D', 'F#4:1 A4:1 G4:1'],
-    ['G', 'D5:0.75 D5:0.25 B4:1 E5:1'], ['C', 'D5:0.75 D5:0.25 C5:1.5 C5:0.5'],
-    ['D', 'C5:0.75 C5:0.25 A4:1 D5:1'], ['G', 'C5:0.75 C5:0.25 B4:1.5 D4:0.5'],
-    ['G', 'G4:0.75 G4:0.25 G4:1.5 A4:0.5'], ['G', 'B4:0.75 B4:0.25 B4:1.5 B4:0.5'],
-    ['C', 'A4:1 B4:1 C5:1'], ['D', 'F#4:1 A4:1 G4:1'], ['G', 'G4:2 R:1'],
-  ],
-};
-
 const GUMDROP = ['#ff4d6d', '#2fd27a', '#ffd23f', '#b06bff', '#4dc3ff', '#ff8c42'];
 const SWEETS = [
   { kind: 'peppermint', w: 3 },
@@ -93,7 +77,7 @@ export default {
   icon: '🏠',
   goal: { n: 12, icon: '🍬' },
   stars: [14, 40, 70],
-  music: TANNENBAUM,
+  music: 'tannenbaum',
   setup(api) {
     const stage = api.stage;
     sc.wood(stage, '#5b3320');

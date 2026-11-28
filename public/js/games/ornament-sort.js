@@ -9,24 +9,6 @@
 import { h, rand, pick, shuffle, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 
-// "It Came Upon the Midnight Clear" (tune "Carol", Richard Storrs Willis,
-// 1850), arranged here as a lilting music-box chiptune in C. Each bar is half
-// of a 6/8 bar, counted in eighth notes.
-const MIDNIGHT_CLEAR = {
-  bpm: 200, beats: 3, style: 'bells',
-  bars: [
-    ['C', 'R:2 G4:1'],
-    ['C', 'E5:2 D5:1'], ['G', 'D5:2 C5:1'], ['F', 'A4:2 G4:1'], ['F', 'A4:3'], ['C', 'G4:2 G4:1'],
-    ['G', 'A4:2 B4:1'], ['C', 'C5:2 C5:1'], ['G', 'D5:3'], ['G', 'D5:2 G4:1'],
-    ['C', 'E5:2 D5:1'], ['G', 'D5:2 C5:1'], ['F', 'A4:2 G4:1'], ['F', 'A4:3'], ['C', 'G4:2 G4:1'],
-    ['G', 'A4:2 B4:1'], ['G', 'C5:2 D5:1'], ['C', 'C5:3'], ['C', 'C5:2 E5:1'],
-    ['Am', 'E5:2 E5:1'], ['Am', 'E5:2 D5:1'], ['G', 'C5:2 B4:1'], ['C', 'C5:3'], ['G', 'B4:2 B4:1'],
-    ['F', 'A4:2 B4:1'], ['F', 'C5:2 A4:1'], ['G', 'G4:3'], ['G', 'G4:2 G4:1'],
-    ['C', 'E5:2 D5:1'], ['G', 'D5:2 C5:1'], ['F', 'A4:2 G4:1'], ['F', 'A4:3'], ['C', 'G4:2 G4:1'],
-    ['G', 'A4:2 B4:1'], ['G', 'C5:2 D5:1'], ['C', 'C5:3'], ['C', 'C5:3'],
-  ],
-};
-
 // Every colour also has its own pattern, so it can be matched without
 // telling colours apart.
 const PALETTE = [
@@ -84,7 +66,7 @@ export default {
   icon: '🎄',
   goal: { n: 12, icon: '🔴' },
   stars: [14, 40, 75],
-  music: MIDNIGHT_CLEAR,
+  music: 'midnight',
   background: 'linear-gradient(180deg, #070b26 0%, #15204d 45%, #2d3f78 75%, #4a5d98 100%)',
   setup(api) {
     const { stage } = api;
