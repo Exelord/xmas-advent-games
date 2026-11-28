@@ -33,9 +33,10 @@ export default {
     }
 
     const food = [];
-    function spawn(first = false) {
-      if (food.length >= 4) return;
-      const gold = !first && Math.random() < 0.09;
+    let made = 0;
+    function spawn(first = false, member = null) {
+      if (food.length >= (member ? 6 : 4)) return;
+      const gold = !!member || (!first && Math.random() < 0.09);
       let x, y, tries = 0;
       do {
         x = rand(60, api.W - 60);
@@ -44,8 +45,10 @@ export default {
       } while (tries < 20 && (Math.hypot(x - deer.x, y - deer.y) < 130 || food.some(f => Math.hypot(f.x - x, f.y - y) < 110)));
       const f = api.sprite({ emoji: gold ? '🍎' : '🥕', size: gold ? 66 : 70, x, y, z: 3, tap: eat });
       f.scale = 0;
-      f.data = { gold, age: 0, life: first ? 99 : rand(4, 5.5) };
+      f.data = { gold, age: 0, life: first ? 99 : member ? 8 : rand(4, 5.5) };
       if (gold) f.el.style.filter = 'drop-shadow(0 0 12px #ffd84d) sepia(.4) saturate(2)';
+      // relatives hand out treats: their face peeks next to every third carrot, and their golden apple
+      if (member || (!first && ++made % 3 === 0)) api.family?.wear(f, member || undefined, { size: 40, dx: 30, dy: 26 });
       food.push(f);
       return f;
     }
@@ -69,6 +72,12 @@ export default {
     api.hint(first);
 
     api.every(() => 1150 - api.progress * 500, () => spawn(), 400);
+
+    // a relative's turn (or cheer): they toss a golden apple into the snow, with their face on it
+    api.family?.onTurn(m => { const f = spawn(false, m); if (f) api.sfx.whoosh(); });
+    api.family?.onCheer(m => spawn(false, m));
+    // a relative playing along: a carrot pops up for a moment where they tapped
+    api.family?.onTap((m, x, y) => api.float(x, y, '🥕', m.color));
 
     api.loop(dt => {
       // deer walks toward the last carrot

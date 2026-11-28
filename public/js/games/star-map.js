@@ -269,7 +269,7 @@ export default {
     // a cheer from a relative sends a wishing star with their face drifting
     // across the sky; catch it and it joins the waiting star for you
     const wishes = [];
-    api.family?.onCheer(m => {
+    const wishStar = m => {
       const ltr = Math.random() < 0.5;
       const w = api.sprite({ html: STAR_HTML, size: 96, r: 52, x: ltr ? 40 : api.W - 40, y: rand(api.H * 0.2, api.H * 0.5), z: 7, tap: catchWish });
       const face = api.family.avatar(m, 42);
@@ -280,7 +280,12 @@ export default {
       w.data = { vx: (ltr ? 1 : -1) * api.W / 9, age: 0, life: 8 };
       wishes.push(w);
       api.sfx.sleigh();
-    });
+    };
+    api.family?.onCheer(wishStar);
+    // a relative's turn: they send a wishing star with their face across the sky
+    api.family?.onTurn(wishStar);
+    // a relative playing along: a tiny star twinkles where they pointed
+    api.family?.onTap((m, x, y) => { api.sparkle(x, y, 7, [m.color, '#ffffff', '#ffe9a8']); api.float(x, y, '✨'); });
     function catchWish(w) {
       wishes.splice(wishes.indexOf(w), 1);
       api.sfx.bell();

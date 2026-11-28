@@ -8,7 +8,7 @@
 // their own little sleigh across the stars.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
-import { randomCharacter } from '../character.js';
+import { randomCharacter, avatar } from '../character.js';
 
 // "O Little Town of Bethlehem", Lewis Redner, 1868. Our own twinkly chiptune arrangement.
 const BETHLEHEM = {
@@ -62,7 +62,7 @@ export default {
     // The sleigh: a reindeer pulling the player (their own character) in a red sleigh.
     const fam = api.family;
     const me = fam?.me || randomCharacter();
-    const face = (m, size) => fam ? fam.avatar(m, size) : h('div', { class: 'emoji', style: { fontSize: size * 0.8 + 'px' } }, m.face || '🙂');
+    const face = (m, size) => (fam ? fam.avatar(m, size) : avatar(m, size));
     const sleighHtml = `<div style="position:relative;width:150px;height:96px">
       <div style="position:absolute;left:78px;top:6px;font-size:58px;transform:scaleX(-1);filter:drop-shadow(0 0 8px rgba(255,220,160,.6))">🦌</div>
       <div style="position:absolute;left:66px;top:42px;width:30px;height:3px;background:#c9a24a;transform:rotate(-12deg);border-radius:2px"></div>
@@ -168,12 +168,17 @@ export default {
     api.hint(firstGift);
 
     // a live cheer from a relative: their present comes floating down from the sky ahead
-    fam?.onCheer(m => {
+    const familyGift = m => {
       const wx = scroll + api.W * 0.95;
       const s = makeGift(wx, -40, 'family', m);
       s.data.drop = ground(wx) - (RIDE + rand(90, 150)) * u();
       api.sfx.bell();
-    });
+    };
+    fam?.onCheer(familyGift);
+    // a relative's turn: they drop their present from the sky ahead for you to catch
+    fam?.onTurn(familyGift);
+    // a relative playing along: a jingle of sparkles where they hopped
+    fam?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffe9a8', '#ffffff']));
 
     // relatives playing this same door right now fly their own little sleighs across the sky
     const fliers = new Map();

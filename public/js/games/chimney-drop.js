@@ -272,14 +272,19 @@ export default {
     // ---------------------------------------------------------------- family magic
     // a cheer floats a golden bauble with the relative's face across the sky
     const cheers = [];
-    api.family?.onCheer(m => {
+    const goldenBauble = m => {
       const size = 78 * S;
       const c = api.sprite({ html: `<div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c2,#ffd84d 45%,#c98a12);box-shadow:0 0 22px 6px rgba(255,216,77,.6);display:grid;place-items:center"></div>`, size, x: api.W + size, y: rand(api.H * 0.28, api.H * 0.42), z: 7 });
       c.el.firstChild.append(avatar(m, size * 0.7));
       c.data = { age: 0, y0: c.y };
       cheers.push(c);
       api.sfx.bell();
-    });
+    };
+    api.family?.onCheer(goldenBauble);
+    // a relative's turn: they float a golden bauble with their face across the sky for you
+    api.family?.onTurn(goldenBauble);
+    // a relative playing along: a twinkle over the rooftops where they dropped their gift
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffffff', '#ffd84d']));
     function catchCheer(x, y) {
       for (let i = 0; i < cheers.length; i++) {
         const c = cheers[i];

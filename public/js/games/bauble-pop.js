@@ -26,13 +26,16 @@ export default {
     sc.garland(api.stage);
     const live = [];
 
-    function spawn(first = false) {
-      const gold = !first && Math.random() < 0.08;
-      const size = gold ? 84 : rand(80, 104);
+    let made = 0;
+    function spawn(first = false, member = null) {
+      const gold = !!member || (!first && Math.random() < 0.08);
+      const size = member ? 118 : gold ? 84 : rand(80, 104);
       const color = gold ? '#ffc400' : pick(COLORS);
-      const s = api.sprite({ html: baubleHTML(color, size), size, x: rand(size, api.W - size), y: api.H + size, tap: pop, z: 2 });
-      s.data = { gold, vy: rand(55, 80) * (1 + api.progress * 0.9), sway: rand(0, 6), amp: rand(15, 40), baseX: s.x, t: 0 };
+      const s = api.sprite({ html: baubleHTML(color, size), size, x: rand(size, api.W - size), y: api.H + size, tap: pop, z: member ? 3 : 2 });
+      s.data = { gold, vy: rand(55, 80) * (1 + api.progress * 0.9) * (member ? 0.6 : 1), sway: rand(0, 6), amp: rand(15, 40), baseX: s.x, t: 0 };
       if (gold) s.el.style.filter = 'drop-shadow(0 0 14px #ffd84d)';
+      // a relative's face shines inside every third bauble (and in their own gift bauble)
+      if (member || (!first && ++made % 3 === 0)) api.family?.wear(s, member || undefined, { size: size * 0.5, dy: size * 0.06 });
       live.push(s);
       return s;
     }
@@ -40,6 +43,7 @@ export default {
     function pop(s) {
       live.splice(live.indexOf(s), 1);
       api.sfx.pop();
+      if (s.data.member) api.sfx.giggle();
       if (s.data.gold) { api.sfx.bonus(); api.addPoints(5, s.x, s.y, '#ffd84d'); }
       else { api.sfx.chime(); api.addPoints(1, s.x, s.y); }
       api.goalStep();
@@ -53,6 +57,12 @@ export default {
     api.hint(first);
 
     api.every(() => 950 - api.progress * 450, () => spawn(), 600);
+
+    // a relative's turn (or cheer): a big golden bauble with their face floats up slowly
+    api.family?.onTurn(m => spawn(false, m));
+    api.family?.onCheer(m => spawn(false, m));
+    // a relative playing along pops their own bauble: a little burst in their colour
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 8, [m.color, '#fff', '#ffd84d']));
 
     api.loop(dt => {
       for (let i = live.length - 1; i >= 0; i--) {

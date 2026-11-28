@@ -75,7 +75,13 @@ export default {
       paint(b);
       b.scale = 1.3;
       api.sfx.chime();
-      api.addPoints(1, b.x, b.y);
+      if (b.data.gift) {
+        // a bulb a relative was holding for you: their face glows in it
+        b.data.gift = false;
+        b.el.classList.remove('pulse');
+        api.sfx.bonus();
+        api.addPoints(3, b.x, b.y, '#ffd84d');
+      } else api.addPoints(1, b.x, b.y);
       api.goalStep();
       if (bulbs.every(q => q.data.on)) {
         full = true;
@@ -90,6 +96,42 @@ export default {
 
     api.hint(bulbs[0]);
 
+    // the whole family decorates: relatives' faces hang on the tree as little ornaments
+    const faceSpots = [[0.38, 0.4], [0.62, 0.55], [0.32, 0.72], [0.7, 0.78], [0.5, 0.3]];
+    const ornaments = faceSpots.map(([u, v], i) => {
+      const o = api.sprite({ size: 40, z: 3 });
+      o.data = { u, v };
+      if (!api.family?.wear(o, undefined, { size: 38 })) o.remove();
+      o.opacity = 0.9;
+      return o;
+    }).filter(o => o.alive);
+    function placeOrnaments() {
+      const g = geom();
+      for (const o of ornaments) { o.x = g.left + o.data.u * g.tw; o.y = g.top + o.data.v * g.th; }
+    }
+    placeOrnaments();
+    addEventListener('resize', placeOrnaments);
+    api.onEnd(() => removeEventListener('resize', placeOrnaments));
+
+    // a relative's turn: they hold their face up to a dark bulb; tap it for 3 points
+    function giftBulb(m) {
+      const dark = bulbs.filter(b => !b.data.on && !b.data.gift);
+      const b = dark.length ? pick(dark) : pick(bulbs);
+      if (b.data.on) { b.data.on = false; paint(b); }
+      b.data.gift = true;
+      api.family.wear(b, m, { size: b.size * 0.8 });
+      b.el.classList.add('pulse');
+      b.scale = 1.4;
+    }
+    api.family?.onTurn(giftBulb);
+    api.family?.onCheer(m => { giftBulb(m); star.el.style.filter = 'drop-shadow(0 0 20px #ffd84d)'; api.after(900, () => { if (!full) star.el.style.filter = ''; }); });
+    // a relative playing along: the bulb nearest their tap twinkles in their colour
+    api.family?.onTap((m, x, y) => {
+      let best = null, bd = 1e9;
+      for (const b of bulbs) { const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } }
+      if (best) { api.sparkle(best.x, best.y, 6, [m.color, '#fff']); best.scale = 1.2; }
+    });
+
     // bulbs flicker off once the first full tree is done; faster each round
     let nextOff = 0;
     api.loop(dt => {
@@ -101,7 +143,7 @@ export default {
       if (nextOff <= 0) {
         const on = shuffle(bulbs.filter(b => b.data.on));
         const n = Math.min(on.length, 1 + Math.floor(rounds / 2));
-        for (let i = 0; i < n; i++) { on[i].data.on = false; paint(on[i]); }
+        for (let i = 0; i < n; i++) { on[i].data.on = false; paint(on[i]); on[i].el.querySelector('.worn-face')?.remove(); }
         if (n) api.sfx.tick();
         nextOff = Math.max(0.45, 1.6 - rounds * 0.18 - api.progress * 0.5);
       }

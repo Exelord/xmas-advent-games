@@ -41,11 +41,14 @@ export default {
 
     function speed() { return 95 + api.progress * 90; }
 
-    function spawn(x) {
+    let made = 0;
+    function spawn(x, member = null) {
       const t = pick(TOYS);
-      const g = api.sprite({ emoji: '🎁', size: 84, x: x ?? -50, y: beltY() - 50, z: 3, tap: open });
-      g.el.style.filter = `hue-rotate(${t.hue}deg) drop-shadow(0 4px 3px rgba(0,0,0,.3))`;
-      g.data = t;
+      const g = api.sprite({ emoji: '🎁', size: member ? 100 : 84, x: x ?? -50, y: beltY() - 50, z: 3, tap: open });
+      g.el.style.filter = member ? 'drop-shadow(0 0 14px #ffd84d)' : `hue-rotate(${t.hue}deg) drop-shadow(0 4px 3px rgba(0,0,0,.3))`;
+      g.data = { ...t, gift: !!member };
+      // every third present carries a relative's face: a present from them (or for them)
+      if (member || ++made % 3 === 0) api.family?.wear(g, member || undefined, { size: member ? 48 : 36, dy: 10 });
       gifts.push(g);
       return g;
     }
@@ -59,7 +62,16 @@ export default {
       toys.push(t);
       const match = last === g.data.toy;
       if (match) { api.sfx.bonus(); api.addPoints(1 + 5, g.x, g.y - 40, '#ffd84d'); }
+      else if (g.data.gift) { api.sfx.bonus(); api.addPoints(3, g.x, g.y - 40, '#ffd84d'); }
       else { api.sfx.chime(); api.addPoints(1, g.x, g.y - 40); }
+      if (g.data.member) {
+        api.sfx.giggle();
+        // their face pops out of the present with the toy
+        const f = api.sprite({ size: 56, x: g.x, y: g.y, z: 7 });
+        api.family.wear(f, g.data.member, { size: 56 });
+        let ft = 0;
+        api.loop(dt => { if (!f.alive) return; ft += dt; f.y -= 60 * dt; f.opacity = Math.max(0, 1 - ft); if (ft > 1) f.remove(); });
+      }
       last = g.data.toy;
       api.goalStep();
       g.remove();
@@ -69,6 +81,12 @@ export default {
     const first = spawn(api.W * 0.35);
     api.hint(first);
     spawn(api.W * 0.05);
+
+    // a relative's turn (or cheer): a big golden present from them rides in on the belt
+    api.family?.onTurn(m => { spawn(-60, m); api.sfx.sleigh(); });
+    api.family?.onCheer(m => spawn(-60, m));
+    // a relative playing along: confetti where they unwrapped theirs
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 10, [m.color, '#ffd23f', '#ffffff']));
 
     let gap = 0;
     api.loop(dt => {

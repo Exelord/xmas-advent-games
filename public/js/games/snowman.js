@@ -40,6 +40,19 @@ export default {
       man.dataset.u = u;
       api.stage.append(man);
       step = 0;
+      // every snowman is built together with a relative, who stands beside it and waves
+      helper?.remove();
+      const m = api.family?.next();
+      if (m) {
+        helper = h('div', { class: 'snow-helper', style: { position: 'absolute', left: `calc(50% + ${u * 0.95}px)`, bottom: '13%', pointerEvents: 'none', animation: 'bob 1.4s ease-in-out infinite', zIndex: 2 } }, api.family.avatar(m, Math.max(48, u * 0.55)));
+        helper.dataset.id = m.id;
+        api.stage.append(helper);
+      }
+    }
+    let helper = null;
+    function helperHop() {
+      if (!helper) return;
+      helper.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-26px) scale(1.1)' }, { transform: 'translateY(0)' }], { duration: 450, easing: 'ease-out' });
     }
 
     function ball(size, bottom) {
@@ -117,7 +130,26 @@ export default {
       if (api.time < lockUntil || !man || step >= STEPS) { api.ripple(x, y); return true; }
       lockUntil = api.time + 0.18;
       addPiece(x, y);
+      if (step === STEPS - 1 || step % 2 === 0) helperHop();
       return true;
     });
+
+    // a relative's turn: they add the next piece for you, and the helper beside the snowman becomes them
+    function relativeAddsPiece(m) {
+      if (!man || step >= STEPS || api.time < lockUntil) return;
+      if (helper && helper.dataset.id !== m.id) {
+        helper.replaceChildren(api.family.avatar(m, Math.max(48, unit() * 0.55)));
+        helper.dataset.id = m.id;
+      }
+      helperHop();
+      const r = man.getBoundingClientRect(), s = api.stage.getBoundingClientRect();
+      lockUntil = api.time + 0.3;
+      addPiece(r.left - s.left + r.width / 2, r.bottom - s.top - r.height * (0.15 + step * 0.12));
+      api.sfx.giggle();
+    }
+    api.family?.onTurn(relativeAddsPiece);
+    api.family?.onCheer(relativeAddsPiece);
+    // a relative playing along: a snowball puff where they patted the snow
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 8, ['#ffffff', '#dce9f7', m.color]));
   },
 };

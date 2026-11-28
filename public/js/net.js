@@ -17,6 +17,7 @@ let ws = null;
 let wsRetry = 0;
 let wsTimer = null;
 let myStatus = { state: 'calendar', day: null, score: 0 };
+let jars = {};                // { [day]: goal steps the whole family made on that door }
 
 function loadFam() {
   try { return JSON.parse(localStorage.getItem(LS())) || {}; } catch { return {}; }
@@ -291,10 +292,36 @@ function send(msg) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
 }
 
-export function setStatus(state, day = null, score = 0) {
-  if (myStatus.state === state && myStatus.day === day && myStatus.score === score) return;
-  myStatus = { state, day, score };
+/** extra: { goal, t, watch } (goal steps so far, seconds into the round, who I'm watching) */
+export function setStatus(state, day = null, score = 0, extra = {}) {
+  const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null };
+  if (Object.keys(next).every(k => myStatus[k] === next[k])) return;
+  myStatus = next;
   send({ type: 'status', ...myStatus });
+}
+
+// ---------------------------------------------------------------- playing together
+
+/** Mirror one of my taps (x, y as 0..1 of the stage) to relatives watching or playing the same door. */
+export function sendTap(day, x, y) {
+  if (myStatus.state === 'playing') send({ type: 'live', day, k: 'tap', x, y });
+}
+
+/** Put one of my goal steps into the family jar for `day`. */
+export function addToJar(day) {
+  if (!fam.code || isPreview() || !ws || ws.readyState !== 1) return false;
+  send({ type: 'jar', day });
+  return true;
+}
+
+/** Goal steps the whole family put in the jar for `day` (null when not in a live family). */
+export function jarOf(day) {
+  return fam.code && ws && ws.readyState === 1 ? (jars[day] || 0) : null;
+}
+
+/** Who is watching `id` play right now. */
+export function watchersOf(id) {
+  return online.filter(o => o.state === 'watching' && o.watch === id).map(o => o.id);
 }
 
 export function connect() {
@@ -323,6 +350,11 @@ export function connect() {
       emit('scored', msg);
     } else if (msg.type === 'cheer') {
       emit('cheer', msg);
+    } else if (msg.type === 'live') {
+      emit('live', msg);
+    } else if (msg.type === 'jars') {
+      jars = msg.jars || {};
+      emit('jars', jars);
     }
   };
   ws.onclose = () => {

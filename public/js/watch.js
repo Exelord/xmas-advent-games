@@ -1,0 +1,127 @@
+// Watch live: a grandparent (or anyone) watches a relative's round as it
+// happens. The same game runs here in watch mode: their taps are replayed into
+// it, their face pops up where they tap, and the score and goal meter show
+// their real numbers. Big cheer buttons send cheers straight into their game
+// (where a cheer drops a bonus item with the watcher's face).
+//
+// Nothing here is needed to play: the player never waits for a watcher.
+
+import { h } from './fx.js';
+import { sfx, startMusic, stopMusic, level } from './audio.js';
+import { runGame } from './engine.js';
+import { loadGames, gameFor } from './games/index.js';
+import { avatar, displayName } from './character.js';
+import { createFamily } from './family.js';
+import * as net from './net.js';
+import { t } from './i18n.js';
+
+const CHEERS = ['👏', '❤️', '🎉', '⭐', '😘'];
+
+/**
+ * Watch `member` play. host: element to render into. onClose(): back to the calendar.
+ * Returns { close }.
+ */
+export function watchPlayer(member, host, { onClose, flyEmoji } = {}) {
+  let closed = false;
+  let round = null;    // { day, handle, fam }
+  let cheersSent = 0;
+  const offs = [];
+
+  const face = () => h('div', { class: 'watch-face' }, avatar(member, 62), h('span', { class: 'live-dot' }));
+
+  function cheerBar() {
+    const target = face();
+    const bar = h('div', { class: 'watch-bar' },
+      target,
+      h('div', { class: 'watch-cheers' }, ...CHEERS.map(e => h('button', { class: 'cheer-btn big emoji', 'aria-label': t('cheer') + ' ' + e, onclick: ev => {
+        net.cheer(member.id, e);
+        cheersSent++;
+        sfx.chime();
+        flyEmoji?.(e, ev.clientX, ev.clientY, target);
+      } }, e))));
+    return bar;
+  }
+
+  function stopRound() {
+    if (!round) return;
+    round.handle.quit();
+    round.fam._destroy();
+    round = null;
+  }
+
+  async function startRound(st) {
+    stopRound();
+    await loadGames([st.day]);
+    if (closed) return;
+    const game = gameFor(st.day);
+    if (!game) return waiting();
+    stopMusic();
+    if (game.music && level() >= 2) startMusic(game.music, { quiet: true });
+    const screen = h('div', { class: 'screen with-crowd watching' });
+    host.replaceChildren(screen);
+    const fam = createFamily(st.day);
+    const handle = runGame(game, screen, {
+      family: fam,
+      watch: { member, t: st.t || 0 },
+      footer: cheerBar(),
+      badge: h('div', { class: 'game-me' }, avatar(member, 50)),
+      onQuit: () => close(),
+      onFinish: () => {},
+    });
+    handle.setHud(st.score || 0, st.goal || 0);
+    round = { day: st.day, handle, fam, goalN: game.goal?.n || 10 };
+    net.setStatus('watching', st.day, 0, { watch: member.id });
+  }
+
+  /** They are between rounds (or not playing yet): show their face and wait. */
+  function waiting(last = null) {
+    stopRound();
+    stopMusic();
+    const result = last
+      ? h('div', { class: 'watch-result' },
+        h('span', { class: 'emoji big' }, last.done ? '🎁' : '🔁'),
+        h('b', {}, '⭐ ' + last.score))
+      : h('div', { class: 'watch-result' }, h('span', { class: 'emoji big' }, '⏳'));
+    host.replaceChildren(h('div', { class: 'screen watch-wait' },
+      h('div', { class: 'game-top' }, h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => close() }, '🏠')),
+      h('div', { class: 'watch-wait-body' },
+        h('div', { class: 'watch-big' }, avatar(member, 140)),
+        h('h2', {}, displayName(member)),
+        result),
+      cheerBar()));
+    net.setStatus('watching', null, 0, { watch: member.id });
+  }
+
+  function onPresence() {
+    if (closed) return;
+    const st = net.statusOf(member.id);
+    if (!st) { close(); return; }
+    if (st.state === 'playing' && st.day) {
+      if (!round || round.day !== st.day) { startRound(st); return; }
+      round.handle.setHud(st.score || 0, st.goal || 0);
+      round.handle.sync(st.t || 0);
+    } else if (round) {
+      const done = Math.max(st.goal || 0, round.lastGoal || 0) >= round.goalN;
+      waiting({ score: st.score || 0, done });
+    }
+    if (round) round.lastGoal = st.goal || 0;
+  }
+
+  offs.push(net.on('presence', onPresence));
+  offs.push(net.on('live', msg => {
+    if (round && msg.from === member.id && msg.day === round.day && msg.k === 'tap') round.handle.replayTap(msg.x, msg.y);
+  }));
+
+  function close() {
+    if (closed) return;
+    closed = true;
+    offs.forEach(f => f());
+    stopRound();
+    stopMusic();
+    onClose?.(cheersSent);
+  }
+
+  const st = net.statusOf(member.id);
+  if (st?.state === 'playing' && st.day) startRound(st); else waiting();
+  return { close };
+}

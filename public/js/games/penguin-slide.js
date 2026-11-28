@@ -8,7 +8,7 @@
 // and relatives playing this door right now skate along the far shore.
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
-import { randomCharacter } from '../character.js';
+import { randomCharacter, avatar } from '../character.js';
 
 // "What Child Is This?", the old English tune Greensleeves (16th century).
 // Our own lilting music-box-and-bells arrangement.
@@ -136,7 +136,7 @@ export default {
     const launch = () => ({ x: api.W / 2, y: api.H - 52 * u() });
 
     const fam = api.family;
-    const face = (m, size) => fam ? fam.avatar(m, size) : h('div', { class: 'emoji', style: { fontSize: size * 0.8 + 'px' } }, m.face || '🙂');
+    const face = (m, size) => (fam ? fam.avatar(m, size) : avatar(m, size));
     const folk = [fam?.me || randomCharacter(), ...(fam?.members || [randomCharacter(), randomCharacter()])];
     let folkIdx = 0;
     function penguinHtml(color) {
@@ -262,6 +262,10 @@ export default {
 
     // a live cheer from a relative: a big shiny fish wearing their face leaps out of the ice (worth 3)
     fam?.onCheer(m => spawnFish(false, m));
+    // a relative's turn: their shiny fish leaps out of the ice for your next penguin
+    fam?.onTurn(m => spawnFish(false, m));
+    // a relative playing along: a splash in their colour where they sent their penguin
+    fam?.onTap((m, x, y) => api.sparkle(x, y, 8, [m.color, '#bfe9ff', '#ffffff']));
 
     // relatives playing this door right now skate along the far shore, waving
     const skaters = new Map();
