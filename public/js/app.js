@@ -12,7 +12,7 @@ import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js';
 import * as story from './story.js';
 import { showWelcome, whenLine } from './welcome.js';
-import { village, trailPines, bigTree, icon, storyArt } from './decor.js';
+import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { artFor, artURL } from './art.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
@@ -136,10 +136,13 @@ function snowTrail(today) {
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
           h('div', { class: 'scene' }, icon('flake')),
           h('p', {}, t('storyLater', { n: day })));
-        // a few pines by the path, not at every stop, so the snow can breathe
-    const deco = day % 3 === 0 ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailPines(day)) : null;
+    // a little scene by the path at every other stop (a lamp, a snowman, a
+    // bunny...), so the snow can breathe; lamps light up once the trail reaches them
+    const deco = day % 2 === 0 && day < DAYS ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailFriend(day / 2 - 1, day <= here)) : null;
     stop.append(spot, chapter);
     if (deco) stop.append(deco);
+    // on a wide screen the snowfield is big: one more friend out in the snow beside each stop
+    if (day < DAYS) stop.append(h('span', { class: 'trail-deco wide', 'aria-hidden': 'true' }, trailFriend(day + 3, day <= here)));
     trail.append(stop);
   }
   // the big tree waiting at the end of the trail
@@ -222,8 +225,27 @@ function drawTrail(trail) {
     svg.setAttribute('viewBox', `0 0 ${box.width} ${trail.scrollHeight}`);
     svg.setAttribute('width', box.width);
     svg.setAttribute('height', trail.scrollHeight);
-    svg.innerHTML = `<path class="snow-bank" d="${d}"/><path class="snow-road" d="${d}"/>`
-      + (walked ? `<path class="steps" d="${walked}"/>` : '');
+    svg.innerHTML = `<path class="snow-shade" d="${d}"/><path class="snow-bank" d="${d}"/><path class="snow-road" d="${d}"/>`
+      + (walked ? `<path class="walked" d="${walked}"/>` : '');
+    // little boot prints in the snow, as far as the family has walked
+    const wp = svg.querySelector('.walked');
+    if (wp) {
+      const len = wp.getTotalLength(), gap = 26;
+      let prints = '';
+      for (let l = gap, i = 0; l < len - 8; l += gap, i++) {
+        const a = wp.getPointAtLength(l), b = wp.getPointAtLength(Math.min(len, l + 1));
+        const ang = Math.atan2(b.y - a.y, b.x - a.x), side = i % 2 ? 6 : -6;
+        const x = a.x - Math.sin(ang) * side, y = a.y + Math.cos(ang) * side;
+        // a boot print: sole and heel, as two rotated ellipses in one path
+        const deg = (ang * 180 / Math.PI + 90).toFixed(0), c = Math.cos(ang + Math.PI / 2), sn = Math.sin(ang + Math.PI / 2);
+        const oval = (oy, rx, ry) => {
+          const cx = x - sn * oy, cy = y + c * oy, dx = c * rx, dy = sn * rx;
+          return `M${(cx - dx).toFixed(1)} ${(cy - dy).toFixed(1)}a${rx} ${ry} ${deg} 1 0 ${(2 * dx).toFixed(1)} ${(2 * dy).toFixed(1)}a${rx} ${ry} ${deg} 1 0 ${(-2 * dx).toFixed(1)} ${(-2 * dy).toFixed(1)}`;
+        };
+        prints += oval(-2, 3.2, 4.6) + oval(5, 2.6, 2.4);
+      }
+      wp.outerHTML = `<path class="prints" d="${prints}"/>`;
+    }
   };
   requestAnimationFrame(paint);
   // one observer for the trail on screen (the calendar is redrawn often)
