@@ -73,6 +73,22 @@ const PIN_RE = /^\d{4}$/;
 const pinHash = (id, pin) => sha256('pin:' + id + ':' + pin);
 const TRIES = 5, TRY_WINDOW = 15 * 60000;
 
+// Faces are unique within a family. A face is a kind emoji plus a look code
+// ('🐱', '🧑2513104'): animals, snowman and gingerbread are unique by kind,
+// people and elves by kind + skin + hair + hair colour. (Same rule as
+// faceKey in public/js/character.js.)
+const KINDS = ['🧑', '🧝', '⛄', '🍪', '🦌', '🐧', '🐻‍❄️', '🦊', '🐰', '🐱', '🐶', '🦉', '🐭', '🐼', '🐯', '🐨', '🐷', '🐵', '🐸'];
+function faceKey(face) {
+  const s = String(face || '');
+  const m = s.match(/^(.*?)([0-9a-z]*)$/u);
+  let kind = m ? m[1] : s;
+  const code = m ? m[2] : '';
+  if (!KINDS.includes(kind)) kind = KINDS.includes(s) ? s : '🧑';
+  if (kind !== '🧑' && kind !== '🧝') return kind;
+  const d = (i, def, max) => { const v = parseInt(code[i], 36); return Number.isFinite(v) && v < max ? v : def; };
+  return kind + d(0, 1, 6) + d(1, 0, 8) + d(2, 1, 8);
+}
+
 function publicPlayer(p) {
   return { id: p.id, name: p.name, face: p.face, hat: p.hat, color: p.color };
 }
@@ -110,7 +126,7 @@ async function handleApi(req, env, url) {
     const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
     const me = url.searchParams.get('player');
     const [members, scores, hugs] = await env.DB.batch([
-      env.DB.prepare('SELECT id, name, face, hat, color, last_seen, pin_hash IS NOT NULL AS has_pin FROM players WHERE family = ? ORDER BY created').bind(code),
+      env.DB.prepare('SELECT id, name, face, hat, color, last_seen, created, pin_hash IS NOT NULL AS has_pin FROM players WHERE family = ? ORDER BY created').bind(code),
       env.DB.prepare('SELECT s.player_id, s.day, s.best, s.done FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ?').bind(code, season),
       env.DB.prepare('SELECT from_id, emoji, created FROM hugs WHERE family = ? AND to_id = ? AND created > ? ORDER BY created DESC LIMIT 30').bind(code, me || '', Date.now() - 3 * 86400000),
     ]);
@@ -134,10 +150,16 @@ async function handleApi(req, env, url) {
     };
     const hash = await sha256(body.token);
     const pin = PIN_RE.test(String(body.pin || '')) ? await pinHash(id, body.pin) : null;
-    const existing = await env.DB.prepare('SELECT id, token_hash, family FROM players WHERE id = ?').bind(id).first();
+    const existing = await env.DB.prepare('SELECT id, token_hash, family, created FROM players WHERE id = ?').bind(id).first();
     const now = Date.now();
+    if (existing && !await ownsPlayer(env, existing, body.token)) return bad('not yours', 403);
+    // the face must be free in this family; whoever joined first keeps it
+    const arriving = !existing || existing.family !== family;
+    const key = faceKey(row.face);
+    const fam2 = await env.DB.prepare('SELECT id, name, face, created FROM players WHERE family = ? AND id != ?').bind(family, id).all();
+    const clash = fam2.results.find(m => faceKey(m.face) === key && (arriving || m.created < existing.created));
+    if (clash) return json({ error: 'face taken', by: { id: clash.id, name: clash.name } }, 409);
     if (existing) {
-      if (!await ownsPlayer(env, existing, body.token)) return bad('not yours', 403);
       await env.DB.prepare('UPDATE players SET family = ?, name = ?, face = ?, hat = ?, color = ?, last_seen = ? WHERE id = ?')
         .bind(family, row.name, row.face, row.hat, row.color, now, id).run();
       if (pin) await env.DB.prepare('UPDATE players SET pin_hash = ? WHERE id = ?').bind(pin, id).run();

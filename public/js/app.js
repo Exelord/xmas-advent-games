@@ -4,6 +4,7 @@ import { unlock, sfx, cycleLevel, level, startMusic, stopMusic } from './audio.j
 import { runGame } from './engine.js';
 import { gameFor, loadGames, isLoaded } from './games/index.js';
 import { avatar, characterMaker, displayName } from './character.js';
+import * as characters from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
@@ -317,9 +318,15 @@ function familyOnboarding(code = null, { switching = false } = {}) {
     }
     if (c === net.familyCode() && store.player()) return close();   // already here
     const others = f.members.filter(m => m.id !== store.player()?.id);
-    const join = () => profile(others.map(m => m.face), async () => {
+    const join = () => profile(others, async () => {
       card.replaceChildren(h('div', { class: 'big-icon emoji pulse' }, '❄️'));
-      try { await net.joinFamily(c); sfx.bonus(); celebrate('confetti', 2000); close(); } catch { offline(); }
+      try { await net.joinFamily(c); sfx.bonus(); celebrate('confetti', 2000); close(); } catch (e) {
+        if (e.status !== 409) return offline();
+        // my face is already someone else's in this family: pick another, then join
+        overlay.remove();
+        characterMaker(store.player(), ch => { store.savePlayer(ch); document.body.append(overlay); join(); },
+          { sfx, taken: others, canCancel: true, onCancel: () => { document.body.append(overlay); home(); } });
+      }
     });
     const rejoinHere = () => thatsMe(card, c, others, {
       onDone: () => { celebrate('confetti', 2000); close(); },
@@ -471,12 +478,25 @@ function totalsLine(t) {
 
 function makeCharacter() {
   stopMusic();
-  const taken = net.others().map(m => m.face);
+  const taken = net.others();
   characterMaker(store.player(), async ch => {
     store.savePlayer(ch);
     renderCalendar();
-    net.syncPlayer().then(() => net.refresh()).catch(() => {});
+    net.syncPlayer().then(() => net.refresh()).catch(e => { if (e.status === 409) makeCharacter(); });
   }, { sfx, taken, canCancel: true, onCancel: () => renderCalendar() });
+}
+
+/** After a family refresh: if someone who joined before me has my face, ask me to pick another (once per visit). */
+let faceChecked = false;
+function checkMyFace() {
+  const me = store.player();
+  if (faceChecked || !me || isPreview() || document.querySelector('.overlay')) return;
+  const members = net.familyData()?.members;
+  const mine = members?.find(m => m.id === me.id);
+  if (!mine || typeof characters.faceTakenBy !== 'function') return;
+  faceChecked = true;
+  const earlier = members.filter(m => m.id !== me.id && m.created < mine.created);
+  if (characters.faceTakenBy(me.face, earlier)) makeCharacter();
 }
 
 // ---------------------------------------------------------------- family tree, ranking, totals
@@ -606,6 +626,7 @@ net.on('family', () => {
   if (topTotal) topTotal.textContent = String(store.presents());
   refreshCalendar();
   showHugs();
+  checkMyFace();
 });
 
 net.on('presence', () => refreshCalendar());
