@@ -96,6 +96,49 @@ export async function joinFamily(code) {
   connect();
 }
 
+/**
+ * "That's me": continue as an existing member of family `code` on this device
+ * (a new phone, or storage that was wiped). Brings back their character,
+ * presents and best scores.
+ */
+export async function claimPlayer(code, memberId, pin) {
+  await api('/players/' + encodeURIComponent(memberId) + '/claim', { method: 'POST', body: { token: token(), family: code, pin } });
+  fam.code = code;
+  saveFam();
+  ws?.close();
+  ws = null;
+  const f = await api(`/families/${code}?player=${encodeURIComponent(memberId)}&season=${store.seasonYear()}`);
+  const m = f.members.find(x => x.id === memberId);
+  store.adoptPlayer({ ...m, pin }, f.scores[memberId] || {});
+  family = f;
+  emit('family', family);
+  connect();
+  return m;
+}
+
+/** Start over: delete my presents and scores on the server (PIN if I set one). */
+export async function resetProgress(pin) {
+  const p = store.player();
+  if (p && fam.code) {
+    await api('/players/' + encodeURIComponent(p.id) + '/reset', { method: 'POST', body: { token: token(), pin } });
+  }
+  store.clearScores();
+  if (family?.scores && p) delete family.scores[p.id];
+  emit('family', family);
+}
+
+/** Log out: this device forgets the player, the family and its key. The
+ *  profile stays on the server; come back with the family code and PIN. */
+export function logout() {
+  ws?.close();
+  ws = null;
+  fam = {};
+  family = null;
+  online = [];
+  try { localStorage.removeItem(LS); } catch { /* ignore */ }
+  store.resetAll();
+}
+
 export function leaveFamily() {
   fam.code = null;
   saveFam();
@@ -111,7 +154,7 @@ export async function syncPlayer() {
   if (!p || !fam.code) return;
   await api('/players/' + encodeURIComponent(p.id), {
     method: 'PUT',
-    body: { token: token(), family: fam.code, character: { name: p.name, face: p.face, hat: p.hat, color: p.color } },
+    body: { token: token(), family: fam.code, pin: p.pin, character: { name: p.name, face: p.face, hat: p.hat, color: p.color } },
   });
 }
 

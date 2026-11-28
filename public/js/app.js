@@ -4,9 +4,11 @@ import { unlock, sfx, cycleLevel, level, startMusic, stopMusic } from './audio.j
 import { runGame } from './engine.js';
 import { gameFor, loadGames, isLoaded } from './games/index.js';
 import { avatar, characterMaker, displayName } from './character.js';
+import * as characters from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
+import { askSetPin, thatsMe, confirmLogout, confirmReset } from './pin.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -40,14 +42,24 @@ function renderCalendar() {
   view = 'calendar';
   crowd = null;
   const me = store.player();
-  if (!me) return makeCharacter(true);
+  if (!me && isPreview()) {
+    // preview mode tests on a stand-in profile kept apart from the real family
+    characterMaker(null, ch => { store.savePlayer(ch); renderCalendar(); }, { sfx });
+    return;
+  }
+  if (!isPreview() && (!me || !net.familyCode())) {
+    // no solo play: everyone starts by starting or joining a family
+    app.replaceChildren(h('div', { class: 'screen' }));
+    if (!document.querySelector('.overlay')) familyOnboarding(net.codeFromUrl());
+    return;
+  }
   if (level() >= 2) startMusic();
   net.setStatus('calendar');
 
   const soundBtn = h('button', { class: 'round-btn emoji', 'aria-label': 'Sound', onclick: () => { unlock(); const l = cycleLevel(); soundBtn.textContent = SOUND_ICONS[l]; l >= 2 ? startMusic() : stopMusic(); } }, SOUND_ICONS[level()]);
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
-    h('button', { class: 'round-btn me-btn', 'aria-label': 'My character', onclick: () => makeCharacter(false) }, avatar(me, 54)),
+    h('button', { class: 'round-btn me-btn', 'aria-label': 'My character', onclick: () => makeCharacter() }, avatar(me, 54)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), 'ADVENT', h('span', { class: 'flake' }, '❄')),
     h('button', { class: 'pill', 'aria-label': 'Presents and family tree', onclick: showRanking }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
@@ -231,11 +243,26 @@ function toast(m, ...parts) {
 
 // ---------------------------------------------------------------- family onboarding
 
-function familyOnboarding(code = null) {
+// Every player belongs to a family: the first screen is "start a family" or
+// "join with a code", and the character is made after that. The same screens
+// let a player switch to another family later (their progress comes along).
+function familyOnboarding(code = null, { switching = false } = {}) {
   closeOverlays();
+  stopMusic();
   const card = h('div', { class: 'card' });
   const overlay = h('div', { class: 'overlay' }, card);
   const close = () => { overlay.remove(); renderCalendar(); };
+  const backBtn = onclick => h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick }, '↩️');
+
+  /** A new player makes their character and PIN, then `then()` runs. Existing players go straight on. */
+  function profile(taken, then) {
+    if (store.player()) return then();
+    overlay.remove();
+    characterMaker(null, ch => {
+      store.savePlayer(ch);
+      askSetPin(() => { document.body.append(overlay); then(); });
+    }, { sfx, taken, canCancel: true, onCancel: () => { document.body.append(overlay); home(); } });
+  }
 
   function home() {
     card.replaceChildren(
@@ -243,25 +270,29 @@ function familyOnboarding(code = null) {
       h('div', { class: 'btn-row' },
         h('button', { class: 'big-btn emoji', 'aria-label': 'Start a family', onclick: create }, '🏠✨'),
         h('button', { class: 'big-btn blue emoji', 'aria-label': 'Join with a code', onclick: () => typeCode() }, '🔗')),
-      h('button', { class: 'small-link', onclick: close }, 'play alone for now'));
+      switching ? h('div', { class: 'btn-row' }, backBtn(close)) : null);
   }
 
   async function create() {
     sfx.tap();
     const name = h('input', { class: 'name-input', maxlength: 30, placeholder: 'family name (optional)', autocomplete: 'off' });
-    const go = h('button', { class: 'big-btn emoji', 'aria-label': 'Create', onclick: async () => {
+    const go = h('button', { class: 'big-btn emoji', 'aria-label': 'Create', onclick: () => {
       go.disabled = true;
-      try {
-        const f = await net.createFamily(name.value);
-        sfx.bonus();
-        overlay.remove();
-        inviteCard(f.code, true);
-      } catch {
-        offline();
-      }
+      const familyName = name.value;
+      profile([], async () => {
+        card.replaceChildren(h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+        try {
+          const f = await net.createFamily(familyName);
+          sfx.bonus();
+          overlay.remove();
+          inviteCard(f.code, true);
+        } catch {
+          offline();
+        }
+      });
     } }, '✅');
     card.replaceChildren(h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🏠✨'), name,
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: home }, '↩️'), go));
+      h('div', { class: 'btn-row' }, backBtn(home), go));
   }
 
   function typeCode() {
@@ -270,7 +301,7 @@ function familyOnboarding(code = null) {
     const go = h('button', { class: 'big-btn emoji', 'aria-label': 'Join', onclick: () => preview(input.value.toUpperCase().replace(/[^A-Z0-9]/g, '')) }, '✅');
     input.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
     card.replaceChildren(h('div', { class: 'big-icon emoji', style: { fontSize: '72px' } }, '🔗'), input,
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: home }, '↩️'), go));
+      h('div', { class: 'btn-row' }, backBtn(home), go));
     setTimeout(() => input.focus(), 50);
   }
 
@@ -281,27 +312,43 @@ function familyOnboarding(code = null) {
     try { f = await net.peekFamily(c); } catch (e) {
       if (e.status === 404) {
         card.replaceChildren(h('div', { class: 'big-icon emoji' }, '🤔'), h('p', {}, 'That family code was not found.'),
-          h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: home }, '↩️')));
+          h('div', { class: 'btn-row' }, backBtn(home)));
       } else offline();
       return;
     }
+    if (c === net.familyCode() && store.player()) return close();   // already here
+    const others = f.members.filter(m => m.id !== store.player()?.id);
+    const join = () => profile(others, async () => {
+      card.replaceChildren(h('div', { class: 'big-icon emoji pulse' }, '❄️'));
+      try { await net.joinFamily(c); sfx.bonus(); celebrate('confetti', 2000); close(); } catch (e) {
+        if (e.status !== 409) return offline();
+        // my face is already someone else's in this family: pick another, then join
+        overlay.remove();
+        characterMaker(store.player(), ch => { store.savePlayer(ch); document.body.append(overlay); join(); },
+          { sfx, taken: others, canCancel: true, onCancel: () => { document.body.append(overlay); home(); } });
+      }
+    });
+    const rejoinHere = () => thatsMe(card, c, others, {
+      onDone: () => { celebrate('confetti', 2000); close(); },
+      onBack: () => preview(c),
+    });
     card.replaceChildren(
       h('div', { class: 'big-icon emoji', style: { fontSize: '64px' } }, '🏠'),
       f.family.name ? h('h2', {}, f.family.name) : null,
       h('div', { class: 'join-faces' }, ...f.members.map(m => avatar(m, 64))),
       h('div', { class: 'btn-row' },
-        h('button', { class: 'big-btn red emoji', 'aria-label': 'Not now', onclick: close }, '✖️'),
-        h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Join family', onclick: async () => {
-          try { await net.joinFamily(c); sfx.bonus(); celebrate('confetti', 2000); close(); } catch { offline(); }
-        } }, '✅')));
+        backBtn(home),
+        h('button', { class: 'big-btn emoji pulse', 'aria-label': store.player() ? 'Join family' : 'I am new here', onclick: join }, store.player() ? '✅' : '✨🙋')),
+      others.length && !switching ? h('button', { class: 'small-link', onclick: rejoinHere }, '🔑 I already play on another device') : null);
   }
 
   function offline() {
-    card.replaceChildren(h('div', { class: 'big-icon emoji' }, '📡'), h('p', {}, 'Could not reach the family server. You can keep playing and try again later.'),
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'OK', onclick: close }, '👍')));
+    card.replaceChildren(h('div', { class: 'big-icon emoji' }, '📡'), h('p', {}, 'Could not reach the family server. Check the internet and try again.'),
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Try again', onclick: home }, '🔄')));
   }
 
-  code ? preview(code) : home();
+  if (code) preview(code);
+  else home();
   document.body.append(overlay);
 }
 
@@ -429,17 +476,27 @@ function totalsLine(t) {
 
 // ---------------------------------------------------------------- character
 
-function makeCharacter(firstRun) {
+function makeCharacter() {
   stopMusic();
+  const taken = net.others();
   characterMaker(store.player(), async ch => {
     store.savePlayer(ch);
     renderCalendar();
-    if (net.familyCode()) net.syncPlayer().then(() => net.refresh()).catch(() => {});
-    if (firstRun) {
-      const code = net.codeFromUrl();
-      familyOnboarding(code);
-    }
-  }, { sfx, canCancel: !firstRun, onCancel: () => renderCalendar() });
+    net.syncPlayer().then(() => net.refresh()).catch(e => { if (e.status === 409) makeCharacter(); });
+  }, { sfx, taken, canCancel: true, onCancel: () => renderCalendar() });
+}
+
+/** After a family refresh: if someone who joined before me has my face, ask me to pick another (once per visit). */
+let faceChecked = false;
+function checkMyFace() {
+  const me = store.player();
+  if (faceChecked || !me || isPreview() || document.querySelector('.overlay')) return;
+  const members = net.familyData()?.members;
+  const mine = members?.find(m => m.id === me.id);
+  if (!mine || typeof characters.faceTakenBy !== 'function') return;
+  faceChecked = true;
+  const earlier = members.filter(m => m.id !== me.id && m.created < mine.created);
+  if (characters.faceTakenBy(me.face, earlier)) makeCharacter();
 }
 
 // ---------------------------------------------------------------- family tree, ranking, totals
@@ -550,7 +607,14 @@ function showCredits() {
       h('p', {}, 'Menu music: "Jingle Bells" by James Lord Pierpont (1857), public domain, played by a little built-in synthesizer.'),
       h('p', {}, 'Pictures are your device\'s own emoji.'),
       h('p', {}, 'Your scores are saved in this browser. When you are in a family, your character and the scores that count are shared with your family and the world ranking.'),
-      code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { net.leaveFamily(); close(); renderCalendar(); } }, 'leave family ' + code)) : null,
+      store.player()?.pin
+        ? h('p', {}, '🔒 Your PIN: ', h('b', {}, store.player().pin), '. Use it with the family code ', h('b', {}, code || '…'), ' to be you again on another device.')
+        : store.player() ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); askSetPin(null); } }, '🔒 set a PIN to play on another device')) : null,
+      code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); familyOnboarding(null, { switching: true }); } }, '🏠 switch family or start a new one'), ' (now ' + code + '; your presents come with you)') : null,
+      store.player() ? h('p', {},
+        h('button', { class: 'small-link', onclick: () => { close(); confirmReset(() => renderCalendar()); } }, '🗑️ start over'),
+        ' · ',
+        h('button', { class: 'small-link', onclick: () => { close(); confirmLogout(); } }, '🚪 log out')) : null,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Close', onclick: close }, '👍')),
     ));
   document.body.append(overlay);
@@ -562,6 +626,7 @@ net.on('family', () => {
   if (topTotal) topTotal.textContent = String(store.presents());
   refreshCalendar();
   showHugs();
+  checkMyFace();
 });
 
 net.on('presence', () => refreshCalendar());
@@ -667,6 +732,8 @@ renderCalendar();
 if (previewRequested() && !isPreview()) askPreviewPass();
 else if (store.player()) {
   const code = net.codeFromUrl();
-  if (code && code !== net.familyCode()) familyOnboarding(code);
+  if (code && net.familyCode() && code !== net.familyCode()) familyOnboarding(code, { switching: true });
   if (net.familyCode()) { net.refresh(); net.connect(); }
+  // players from before PINs existed: ask once per visit
+  if (net.familyCode() && !store.player().pin && !(code && code !== net.familyCode())) askSetPin(null, { canSkip: true });
 }

@@ -373,3 +373,20 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @keyframes snowfall { from { transform: translateY(-20px); } to { transform: translateY(160px); } }
 @keyframes sway { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
 .next-door .clock { font-variant-numeric: tabular-nums; min-width: 4.4em; text-align: left; }
+
+/* ---------- PIN (coming back on a new device) ---------- */
+.pin-head { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 4px; }
+.pin-lock { font-size: 48px; }
+.pin-dots { display: flex; justify-content: center; gap: 16px; margin: 10px 0 14px; }
+.pin-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--cream-dim); transition: background .15s, transform .15s; }
+.pin-dot.on { background: var(--gold, #ffc94a); border-color: var(--gold, #ffc94a); transform: scale(1.15); box-shadow: 0 0 12px rgba(255, 201, 74, .7); }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 12px; justify-content: center; }
+.pin-key {
+  height: 76px; border-radius: 50%; font: inherit; font-size: 32px; font-weight: 800; color: var(--cream);
+  background: rgba(255,255,255,.08); border: 1px solid var(--line); transition: transform .1s, background .1s;
+}
+.pin-key:active { transform: scale(.9); background: rgba(255, 201, 74, .25); }
+.face-pick { border-radius: 50%; padding: 4px; background: none; border: 2px solid transparent; transition: transform .15s; }
+.face-pick:active { transform: scale(.9); }
+.face-pick:hover { border-color: var(--gold, #ffc94a); }
+.face-pick.no-pin { opacity: .45; }
