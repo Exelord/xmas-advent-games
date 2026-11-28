@@ -45,6 +45,10 @@ export default {
 };
 ```
 
+The site speaks English and Polish. Games show no words, so there is nothing
+to translate in a game file; the game's name for Polish players lives in
+`GAME_TITLES` in `public/js/i18n.js` (it appears under the start button).
+
 `setup(api)` runs once, before the countdown. Loops and timers you register run
 on the **game clock**, which only ticks during the 45 second round, so it is
 safe to schedule things in `setup`.

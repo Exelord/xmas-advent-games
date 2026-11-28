@@ -5,6 +5,7 @@ import {
   KINDS, PEOPLE, SKINS, HAIR_STYLES, HAIR_COLORS, EYES, MOUTHS, EXTRAS, SCARVES, HATS as HAT_IDS,
   parseFace, faceCode, faceKey, kindOf, hatId, hatEmoji, avatarEl,
 } from './avatar.js';
+import { t, faceName, nextLang, toggleLang } from './i18n.js';
 
 export { faceKey, kindOf, hatEmoji, hatId };
 
@@ -39,7 +40,7 @@ export function randomCharacter(taken = []) {
 }
 
 export function displayName(ch) {
-  return ch.name || FACE_NAMES[kindOf(ch.face)] || 'Friend';
+  return ch.name || faceName(ch.face) || t('friend');
 }
 
 /** The member in `members` who already has this face (same animal, or the same-looking person), or null. */
@@ -77,11 +78,11 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
 
   // ---- tabs
   const TABS = [
-    { id: 'who', icon: '🐾', label: 'Who' },
-    { id: 'look', icon: '💇', label: 'Hair and skin', people: true },
-    { id: 'face', icon: '😊', label: 'Face' },
-    { id: 'hat', icon: '🎩', label: 'Hat' },
-    { id: 'scarf', icon: '🧣', label: 'Scarf and colour' },
+    { id: 'who', icon: '🐾', label: t('tabWho') },
+    { id: 'look', icon: '💇', label: t('tabLook'), people: true },
+    { id: 'face', icon: '😊', label: t('tabFace') },
+    { id: 'hat', icon: '🎩', label: t('tabHat') },
+    { id: 'scarf', icon: '🧣', label: t('tabScarf') },
   ];
   let tab = 'who';
   const tabBtns = TABS.map(tb => {
@@ -152,14 +153,14 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
   }
 
   function showTaken(m) {
-    note.replaceChildren(avatarEl(m, 34, { blink: false }), h('span', {}, `${displayName(m)} already looks like this. Pick another one!`));
+    note.replaceChildren(avatarEl(m, 34, { blink: false }), h('span', {}, t('lookTaken', { name: displayName(m) })));
     note.classList.add('show');
   }
 
   function redraw(bounce) {
     preview.replaceChildren(avatarEl(ch, 150));
     if (bounce) preview.animate([{ transform: 'scale(1.12) rotate(-4deg)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,1.6,.4,1)' });
-    nameInput.placeholder = FACE_NAMES[look.kind] || '';
+    nameInput.placeholder = faceName(look.kind) || t('yourName');
     const people = PEOPLE.has(look.kind);
     if (tab === 'look' && !people) tab = 'who';
     for (const b of tabBtns) {
@@ -173,22 +174,33 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
     ok.disabled = !!clash;
   }
 
-  const dice = h('button', { class: 'round-btn emoji maker-dice', 'aria-label': 'Surprise me', onclick: () => {
+  const dice = h('button', { class: 'round-btn emoji maker-dice', 'aria-label': t('surpriseMe'), onclick: () => {
     Object.assign(ch, randomCharacter(others), { name: ch.name });
     look = parseFace(ch.face);
     sfx?.whoosh();
     redraw(true);
   } }, '🎲');
 
-  const ok = h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Done', onclick: () => {
+  const ok = h('button', { class: 'big-btn emoji pulse', 'aria-label': t('done'), onclick: () => {
     if (takenBy(look)) return;
     sync();
     sfx?.bonus(); overlay.remove(); onDone({ ...ch });
   } }, '✅');
-  const cancel = canCancel ? h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: () => { overlay.remove(); onCancel?.(); } }, '↩️') : null;
+  const cancel = canCancel ? h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick: () => { overlay.remove(); onCancel?.(); } }, '↩️') : null;
+
+  // language switch, right on the first screen a new player sees
+  const langBtn = h('button', { class: 'round-btn maker-lang' });
+  const paintLang = () => {
+    const next = nextLang();
+    langBtn.textContent = next.label;
+    langBtn.lang = next.code;
+    langBtn.setAttribute('aria-label', t('langSwitch') + ': ' + next.name);
+    redraw(false);
+  };
+  langBtn.addEventListener('click', () => { sfx?.tap(); toggleLang(); paintLang(); });
 
   const overlay = h('div', { class: 'overlay' },
-    h('div', { class: 'card maker' },
+    h('div', { class: 'card maker' }, langBtn,
       h('div', { class: 'maker-top' }, preview, dice),
       note,
       tabBar,
