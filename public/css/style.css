@@ -642,14 +642,20 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   background:
     radial-gradient(circle at 20% 30%, rgba(255,255,255,.55) 0 1px, transparent 1.6px) 0 0 / 90px 70px,
     radial-gradient(circle at 70% 60%, rgba(255,255,255,.4) 0 1px, transparent 1.6px) 0 0 / 130px 110px,
+    /* gentle moonlit drifts rolling down the hill, alternating sides */
+    radial-gradient(ellipse 55% 160px at 0% 50%, rgba(233, 240, 251, .22), rgba(233, 240, 251, 0) 70%) 0 120px / 100% 840px,
+    radial-gradient(ellipse 50% 150px at 100% 50%, rgba(233, 240, 251, .18), rgba(233, 240, 251, 0) 70%) 0 540px / 100% 840px,
     linear-gradient(180deg, var(--field) 0, #7f97cb 30%, #6c85c0 65%, var(--field-deep) 88%, #33508f 100%);
 }
 .village { position: relative; z-index: 0; display: block; height: var(--village-h); width: 100vw; margin-left: calc(50% - 50vw); }
 .trail-path { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
 .trail-path path { fill: none; stroke-linecap: round; }
-.trail-path .snow-bank { stroke: #a9bbe0; stroke-width: 60; }
-.trail-path .snow-road { stroke: #e9f0fb; stroke-width: 36; }
-.trail-path .steps { stroke: #8a9fcf; stroke-width: 7; stroke-dasharray: 3 17; }
+/* a soft trodden road between two snow banks, with a little shadow below so it lies in the snow */
+.trail-path .snow-shade { stroke: #6d86c1; stroke-width: 64; opacity: .45; transform: translateY(7px); }
+.trail-path .snow-bank { stroke: #b4c5e6; stroke-width: 58; }
+.trail-path .snow-road { stroke: #eef3fb; stroke-width: 38; }
+/* boot prints, as far as the family has walked */
+.trail-path .prints { fill: #a6b8de; stroke: none; }
 
 /* a chapter of the story: a page of the storybook, stuck in the snow */
 .story { position: relative; z-index: 1; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); border-radius: 20px;
@@ -716,12 +722,26 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .walker .avatar { border-radius: 50%; box-shadow: 0 0 0 3px #fff8e6; }
 .stop.right .walker { right: auto; left: -16px; }
 .stop.mid .walker { right: 6%; bottom: -18px; }
-/* pines along the path */
-.trail-deco { position: absolute; z-index: 0; bottom: -70px; width: 64px; height: 68px; pointer-events: none; }
-.trail-deco svg { width: 100%; height: 100%; display: block; }
-.stop.left .trail-deco { left: 40%; }
-.stop.right .trail-deco { right: 40%; }
+/* little friends along the path: lamps, a snowman, a bunny, a fox... */
+.trail-deco { position: absolute; z-index: 0; bottom: -88px; width: 104px; height: 87px; pointer-events: none; }
+.trail-deco svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.stop.left .trail-deco { left: 34%; }
+.stop.right .trail-deco { right: 34%; }
 .stop.mid .trail-deco { display: none; }
+.trail-deco.wide { display: none; }
+@media (min-width: 1000px) {
+  .trail-deco.wide { display: block; width: 150px; height: 125px; top: 10px; bottom: auto; }
+  .stop.left .trail-deco.wide { left: auto; right: calc(100% + 70px); }
+  .stop.right .trail-deco.wide { right: auto; left: calc(100% + 70px); }
+}
+/* a cap of snow on every open page of the storybook */
+.story:not(.frosted)::after {
+  content: ""; position: absolute; left: 14px; top: -9px; width: 92px; height: 18px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 18'%3E%3Cpath d='M2 14 Q4 6 14 7 Q20 1 32 4 Q42 -1 54 4 Q66 2 72 8 Q84 6 90 14 Q86 18 76 15 Q68 19 58 15 Q48 19 40 15 Q30 19 20 15 Q10 19 2 14 Z' fill='%23f6f9ff'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+}
+.stop.right .story:not(.frosted)::after { left: auto; right: 14px; transform: scaleX(-1); }
+.story.intro::after, .story.ending::after { left: 50%; transform: translateX(-50%); width: 150px; top: -10px; }
+.story.intro::before, .story.ending::before { z-index: 1; }
 
 .trail-end { position: relative; z-index: 1; text-align: center; margin-top: 40px; }
 .big-tree { position: relative; display: inline-block; width: min(240px, 62vw); }
