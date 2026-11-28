@@ -6,18 +6,6 @@ import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { avatar, randomCharacter } from '../character.js';
 
-// Here We Come A-wassailing (traditional English). Our own bouncy tracker
-// arrangement: the verse, then the "Love and joy come to you" refrain.
-const WASSAILING = {
-  bpm: 150, beats: 3, style: 'tracker',
-  bars: [
-    ['D', 'D5:1 A5:0.5 A5:1 B5:0.5'], ['D', 'A5:1 A5:0.5 F#5:1 D5:0.5'], ['D', 'D5:1 E5:0.5 F#5:1 G5:0.5'], ['A', 'E5:2.5 E5:0.5'],
-    ['D', 'D5:1 A5:0.5 A5:1 B5:0.5'], ['D', 'A5:1 A5:0.5 F#5:1 D5:0.5'], ['D', 'D5:1 E5:0.5 F#5:1 G5:0.5'], ['A', 'E5:1.5 A5:0.5 B5:0.5 C#6:0.5'],
-    ['D', 'D6:1 D6:0.5 D6:1 D6:0.5'], ['C', 'C6:1.5 B5:1 B5:0.5'], ['D', 'A5:1 F#5:0.5 D5:0.5 E5:0.5 F#5:0.5'], ['G', 'G5:1.5 F#5:1 G5:0.5'],
-    ['D', 'A5:1.5 A5:1 B5:0.5'], ['D', 'A5:1.5 A5:1 B5:0.5'], ['A', 'A5:1.5 G5:1 E5:0.5'], ['D', 'D5:3'],
-  ],
-};
-
 // Each toy and the piece it is missing. `at` is where the piece sits once added.
 const TOYS = [
   { toy: '🚂', part: '🔑', at: [0.42, 0.05], sound: s => s.sleigh() },
@@ -45,7 +33,7 @@ export default {
   icon: '🧸',
   stars: [14, 36, 62],
   goal: { n: 10, icon: '🧸' },
-  music: WASSAILING,
+  music: 'wassail',
   setup(api) {
     const stage = api.stage;
     const layer = (style, ...kids) => { const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', ...style } }, ...kids); stage.append(el); return el; };

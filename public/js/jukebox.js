@@ -1,0 +1,39 @@
+// Carol jukebox: /jukebox.html lists the menu tune and every door's carol and
+// plays them with the real band (band.js), so the music can be tried without
+// opening the doors. Tap a row to play, tap again to stop.
+import { h, startBackgroundSnow } from './fx.js';
+import { unlock, startMusic, stopMusic } from './audio.js';
+import { SONGS } from './carols.js';
+import { GAME_FILES, loadGames, gameFor } from './games/index.js';
+import { setSetting, getSetting } from './store.js';
+
+const app = document.getElementById('app');
+startBackgroundSnow(document.getElementById('snow'));
+
+const days = Object.keys(GAME_FILES).map(Number);
+await loadGames(days);
+const rows = [['🎄', 'jingle'], ...days.map(d => [d, gameFor(d)?.music || 'jingle'])];
+
+let playing = null;
+const list = h('div', { class: 'jb-list' });
+for (const [label, name] of rows) {
+  const song = typeof name === 'object' ? name : SONGS[name];
+  if (!song) continue;
+  const row = h('button', { class: 'jb-row', onclick: () => {
+    if ((getSetting('sound') ?? 2) < 2) setSetting('sound', 2);
+    unlock();
+    list.querySelectorAll('.jb-row').forEach(r => r.classList.remove('on'));
+    if (playing === row) { stopMusic(); playing = null; return; }
+    startMusic(name);
+    row.classList.add('on');
+    playing = row;
+  } },
+    h('span', { class: 'jb-day' }, String(label)),
+    h('span', { class: 'jb-title' }, song.title || String(name)),
+    h('span', { class: 'jb-style' }, song.style));
+  list.append(row);
+}
+app.replaceChildren(h('div', { class: 'jb' },
+  h('h2', {}, 'Carol jukebox'),
+  h('p', {}, 'Every door has its own carol. Tap one to listen; it loops and changes a little each time round.'),
+  list));

@@ -6,20 +6,6 @@ import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { avatar, randomCharacter } from '../character.js';
 
-// The Holly and the Ivy (traditional English). Our own bell-waltz arrangement:
-// once through, then again an octave higher, like bells across the ice.
-const HOLLY_VERSE = [
-  ['G', 'G4:0.5 G4:0.5 G4:1 E5:1'], ['G', 'D5:1 B4:1.5 G4:0.5'],
-  ['C', 'G4:0.5 G4:0.5 G4:1 E5:1'], ['D', 'D5:2 D5:0.5 C5:0.5'],
-  ['G', 'B4:0.5 A4:0.5 G4:1 B4:0.5 B4:0.5'], ['C', 'E4:0.5 E4:0.5 D4:1 G4:0.5 A4:0.5'],
-  ['D', 'B4:0.5 C5:0.5 B4:1 A4:1'], ['G', 'G4:2 G4:1'],
-];
-const up = mel => mel.replace(/([A-G][#b]?)(\d)/g, (_, n, o) => n + (Number(o) + 1));
-const HOLLY_AND_IVY = {
-  bpm: 126, beats: 3, style: 'bells',
-  bars: [...HOLLY_VERSE, ...HOLLY_VERSE.map(([c, m]) => [c, up(m)])],
-};
-
 /** Who skates with you: relatives playing this door right now first, then the rest of the family. */
 function skatingFriends(api, n) {
   const ms = api.family?.members || [];
@@ -31,7 +17,7 @@ export default {
   icon: '⛸️',
   stars: [14, 35, 60],
   goal: { n: 12, icon: '⛸️' },
-  music: HOLLY_AND_IVY,
+  music: 'holly',
   setup(api) {
     const stage = api.stage;
     const dpr = Math.min(2, window.devicePixelRatio || 1);

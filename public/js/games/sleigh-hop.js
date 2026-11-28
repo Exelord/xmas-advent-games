@@ -10,18 +10,6 @@ import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { randomCharacter, avatar } from '../character.js';
 
-// "O Little Town of Bethlehem", Lewis Redner, 1868. Our own twinkly chiptune arrangement.
-const BETHLEHEM = {
-  bpm: 126, beats: 4, style: 'tracker',
-  bars: [
-    ['G', 'R:3 B4:1'],
-    ['G', 'B4:1 B4:1 A#4:1 B4:1'], ['C', 'D5:1 C5:1 E5:1 A4:1'], ['D', 'G4:1 F#4:0.5 G4:0.5 B4:1 A4:1'], ['G', 'G4:3 B4:1'],
-    ['Em', 'B4:1 B4:1 A4:1 G4:1'], ['D', 'F#4:2 F#4:1 F#4:1'], ['C', 'E4:1 F#4:1 G4:1 A4:1'], ['D', 'B4:3 B4:1'],
-    ['G', 'B4:1 B4:1 E5:1 D5:1'], ['C', 'D5:1 C5:1 E5:1 A4:1'], ['D', 'G4:1 F#4:0.5 G4:0.5 B4:1 A4:1'], ['G', 'G4:3 B4:1'],
-    ['G', 'B4:1 B4:1 A#4:1 B4:1'], ['C', 'D5:1 C5:1 E5:1 E5:1'], ['D', 'D5:1 G4:1 B4:1 A4:1'], ['G', 'G4:3 R:1'],
-  ],
-};
-
 const GIFT_HUES = [0, 90, 180, 250, 320];
 
 export default {
@@ -29,7 +17,7 @@ export default {
   icon: '🛷',
   goal: { n: 12, icon: '🎁' },
   stars: [15, 40, 75],
-  music: BETHLEHEM,
+  music: 'bethlehem',
   background: 'linear-gradient(180deg, #0a1236 0%, #1d2a66 38%, #6b4d8f 62%, #f1a98a 78%, #ffd9a8 86%)',
   setup(api) {
     const stage = api.stage;
