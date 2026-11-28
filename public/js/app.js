@@ -298,6 +298,29 @@ function drawTrail(trail) {
   }
 }
 
+/** A little paper tag on the next door: days and hours while it is far off,
+ *  then h:mm:ss. Ticks once a second only while the door is on screen. */
+let doorClockIO = null, doorClockTimer = 0;
+function doorClock(el, next) {
+  const tag = h('span', { class: 'door-clock', 'aria-live': 'off' });
+  el.append(tag);
+  el.classList.add('counting');
+  const draw = () => {
+    const ms = next.at - store.now();
+    if (ms <= 0) { stop(); loadGames([next.day]).then(() => refreshCalendar()); refreshCalendar(); return; }
+    const sec = Math.floor(ms / 1000);
+    const d = Math.floor(sec / 86400), hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60, ss = sec % 60;
+    tag.textContent = d >= 1 ? `${d}d ${hh}h` : `${Math.floor(sec / 3600)}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  };
+  const stop = () => { clearInterval(doorClockTimer); doorClockTimer = 0; };
+  const start = () => { stop(); draw(); doorClockTimer = setInterval(() => (el.isConnected ? draw() : (stop(), doorClockIO?.disconnect())), 1000); };
+  draw();
+  doorClockIO?.disconnect();
+  if (!('IntersectionObserver' in window)) { start(); return; }
+  doorClockIO = new IntersectionObserver(es => { for (const e of es) (e.isIntersecting ? start() : stop()); });
+  doorClockIO.observe(el);
+}
+
 /** A small paper sign, "Next door 9 · 2:14:05": time until the next door opens (18:00 CET). Redraws the calendar when it opens. */
 let clockTimer = null;
 function nextDoorClock(next) {
@@ -412,6 +435,9 @@ function door(day, today) {
     }
   } else if (!unlocked) {
     el.append(h('span', { class: 'keyhole', 'aria-hidden': 'true' }));
+    // the next door to open counts down to its 18:00 CET opening
+    const next = store.nextDoor();
+    if (next && next.day === day) doorClock(el, next);
   }
   // faces of family members who already opened this door
   const meId = store.player()?.id;
