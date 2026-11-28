@@ -1,105 +1,201 @@
-// Characters: a face, a hat and a colour, plus an optional name.
+// Characters: { name, face, hat, color }. The drawing lives in avatar.js;
+// this file has the options, names and the character maker.
 import { h, pick } from './fx.js';
+import {
+  KINDS, PEOPLE, SKINS, HAIR_STYLES, HAIR_COLORS, EYES, MOUTHS, EXTRAS, SCARVES, HATS as HAT_IDS,
+  parseFace, faceCode, faceKey, kindOf, hatId, hatEmoji, avatarEl,
+} from './avatar.js';
 
-export const FACES = ['🦌', '🐧', '🧝', '⛄', '🐻‍❄️', '🦊', '🐰', '🐱', '🐶', '🦉', '🐸', '🐼', '🐯', '🐨', '🐷', '🐵'];
-export const HATS = ['none', 'santa', 'beanie', '🎩', '👑', '🧢', '🎀', '🎓'];
+export { faceKey, kindOf, hatEmoji, hatId };
+
+/** the kinds of character (an emoji each; people and elves get skin and hair) */
+export const FACES = KINDS;
+export const HATS = HAT_IDS;
 export const COLORS = ['#e63946', '#2a9d8f', '#457bf5', '#ffb703', '#c056e0', '#ff7aa2', '#3cc46b', '#ff8c42'];
 export const FACE_NAMES = {
-  '🦌': 'Reindeer', '🐧': 'Penguin', '🧝': 'Elf', '⛄': 'Snowman', '🐻‍❄️': 'Polar Bear', '🦊': 'Fox', '🐰': 'Bunny', '🐱': 'Kitty',
-  '🐶': 'Puppy', '🦉': 'Owl', '🐸': 'Froggy', '🐼': 'Panda', '🐯': 'Tiger', '🐨': 'Koala', '🐷': 'Piggy', '🐵': 'Monkey',
+  '🧑': '', '🧝': 'Elf', '⛄': 'Snowman', '🍪': 'Gingerbread', '🦌': 'Reindeer', '🐧': 'Penguin', '🐻‍❄️': 'Polar Bear', '🦊': 'Fox',
+  '🐰': 'Bunny', '🐱': 'Kitty', '🐶': 'Puppy', '🦉': 'Owl', '🐭': 'Mouse', '🐸': 'Froggy', '🐼': 'Panda', '🐯': 'Tiger', '🐨': 'Koala',
+  '🐷': 'Piggy', '🐵': 'Monkey',
 };
 
-export function randomCharacter() {
-  return { face: pick(FACES), hat: pick(HATS), color: pick(COLORS), name: '' };
+const rand = n => Math.floor(Math.random() * n);
+
+/** A random character. Faces in `taken` (member list) are skipped. */
+export function randomCharacter(taken = []) {
+  const keys = new Set(taken.map(m => faceKey(m.face)));
+  for (let i = 0; i < 60; i++) {
+    const look = {
+      kind: Math.random() < 0.35 ? pick(['🧑', '🧝']) : pick(KINDS),
+      skin: rand(SKINS.length), hair: rand(HAIR_STYLES), hairColor: rand(HAIR_COLORS.length),
+      eyes: rand(EYES), mouth: rand(MOUTHS), extra: Math.random() < 0.6 ? 0 : rand(EXTRAS), scarf: rand(SCARVES),
+    };
+    // grown-up looks are rarer, so most surprises stay cheerful
+    if (look.hair === 7 && Math.random() < 0.5) look.hair = 0;
+    if ((look.extra === 3 || look.extra === 4) && Math.random() < 0.5) look.extra = 0;
+    const face = faceCode(look);
+    if (!keys.has(faceKey(face))) return { face, hat: pick(HATS), color: pick(COLORS), name: '' };
+  }
+  return { face: '🧑', hat: 'santa', color: pick(COLORS), name: '' };
 }
 
 export function displayName(ch) {
-  return ch.name || FACE_NAMES[ch.face] || 'Friend';
+  return ch.name || FACE_NAMES[kindOf(ch.face)] || 'Friend';
 }
 
-function hatEl(hat, size) {
-  if (!hat || hat === 'none') return null;
-  if (hat === 'santa') {
-    return h('div', { class: 'av-hat', style: { width: size * 0.62 + 'px', height: size * 0.42 + 'px', top: -size * 0.2 + 'px' } },
-      h('div', { style: { position: 'absolute', inset: 0, background: '#d7263d', clipPath: 'polygon(8% 100%, 55% 0, 92% 30%, 92% 100%)', borderRadius: '6px' } }),
-      h('div', { style: { position: 'absolute', left: 0, right: 0, bottom: -size * 0.04 + 'px', height: size * 0.13 + 'px', background: '#fff', borderRadius: size + 'px' } }),
-      h('div', { style: { position: 'absolute', right: -size * 0.04 + 'px', top: size * 0.04 + 'px', width: size * 0.15 + 'px', height: size * 0.15 + 'px', background: '#fff', borderRadius: '50%' } }));
-  }
-  if (hat === 'beanie') {
-    return h('div', { class: 'av-hat', style: { width: size * 0.6 + 'px', height: size * 0.32 + 'px', top: -size * 0.1 + 'px' } },
-      h('div', { style: { position: 'absolute', inset: 0, background: 'repeating-linear-gradient(90deg,#2a9d8f 0 8px,#21867a 8px 12px)', borderRadius: size + 'px ' + size + 'px 6px 6px' } }),
-      h('div', { style: { position: 'absolute', left: '50%', top: -size * 0.1 + 'px', width: size * 0.16 + 'px', height: size * 0.16 + 'px', marginLeft: -size * 0.08 + 'px', background: '#fff', borderRadius: '50%' } }));
-  }
-  return h('div', { class: 'av-hat emoji', style: { fontSize: size * 0.42 + 'px', top: -size * 0.24 + 'px' } }, hat);
+/** The member in `members` who already has this face (same animal, or the same-looking person), or null. */
+export function faceTakenBy(face, members = []) {
+  const k = faceKey(face);
+  return members.find(m => m && m.face && faceKey(m.face) === k) || null;
 }
 
 /** Render a character as a round badge `size` px across. */
 export function avatar(ch, size = 64) {
-  const el = h('div', { class: 'avatar', style: { width: size + 'px', height: size + 'px' } },
-    h('div', { class: 'av-bg', style: { background: `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${ch.color} 55%, #fff), ${ch.color})` } }),
-    h('div', { class: 'av-face emoji', style: { fontSize: size * 0.6 + 'px' } }, ch.face),
-    h('div', { class: 'av-scarf', style: { background: `repeating-linear-gradient(90deg, #fff 0 ${size * 0.08}px, ${ch.color} ${size * 0.08}px ${size * 0.2}px)`, height: size * 0.12 + 'px' } }),
-  );
-  const hat = hatEl(ch.hat, size);
-  if (hat) el.append(hat);
-  return el;
+  return avatarEl(ch || {}, size);
 }
 
-/** Full-screen character maker. Calls onDone(character). */
-export function characterMaker(initial, onDone, { sfx, canCancel = false, onCancel } = {}) {
-  const ch = { ...(initial || randomCharacter()) };
+// ------------------------------------------------------------------ maker
+
+/**
+ * Full-screen character maker. Calls onDone(character).
+ * opts.taken: the other family members; their faces can't be picked.
+ */
+export function characterMaker(initial, onDone, { sfx, canCancel = false, onCancel, taken = [] } = {}) {
+  const base = initial || randomCharacter(taken);
+  const ch = { ...base, hat: hatId(base.hat) };
+  let look = parseFace(ch.face);
+  const others = (taken || []).filter(m => m && m.face);
+  const sync = () => { ch.face = faceCode(look); };
+  sync();
+
   const preview = h('div', { class: 'maker-preview' });
   const nameInput = h('input', { class: 'name-input', maxlength: 16, autocomplete: 'off', value: ch.name || '' });
   nameInput.addEventListener('input', () => { ch.name = nameInput.value; });
+  const note = h('div', { class: 'maker-note' });
+  const panel = h('div', { class: 'maker-panel' });
 
-  function redraw() {
-    preview.replaceChildren(avatar(ch, 150));
-    preview.animate([{ transform: 'scale(1.15) rotate(-4deg)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,1.6,.4,1)' });
-    nameInput.placeholder = FACE_NAMES[ch.face] || '';
-    for (const row of rows) row.mark();
-  }
+  const takenBy = l => faceTakenBy(faceCode(l), others);
 
-  function row(key, values, render) {
-    const el = h('div', { class: 'maker-row' });
-    const btns = values.map(v => {
-      const b = h('button', { class: 'maker-opt', onclick: () => { ch[key] = v; sfx?.pop(); redraw(); } }, render(v));
-      el.append(b);
-      return [v, b];
-    });
-    el.mark = () => btns.forEach(([v, b]) => b.classList.toggle('on', ch[key] === v));
-    return el;
-  }
-
-  const rows = [
-    row('face', FACES, v => h('span', { class: 'emoji' }, v)),
-    row('hat', HATS, v => v === 'none' ? h('span', { class: 'emoji', style: { opacity: .35 } }, '🚫') : v === 'santa' || v === 'beanie' ? hatSwatch(v) : h('span', { class: 'emoji' }, v)),
-    row('color', COLORS, v => h('span', { class: 'swatch', style: { background: v } })),
+  // ---- tabs
+  const TABS = [
+    { id: 'who', icon: '🐾', label: 'Who' },
+    { id: 'look', icon: '💇', label: 'Hair and skin', people: true },
+    { id: 'face', icon: '😊', label: 'Face' },
+    { id: 'hat', icon: '🎩', label: 'Hat' },
+    { id: 'scarf', icon: '🧣', label: 'Scarf and colour' },
   ];
+  let tab = 'who';
+  const tabBtns = TABS.map(tb => {
+    const b = h('button', { class: 'maker-tab emoji', 'aria-label': tb.label, onclick: () => { tab = tb.id; sfx?.tap(); redraw(false); } }, tb.icon);
+    b.tab = tb;
+    return b;
+  });
+  const tabBar = h('div', { class: 'maker-tabs' }, ...tabBtns);
+
+  // An option button that shows the character wearing that option.
+  // zoom: 'face' or 'hair' shows a close-up; bare: without the hat, so the option is easy to see.
+  function lookOpt(patch, { swatch, size = 50, zoom = null, bare = false } = {}) {
+    const l = { ...look, ...patch };
+    const c = { ...ch, face: faceCode(l), ...(patch.hat !== undefined ? { hat: patch.hat } : {}), ...(patch.color ? { color: patch.color } : {}) };
+    if (bare) c.hat = 'none';
+    const on = Object.entries(patch).every(([k, v]) => (k === 'hat' || k === 'color' ? ch[k] : look[k]) === v);
+    const clash = ('kind' in patch || 'skin' in patch || 'hair' in patch || 'hairColor' in patch) ? takenBy(l) : null;
+    const b = h('button', {
+      class: 'maker-opt' + (on ? ' on' : '') + (clash ? ' taken' : ''),
+      'aria-pressed': on ? 'true' : 'false',
+      onclick: () => {
+        if (clash) { sfx?.thud?.(); b.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 220 }); showTaken(clash); return; }
+        if ('hat' in patch) ch.hat = patch.hat;
+        if ('color' in patch) ch.color = patch.color;
+        look = { ...look, ...Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'hat' && k !== 'color')) };
+        sync();
+        sfx?.pop();
+        redraw(true);
+      },
+    }, swatch ? h('span', { class: 'swatch', style: { background: swatch } }) : zoomed(c, size, zoom));
+    if (clash) b.append(h('span', { class: 'maker-lock' }, avatarEl(clash, 24, { blink: false })));
+    return b;
+  }
+  function zoomed(c, size, zoom) {
+    if (!zoom) return avatarEl(c, size, { blink: false });
+    // a big avatar seen through the 62px button: the face (or the hair) fills it
+    const big = 96, cy = zoom === 'hair' ? 0.4 : 0.54;
+    const el = avatarEl(c, big, { blink: false });
+    el.style.position = 'absolute';
+    el.style.left = (31 - big / 2) + 'px';
+    el.style.top = (31 - big * cy) + 'px';
+    el.style.marginTop = '0';
+    return h('span', { class: 'maker-zoom' }, el);
+  }
+  const row = (...btns) => h('div', { class: 'maker-grid' }, ...btns);
+  const range = n => Array.from({ length: n }, (_, i) => i);
+
+  function panelFor(id) {
+    switch (id) {
+      case 'who': return [h('div', { class: 'maker-grid' }, ...KINDS.map(kind => lookOpt({ kind }, { bare: true })))];
+      case 'look': return [
+        row(...SKINS.map((c, i) => lookOpt({ skin: i }, { swatch: c }))),
+        row(...range(HAIR_STYLES).map(i => lookOpt({ hair: i }, { zoom: 'hair', bare: true }))),
+        row(...HAIR_COLORS.map((c, i) => lookOpt({ hairColor: i }, { swatch: c }))),
+      ];
+      case 'face': return [
+        row(...range(EYES).map(i => lookOpt({ eyes: i }, { zoom: 'face', bare: true }))),
+        row(...range(MOUTHS).map(i => lookOpt({ mouth: i }, { zoom: 'face', bare: true }))),
+        row(...range(EXTRAS).map(i => lookOpt({ extra: i }, { zoom: 'face', bare: true }))),
+      ];
+      case 'hat': return [h('div', { class: 'maker-grid' }, ...HATS.map(hat => lookOpt({ hat })))];
+      case 'scarf': return [
+        row(...range(SCARVES).map(i => lookOpt({ scarf: i }, { bare: true }))),
+        row(...COLORS.map(c => lookOpt({ color: c }, { swatch: c }))),
+      ];
+    }
+    return [];
+  }
+
+  function showTaken(m) {
+    note.replaceChildren(avatarEl(m, 34, { blink: false }), h('span', {}, `${displayName(m)} already looks like this. Pick another one!`));
+    note.classList.add('show');
+  }
+
+  function redraw(bounce) {
+    preview.replaceChildren(avatarEl(ch, 150));
+    if (bounce) preview.animate([{ transform: 'scale(1.12) rotate(-4deg)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+    nameInput.placeholder = FACE_NAMES[look.kind] || '';
+    const people = PEOPLE.has(look.kind);
+    if (tab === 'look' && !people) tab = 'who';
+    for (const b of tabBtns) {
+      b.hidden = !!b.tab.people && !people;
+      b.classList.toggle('on', b.tab.id === tab);
+    }
+    panel.replaceChildren(...panelFor(tab));
+    const clash = takenBy(look);
+    if (clash) showTaken(clash); else note.classList.remove('show');
+    ok.classList.toggle('pulse', !clash);
+    ok.disabled = !!clash;
+  }
 
   const dice = h('button', { class: 'round-btn emoji maker-dice', 'aria-label': 'Surprise me', onclick: () => {
-    Object.assign(ch, randomCharacter(), { name: ch.name });
+    Object.assign(ch, randomCharacter(others), { name: ch.name });
+    look = parseFace(ch.face);
     sfx?.whoosh();
-    redraw();
+    redraw(true);
   } }, '🎲');
 
-  const ok = h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Done', onclick: () => { sfx?.bonus(); overlay.remove(); onDone({ ...ch }); } }, '✅');
+  const ok = h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Done', onclick: () => {
+    if (takenBy(look)) return;
+    sync();
+    sfx?.bonus(); overlay.remove(); onDone({ ...ch });
+  } }, '✅');
   const cancel = canCancel ? h('button', { class: 'big-btn red emoji', 'aria-label': 'Back', onclick: () => { overlay.remove(); onCancel?.(); } }, '↩️') : null;
 
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card maker' },
       h('div', { class: 'maker-top' }, preview, dice),
-      ...rows,
+      note,
+      tabBar,
+      panel,
       nameInput,
       h('div', { class: 'btn-row' }, cancel, ok)));
   document.body.append(overlay);
-  redraw();
+  redraw(false);
   return overlay;
-}
-
-function hatSwatch(v) {
-  const wrap = h('span', { style: { position: 'relative', display: 'inline-block', width: '48px', height: '40px' } });
-  const hat = hatEl(v, 70);
-  hat.style.top = '4px';
-  wrap.append(hat);
-  return wrap;
 }

@@ -80,7 +80,7 @@ The game is for a family far apart, so use the family wherever it fits.
 | `api.family.members` | everyone else: `{ id, name, face, hat, color, online, playingNow, score, opened, npc }`. `playingNow` = playing this same door right now (with live `score`); `opened` = already opened today's present. Without a family these are stand-in characters (`npc: true`), so there are always faces. |
 | `api.family.real` | true when the members are real relatives |
 | `api.family.me` | my own character |
-| `api.family.avatar(member, size)` | a round face element (with their hat and colour) to put in your scene |
+| `api.family.avatar(member, size)` | a round character badge (an SVG drawing with their hat, scarf and colour) to put in your scene. Never show `member.face` as text: it is a kind emoji plus a look code. Use `hatEmoji(member.hat)` and `kindOf(member.face)` from character.js if you need emoji. |
 | `api.family.onCheer((member, emoji) => {})` | a relative sent a cheer during the round |
 | `api.family.onPresence(members => {})` | someone came online, started this door, or their live score changed |
 | `api.family.playingNow`, `api.family.openedCount` | shortcuts |
