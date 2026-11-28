@@ -7,6 +7,7 @@
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { hatEmoji } from '../character.js';
+import { artURL } from '../art.js';
 
 // far, middle and near rows of the snowfield
 const LANES = [
@@ -50,7 +51,7 @@ function snowmanHTML(T, color, hat, big) {
     ${coal(43, 29.5, 0.022)}${coal(47, 31, 0.022)}${coal(51.5, 31, 0.022)}${coal(55.5, 29.5, 0.022)}
     <div style="position:absolute;left:34%;top:34.5%;width:32%;height:${T * 0.055}px;border-radius:99px;background:${scarf};box-shadow:0 2px 0 rgba(0,0,0,.15)"></div>
     <div style="position:absolute;left:57%;top:36%;width:${T * 0.055}px;height:${T * 0.15}px;border-radius:4px;background:${scarf};transform:rotate(-8deg)"></div>
-    ${big ? `<div style="position:absolute;left:0;right:0;top:${-T * 0.06}px;text-align:center;font-size:${T * 0.2}px;line-height:1;filter:drop-shadow(0 0 8px #ffd84d)">👑</div>` : hatHTML(hat, T)}
+    ${big ? `<img src="${artURL('crown')}" alt="" draggable="false" style="position:absolute;left:50%;top:${-T * 0.08}px;width:${T * 0.26}px;height:${T * 0.26}px;transform:translateX(-50%)">` : hatHTML(hat, T)}
   </div>`;
 }
 
