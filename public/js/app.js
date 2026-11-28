@@ -31,7 +31,7 @@ let crowd = null;      // crowd of the running game
 let gameFamily = null; // api.family of the running game
 let topTotal = null;
 
-startBackgroundSnow(document.getElementById('snow'));
+startBackgroundSnow(document.getElementById('snow'), 26);
 
 // first touch anywhere wakes up audio (browsers require a gesture)
 addEventListener('pointerdown', () => {
@@ -168,6 +168,7 @@ function readAloud(text) {
   } catch { /* no voice here */ }
 }
 
+let trailRO = null;
 /** Draw the snowy path through the doors, once they are laid out. */
 function drawTrail(trail) {
   const svg = trail.querySelector('.trail-path');
@@ -209,9 +210,16 @@ function drawTrail(trail) {
       + (walked ? `<path class="steps" d="${walked}"/>` : '');
   };
   requestAnimationFrame(paint);
+  // one observer for the trail on screen (the calendar is redrawn often)
+  trailRO?.disconnect();
   if ('ResizeObserver' in window) {
-    const ro = new ResizeObserver(() => { if (!trail.isConnected) ro.disconnect(); else paint(); });
-    ro.observe(trail);
+    let w = 0;
+    trailRO = new ResizeObserver(([e]) => {
+      if (!trail.isConnected) { trailRO.disconnect(); return; }
+      const nw = Math.round(e.contentRect.width);
+      if (nw !== w) { w = nw; paint(); }
+    });
+    trailRO.observe(trail);
   }
 }
 
@@ -878,8 +886,16 @@ net.on('presence', list => {
   }
   wasPlaying.clear();
   for (const o of list) if (o.state === 'playing' && o.day) wasPlaying.add(o.id);
-  refreshCalendar();
+  // presence comes often while someone plays (score, goal, seconds): redraw the
+  // whole calendar only when who is online / what they play changes, otherwise
+  // just the small family strip
+  const sig = list.map(o => o.id + ':' + o.state + ':' + (o.day || '')).sort().join('|');
+  if (sig !== presenceSig) { presenceSig = sig; refreshCalendar(); return; }
+  if (view !== 'calendar' || document.querySelector('.overlay')) return;
+  const strip = document.querySelector('.trail-head .family-strip');
+  if (strip) strip.replaceWith(familyStrip());
 });
+let presenceSig = '';
 
 net.on('scored', msg => {
   const m = net.member(msg.from);

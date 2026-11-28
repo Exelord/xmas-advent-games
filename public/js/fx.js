@@ -113,17 +113,9 @@ export function celebrate(kind = 'confetti', ms = 3500) {
 }
 
 /** Gentle background snowfall made of DOM dots. */
-export function startBackgroundSnow(el, count = 40) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (let i = 0; i < count; i++) {
-    const s = h('i');
-    const size = rand(2, 6);
-    s.style.width = s.style.height = size + 'px';
-    s.style.left = rand(0, 100) + 'vw';
-    s.style.opacity = rand(0.3, 0.9);
-    s.style.animationDuration = rand(8, 18) + 's';
-    s.style.animationDelay = -rand(0, 18) + 's';
-    s.style.setProperty('--drift', rand(-40, 40) + 'px');
-    el.append(s);
-  }
+/** Gentle falling snow behind everything: two dotted layers sliding down
+ *  (cheap on phone batteries). `count` is kept for older callers. */
+export function startBackgroundSnow(el, count = 0) { // eslint-disable-line no-unused-vars
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.replaceChildren(h('div', { class: 'snow-layer far' }), h('div', { class: 'snow-layer' }));
 }

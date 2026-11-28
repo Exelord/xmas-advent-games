@@ -51,8 +51,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- falling background snow ---------- */
 #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-#snow i { position: absolute; top: -10px; border-radius: 50%; background: #fff; opacity: .8; animation: fall linear infinite; }
-@keyframes fall { to { transform: translate3d(var(--drift, 20px), 105vh, 0); } }
+/* two layers of dots sliding down: cheap for the phone (composited, no per-flake work) */
+#snow .snow-layer { position: absolute; left: -10%; right: -10%; top: -400px; height: calc(100% + 400px); will-change: transform;
+  background-image: radial-gradient(circle, rgba(255,255,255,.85) 0 1.8px, transparent 2.4px), radial-gradient(circle, rgba(255,255,255,.6) 0 1.2px, transparent 1.7px), radial-gradient(circle, rgba(255,255,255,.75) 0 2.4px, transparent 3px);
+  background-size: 233px 200px, 151px 80px, 311px 400px; background-position: 17px 40px, 97px 121px, 190px 260px; animation: snow-slide 26s linear infinite; }
+#snow .snow-layer.far { opacity: .5; background-size: 127px 100px, 89px 80px, 173px 200px; background-position: 41px 7px, 13px 61px, 101px 89px; animation-duration: 40s; }
+@keyframes snow-slide { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 400px, 0); } }
 
 #app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
 
@@ -170,7 +174,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door.eve .hint { font-size: clamp(30px, 8vw, 48px); opacity: .85; filter: none; right: 5%; }
 .door.eve.locked { filter: saturate(.85) brightness(.85); }
 .door.eve.played .num { position: relative; top: auto; left: auto; font-size: clamp(40px, 11vw, 64px); }
-.eve-sparkles i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px #fff6c8; animation: twinkle 2s ease-in-out infinite; }
+.eve-sparkles i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px #fff6c8; }
+/* the sparkles only twinkle on Christmas Eve itself (battery) */
+.door.eve.today .eve-sparkles i { animation: twinkle 2s ease-in-out infinite; }
 .eve-sparkles i:nth-child(1) { left: 8%; top: 20%; } .eve-sparkles i:nth-child(2) { left: 22%; top: 70%; animation-delay: .3s; }
 .eve-sparkles i:nth-child(3) { left: 35%; top: 15%; animation-delay: .6s; } .eve-sparkles i:nth-child(4) { left: 62%; top: 78%; animation-delay: .9s; }
 .eve-sparkles i:nth-child(5) { left: 75%; top: 22%; animation-delay: 1.2s; } .eve-sparkles i:nth-child(6) { left: 88%; top: 60%; animation-delay: 1.5s; }
@@ -192,7 +198,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door.locked .num { opacity: .55; text-shadow: none; }
 .door.played .num { position: absolute; top: 5px; left: 10px; font-size: clamp(15px, 3.8vw, 22px); }
 .door.opened { background: radial-gradient(circle at 50% 60%, rgba(255, 190, 90, .55), rgba(160, 80, 30, .5) 55%, rgba(40, 20, 30, .9)); --rim: var(--warm); }
-.door.today { --rim: var(--gold); animation: glow 1.8s ease-in-out infinite; z-index: 2; }
+.door.today { --rim: var(--gold); z-index: 2; box-shadow: inset 0 0 0 2px rgba(0,0,0,.2), 0 0 0 3px var(--gold), 0 0 22px 2px rgba(255,201,74,.5), 0 8px 18px rgba(0,0,0,.45); }
 .door.today .num { color: #fff3cf; }
 .door.live::after {
   content: "🎮"; position: absolute; top: 4px; right: 6px; font-size: 18px; animation: pulse 1s infinite;
@@ -325,6 +331,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .avatar { position: relative; flex: 0 0 auto; }
 .av-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
 .av-eyes { animation: blink 6s infinite; }
+/* no blinking on the calendar: it keeps the phone redrawing (battery) */
+.calendar-wrap .av-eyes, .topbar .av-eyes { animation: none; }
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
 
 .maker { padding-top: 16px; }
@@ -535,15 +543,17 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .trail { position: relative; max-width: 620px; margin: 0 auto; padding: 6px 0 30px; }
 .trail-path { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
 .trail-path path { fill: none; stroke-linecap: round; }
-.trail-path .snow-bank { stroke: rgba(160, 200, 255, .16); stroke-width: 58; filter: blur(3px); }
+.trail-path .snow-bank { stroke: rgba(160, 200, 255, .12); stroke-width: 58; }
 .trail-path .snow-road { stroke: rgba(240, 246, 255, .55); stroke-width: 34; }
 .trail-path .steps { stroke: rgba(120, 150, 200, .55); stroke-width: 6; stroke-dasharray: 2 16; }
 
 .story { position: relative; z-index: 1; background: var(--glass); border: 1px solid var(--line); border-radius: 22px;
-  padding: 10px 14px 12px; box-shadow: 0 10px 24px rgba(0,0,0,.35); backdrop-filter: blur(4px); }
+  padding: 10px 14px 12px; box-shadow: 0 10px 24px rgba(0,0,0,.35); }
 .story p { margin: 0 0 2px; font-size: 16px; line-height: 1.35; color: var(--cream); }
 .story .scene { display: flex; gap: 4px; font-size: 30px; line-height: 1.1; margin-bottom: 6px; }
-.story .scene span { display: inline-block; animation: bob 2.4s ease-in-out infinite; }
+.story .scene span { display: inline-block; }
+/* only today's chapter (and the intro) moves, to save battery */
+.stop.here .story .scene span { animation: bob 2.4s ease-in-out infinite; }
 .story .scene span:last-child { font-size: 38px; margin-left: auto; }
 .story .read-aloud { position: absolute; right: 8px; bottom: 6px; border: 0; background: none; font-size: 20px; opacity: .7; cursor: pointer; padding: 4px; }
 .story:has(.read-aloud) p:last-of-type { padding-right: 30px; }
@@ -570,8 +580,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .stop .door.played .num { font-size: 17px; }
 .stop.mid .door .num { font-size: clamp(56px, 16vw, 96px); }
 .stop.mid .door.played .num { font-size: clamp(40px, 11vw, 64px); }
-.stop.here .door-spot .door { animation: here-glow 2.2s ease-in-out infinite; }
-@keyframes here-glow { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 26px 4px rgba(255, 201, 74, .55), 0 8px 18px rgba(0,0,0,.45); } }
+.stop.here .door-spot .door { box-shadow: 0 0 0 3px var(--gold), 0 0 22px 2px rgba(255, 201, 74, .5), 0 8px 18px rgba(0,0,0,.45); }
 .walker { position: absolute; z-index: 2; bottom: -16px; right: -14px; animation: bob 1.6s ease-in-out infinite; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); pointer-events: none; }
 .stop.right .walker { right: auto; left: -14px; }
 .stop.mid .walker { right: 6%; bottom: -18px; }

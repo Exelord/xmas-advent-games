@@ -19,9 +19,28 @@ export function cycleLevel() {
   return next;
 }
 
+// A running AudioContext keeps the phone's audio hardware awake even when
+// silent, so it sleeps whenever nothing can be heard: sound off, the page
+// hidden, or no music and no sound effect for a few seconds.
+let sleepTimer = null;
+function wake() {
+  clearTimeout(sleepTimer);
+  if (ctx && ctx.state === 'suspended' && !document.hidden && level() >= 1) ctx.resume();
+}
+function sleepSoon(ms = 4000) {
+  clearTimeout(sleepTimer);
+  sleepTimer = setTimeout(() => { if (ctx && ctx.state === 'running' && (!music || level() < 2 || document.hidden)) ctx.suspend(); }, ms);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) { clearTimeout(sleepTimer); ctx.suspend(); }
+  else if (music && level() >= 2) wake();
+});
+
 function applyLevel() {
   if (!ctx) return;
   const l = level();
+  if (l === 0) { clearTimeout(sleepTimer); ctx.suspend(); } else if (music && l >= 2) wake(); else sleepSoon();
   sfxGain.gain.value = l >= 1 ? 0.9 : 0;
   musicGain.gain.value = l >= 2 ? (musicQuiet ? 0.5 : 0.9) : 0;
 }
@@ -42,12 +61,14 @@ export function unlock() {
     applyLevel();
   }
   if (ctx.state === 'suspended') ctx.resume();
+  if (!music) sleepSoon();
 }
 
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
 function tone({ freq = 440, type = 'sine', dur = 0.2, vol = 0.3, attack = 0.005, slideTo = null, when = 0, out = sfxGain }) {
-  if (!ctx) return;
+  if (!ctx || level() === 0) return;
+  if (out === sfxGain) { wake(); if (!music) sleepSoon(); }
   const t = ctx.currentTime + when;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
@@ -64,6 +85,7 @@ function tone({ freq = 440, type = 'sine', dur = 0.2, vol = 0.3, attack = 0.005,
 
 let noiseBuf = null;
 function noise({ dur = 0.15, vol = 0.3, filter = 3000, type = 'highpass', when = 0 }) {
+  if (ctx && level() >= 1) { wake(); if (!music) sleepSoon(); }
   if (!ctx) return;
   if (!noiseBuf) {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate);
@@ -252,6 +274,7 @@ export function startMusic(name = 'jingle', { quiet = false } = {}) {
   music = { name, song, data: compiled.get(name), start: ctx.currentTime + 0.15, idx: 0, loop: 0 };
   setMusicQuiet(quiet);
   music.timer = setInterval(scheduleMusic, 100);
+  if (level() >= 2) wake();
   scheduleMusic();
 }
 
@@ -266,6 +289,7 @@ export function stopMusic() {
   if (!music) return;
   clearInterval(music.timer);
   music = null;
+  sleepSoon();
 }
 
 export function musicPlaying() { return !!music; }
