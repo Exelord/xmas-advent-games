@@ -115,7 +115,11 @@ async function handleApi(req, env, url) {
     for (let i = 0; i < 5; i++) {
       const code = newCode();
       const r = await env.DB.prepare('INSERT OR IGNORE INTO families (code, name, created) VALUES (?, ?, ?)').bind(code, name, Date.now()).run();
-      if (r.meta.changes) return json({ code, name });
+      if (r.meta.changes) {
+        // a fresh family starts with an empty room (no jars left from an old family with this code)
+        await room(env, code).fetch('https://room/reset', { method: 'POST' }).catch(() => {});
+        return json({ code, name });
+      }
     }
     return bad('could not create family', 500);
   }
@@ -358,6 +362,12 @@ export class FamilyRoom extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === '/reset') {
+      await this.ctx.storage.deleteAll();
+      this.jars = null;
+      this.famStart = undefined;
+      return new Response('ok');
+    }
     if (url.pathname === '/broadcast') {
       this.broadcast(await req.text());
       return new Response('ok');
