@@ -12,7 +12,8 @@ import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate
 const app = document.getElementById('app');
 const DAYS = store.DAYS;
 // a fixed jumble, like a real advent calendar
-const DOOR_ORDER = [7, 1, 18, 12, 3, 22, 15, 9, 24, 5, 20, 2, 11, 17, 6, 14, 23, 4, 10, 19, 13, 8, 21, 16];
+// doors in day order, 1 to 24
+const DOOR_ORDER = Array.from({ length: DAYS }, (_, i) => i + 1);
 const SOUND_ICONS = ['🔇', '🔈', '🔊'];
 const CHEER_EMOJI = ['👏', '❤️', '🎉', '🤗', '⭐', '😘'];
 
