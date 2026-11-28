@@ -132,6 +132,62 @@ countdown, the family crowd under the stage (they jump when you score and show
 live cheers from relatives), music volume, the result screen, saving and the
 server. Your game only draws and reacts.
 
+## Rising challenge (every game)
+
+The goal must stay reachable for a 2 year old, and the game must still be a
+challenge for teens and grown-ups. Use `public/js/challenge.js`:
+
+```js
+import { challenge } from '../challenge.js';
+const ch = challenge(api, { per: 6, onLevel: lv => { /* add a lane, decoys, a faster tempo... */ } });
+ch.hit(1, x, y);   // instead of api.addPoints for a skilled hit: base × (level + combo bonus)
+ch.miss();         // a slip (missed tap, a target got away): the combo resets, no points lost
+ch.level; ch.speed; ch.pick([lv1, lv2, lv3, lv4, lv5]);
+```
+
+- **Before the goal everything stays at level 1**: big, slow, forgiving. Don't
+  ramp up with `api.progress` before the goal is reached.
+- **After the goal** every `per` skilled hits climbs a level (up to 5) with a
+  ★ banner and a bonus; the game gets faster, adds targets, narrows timing
+  windows, hides hints, brings decoys (never a penalty: they only break the combo).
+- The ★ pill under the top bar shows the level and the combo multiplier.
+- `api.bot = () => ({ x, y, hold, wait })` (optional) tells the play-test bot
+  where a good player would tap now, for games that aren't "tap a sprite".
+
+Check with `node tests/play-bot.cjs <days>` (wrangler dev running): the
+toddler bot (random taps) must reach the goal, the skilled bot should reach ★★★.
+
+## Every day has its own mechanic
+
+No two days play the same way. Keep it like this when changing a game:
+
+| Day | Game | Core mechanic |
+|---|---|---|
+| 1 | Snow Globe | shake the globe and catch drifting stars |
+| 2 | Bauble Pop | pop floating baubles (the one "tap what floats" day) |
+| 3 | Light the Tree | copy the twinkle: repeat the bulbs' sequence (memory, Simon) |
+| 4 | Build a Snowman | hold to roll a snowball, release at the right size |
+| 5 | Feed the Reindeer | pull the carrot: rapid tapping tug |
+| 6 | Present Peek | follow the present: shell game tracking |
+| 7 | Cookie Decorator | copy the card: choose a topping and place it |
+| 8 | Jingle Band | rhythm: tap on the beat |
+| 9 | Elf Peekaboo | whack-a-mole reaction |
+| 10 | Gingerbread House | trace the icing path |
+| 11 | Star Map | connect the dots in order |
+| 12 | Bird Feeder | balance the swinging feeder |
+| 13 | Aurora Painter | free painting sweeps |
+| 14 | Snowflake Catch | move a catcher |
+| 15 | Sleigh Hop | jump runner |
+| 16 | Penguin Slide | launch timing to intercept |
+| 17 | Matching Mittens | memory pairs |
+| 18 | Cocoa Tower | drop and stack |
+| 19 | Ornament Sort | sort by colour |
+| 20 | Snowball Toss | aim and lead moving targets |
+| 21 | Ice Skater | timing on a path |
+| 22 | Toy Workshop | pick the right piece (shape puzzle) |
+| 23 | Chimney Drop | hold to fly: altitude control |
+| 24 | Christmas Eve Flight | finale: light the village, family tree |
+
 ## Look
 
 - Backdrops: `sc.sky`, `sc.stars`, `sc.moon`, `sc.aurora`, `sc.village`,
