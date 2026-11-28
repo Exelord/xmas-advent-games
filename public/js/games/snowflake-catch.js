@@ -98,12 +98,18 @@ export default {
 
     // ---- snowflakes
     const flakes = [];
-    function spawnFlake({ x, gold = false, slow = 1 } = {}) {
-      const size = gold ? 74 : rand(62, 80);
-      const col = gold ? '#ffd76b' : pick(FLAKE_COLS);
+    function spawnFlake({ x, gold = false, slow = 1, member = null } = {}) {
+      const size = member ? 96 : gold ? 74 : rand(62, 80);
+      const col = member ? '#ffe7a8' : gold ? '#ffd76b' : pick(FLAKE_COLS);
       const f = api.sprite({ html: flakeSVG(size, col), size, z: 5, x: x ?? rand(40, api.W - 40), y: -size / 2 });
+      if (member) {
+        // a relative's face rides in the middle of their snowflake
+        const face = api.family.avatar(member, 44);
+        Object.assign(face.style, { position: 'absolute', left: (size - 44) / 2 + 'px', top: (size - 44) / 2 + 'px' });
+        f.el.append(face);
+      }
       f.data = {
-        gold, bx: f.x, ph: rand(0, 6), amp: rand(12, 30), spin: rand(-0.8, 0.8),
+        gold, member, bx: f.x, ph: rand(0, 6), amp: rand(12, 30), spin: rand(-0.8, 0.8),
         vy: rand(48, 62) * (1 + api.progress * 0.8) * slow, called: false,
       };
       flakes.push(f);
@@ -128,10 +134,12 @@ export default {
       streak++;
       squash = 1;
       api.sfx.chime();
-      const pts = f.data.gold ? 5 : 1;
-      api.addPoints(pts, f.x, f.y - 10, f.data.gold ? '#ffd76b' : '#e8f6ff');
-      if (f.data.gold) api.sfx.bonus();
-      api.goalStep();
+      const special = f.data.gold || f.data.member;
+      const pts = f.data.gold ? 5 : f.data.member ? 3 : 1;
+      api.addPoints(pts, f.x, f.y - 10, special ? '#ffd76b' : '#e8f6ff');
+      if (special) api.sfx.bonus();
+      api.goalStep(f.data.member ? 2 : 1);
+      cheerWatchers(!!special);
       api.sparkle(mitten.x, mitten.y - 30, 8, ['#ffffff', '#d6ecff', '#ffd76b']);
       if (streak > 0 && streak % 5 === 0) {
         api.sfx.bell();
@@ -171,6 +179,42 @@ export default {
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
     });
+
+    // ---- the family
+    // A cheer from a relative sends down a big snowflake carrying their face:
+    // 3 points and two goal steps.
+    api.family?.onCheer(m => spawnFlake({ member: m, slow: 0.75, x: rand(60, api.W - 60) }));
+
+    // Relatives playing this door right now (or the friendly stand-ins) watch
+    // from the snowbank under the lamp and hop when you catch a flake.
+    const bank = h('div', { style: { position: 'absolute', left: '3%', bottom: '2%', display: 'flex', gap: '4px', zIndex: 2, pointerEvents: 'none' } });
+    stage.append(bank);
+    let watchers = [];
+    function showWatchers() {
+      const fam = api.family;
+      if (!fam) return;
+      const playing = fam.playingNow;
+      const pool = (playing.length ? playing : fam.members.filter(m => m.online)).slice(0, 4);
+      const ids = pool.map(m => m.id).join();
+      if (bank.dataset.ids === ids) return;
+      bank.dataset.ids = ids;
+      watchers = pool.map(m => {
+        const a = fam.avatar(m, api.W < 500 ? 34 : 42);
+        a.style.transition = 'transform .25s cubic-bezier(.3,1.6,.5,1)';
+        a.style.filter = 'drop-shadow(0 3px 3px rgba(0,0,0,.3))';
+        return a;
+      });
+      bank.replaceChildren(...watchers);
+    }
+    function cheerWatchers(all) {
+      const list = all ? watchers : watchers.filter(() => Math.random() < 0.5);
+      list.forEach((a, i) => {
+        setTimeout(() => { a.style.transform = 'translateY(-14px) scale(1.08)'; }, i * 70);
+        setTimeout(() => { a.style.transform = ''; }, 260 + i * 70);
+      });
+    }
+    showWatchers();
+    api.family?.onPresence(showWatchers);
 
     // ---- start: one slow flake already falling, with the hand on it
     const first = spawnFlake({ x: api.W * 0.28, slow: 0.6 });

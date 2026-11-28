@@ -120,10 +120,12 @@ export default {
     // ---- sparkles to gather
     const sparks = [];
     const skyBottom = () => api.H * HORIZON - 70;
-    function spawnSpark({ x, y, gold = false, life } = {}) {
-      const size = gold ? 64 : rand(50, 60);
+    function spawnSpark({ x, y, gold = false, life, member = null } = {}) {
+      const size = member ? 84 : gold ? 64 : rand(50, 60);
       const col = gold ? '#ffd76b' : pick(SPARK_COLS);
-      const html = gold
+      const html = member
+        ? `<div style="position:relative;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle,rgba(255,240,180,.55),rgba(255,200,120,.18) 60%,transparent 72%);box-shadow:0 0 26px 8px rgba(255,215,120,.45)"></div>`
+        : gold
         ? `<div style="font-size:${size * 0.8}px;filter:drop-shadow(0 0 10px #ffd76b) drop-shadow(0 0 20px #ffb347)">🌟</div>`
         : `<div style="position:relative;width:${size}px;height:${size}px">
              <div style="position:absolute;inset:22%;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,${col} 45%,transparent 72%);box-shadow:0 0 18px 6px ${col}88"></div>
@@ -134,8 +136,13 @@ export default {
         html, size, z: 4, r: size * 0.55,
         x: x ?? rand(40, api.W - 40), y: y ?? rand(60, Math.max(90, skyBottom())),
       });
+      if (member) {
+        const face = api.family.avatar(member, 52);
+        Object.assign(face.style, { position: 'absolute', left: '16px', top: '16px' });
+        s.el.firstElementChild.append(face);
+      }
       s.scale = 0;
-      s.data = { age: 0, life: life ?? rand(6, 9), gold, bx: s.x, by: s.y, ph: rand(0, 6), spin: rand(-1, 1) };
+      s.data = { age: 0, life: life ?? rand(6, 9), gold, member, bx: s.x, by: s.y, ph: rand(0, 6), spin: member ? 0 : rand(-1, 1) };
       sparks.push(s);
       return s;
     }
@@ -144,11 +151,12 @@ export default {
     function gather(s) {
       sparks.splice(sparks.indexOf(s), 1);
       strokeCount++;
-      const bonus = s.data.gold ? 5 : 1 + Math.min(3, Math.floor((strokeCount - 1) / 3));
+      const special = s.data.gold || s.data.member;
+      const bonus = s.data.gold ? 5 : s.data.member ? 3 : 1 + Math.min(3, Math.floor((strokeCount - 1) / 3));
       api.sfx.chime();
-      if (s.data.gold) api.sfx.bonus();
-      api.addPoints(bonus, s.x, s.y, s.data.gold ? '#ffd76b' : '#bff8ff');
-      api.goalStep();
+      if (special) api.sfx.bonus();
+      api.addPoints(bonus, s.x, s.y, special ? '#ffd76b' : '#bff8ff');
+      api.goalStep(s.data.member ? 2 : 1);
       api.sparkle(s.x, s.y, 8, AURORA);
       // the sparkle flies up and becomes a new star in the sky
       const star = h('div', { style: {
@@ -230,6 +238,31 @@ export default {
     }
     api.every(() => rand(7000, 10000), shootingStar, 6000);
 
+    // ---- the family paints the sky with you
+    // A cheer from a relative sends a big glowing lantern with their face; paint
+    // through it for 3 points and two goal steps.
+    api.family?.onCheer(m => {
+      spawnSpark({ member: m, x: rand(70, api.W - 70), y: rand(api.H * 0.15, Math.max(api.H * 0.2, skyBottom() - 20)), life: 8 });
+    });
+    // Relatives playing this door right now (or the stand-in friends) glide
+    // across the sky now and then, painting their own ribbon of light.
+    function familyPainter() {
+      const fam = api.family;
+      if (!fam) return;
+      const pool = fam.playingNow.length ? fam.playingNow : fam.members.filter(m => m.online);
+      if (!pool.length) return;
+      const m = pick(pool);
+      const fromLeft = Math.random() < 0.5;
+      const face = api.sprite({ html: '', size: 46, z: 3, x: fromLeft ? -30 : api.W + 30, y: rand(api.H * 0.12, api.H * 0.4) });
+      const av = fam.avatar(m, 46);
+      av.style.filter = 'drop-shadow(0 0 10px rgba(180,255,230,.8))';
+      face.el.append(av);
+      face.data = { dir: fromLeft ? 1 : -1, y0: face.y, ph: rand(0, 6), speed: rand(90, 130) };
+      flyers.push(face);
+    }
+    const flyers = [];
+    api.every(() => rand(6000, 9000), familyPainter, 2500);
+
     // ---- start: one sparkle waiting in the middle, with the hand on it
     const first = spawnSpark({ x: api.W / 2, y: api.H * 0.42, life: 999 });
     first.scale = 1;
@@ -259,6 +292,16 @@ export default {
         const left = d.life - d.age;
         s.opacity = left < 1.2 ? Math.max(0, left / 1.2) : 1;
         if (left <= 0) { sparks.splice(i, 1); s.remove(); }
+      }
+
+      // relatives gliding across the sky leave a ribbon of light behind them
+      for (let i = flyers.length - 1; i >= 0; i--) {
+        const f = flyers[i];
+        f.x += f.data.dir * f.data.speed * dt;
+        f.y = f.data.y0 + Math.sin(f.x * 0.012 + f.data.ph) * 40;
+        f.rot = Math.sin(t * 3) * 0.12;
+        addPoint(f.x - f.data.dir * 14, f.y + 26, false);
+        if (f.x < -60 || f.x > api.W + 60) { flyers.splice(i, 1); f.remove(); }
       }
 
       // the aurora: vertical curtains that sway and fade
