@@ -281,6 +281,8 @@ export default {
 
     function tapSleigh(s) {
       if (s.data.t < 0) return;
+      if (s.data.tapped) { api.sfx.tap(); api.sparkle(s.x, s.y, 5, ['#ffd84d', '#fff6c2']); return; }
+      s.data.tapped = true; // one shower of presents per flight
       api.sfx.bonus();
       api.sfx.sleigh();
       api.addPoints(5, s.x, s.y - 30, '#ffd84d');

@@ -44,9 +44,11 @@ export function watchPlayer(member, host, { onClose, flyEmoji } = {}) {
 
   function stopRound() {
     if (!round) return;
-    round.handle.quit();
-    round.fam._destroy();
+    // forget the round first: quitting it calls onQuit, which must not close the whole watch
+    const r = round;
     round = null;
+    r.handle.quit();
+    r.fam._destroy();
   }
 
   async function startRound(st) {
@@ -65,7 +67,7 @@ export function watchPlayer(member, host, { onClose, flyEmoji } = {}) {
       watch: { member, t: st.t || 0 },
       footer: cheerBar(),
       badge: h('div', { class: 'game-me' }, avatar(member, 50)),
-      onQuit: () => close(),
+      onQuit: () => { if (round?.handle === handle) close(); }, // the 🏠 button; not when the round is swapped out
       onFinish: () => {},
     });
     handle.setHud(st.score || 0, st.goal || 0);
