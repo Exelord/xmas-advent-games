@@ -66,7 +66,7 @@ export function showWelcome({ invite = null, onStart, onJoinCode, onJoin } = {})
   const toast = h('div', { class: 'toast', role: 'status' });
 
   const shareSite = async () => {
-    const url = location.origin + location.pathname;
+    const url = location.origin + location.pathname + '?lang=' + lang();
     if (navigator.share) {
       try { await navigator.share({ title: t('wTitle'), text: t('wShareText'), url }); return; } catch { /* cancelled */ }
     }
