@@ -1,0 +1,136 @@
+/* The welcome screen: shown to anyone who has not joined a family yet, and
+   the page friends land on from a shared link. Everything is scoped to .welcome. Christmas-night look:
+   moonlit sky, cream paper cards, painted buttons. Battery rules: no
+   backdrop-filter, no filter or box-shadow animations, only a few
+   transform/opacity animations. */
+.welcome {
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  touch-action: pan-y; user-select: text; -webkit-user-select: text;
+  color: var(--cream); font-family: var(--sans); font-weight: 600; font-size: 17px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+  background: linear-gradient(180deg, var(--night) 0, var(--night-2) 520px, var(--night) 1400px);
+  --night: #0c1433; --night-2: #16285a; --sky-low: #2a4a8c;
+  --ink: #1d2045; --ink-soft: #5b5773;
+  --paper: #fbf4e3; --paper-2: #f3e7cc; --paper-edge: #e3cfa5;
+  --snow: #eef3fb; --snow-shade: #b9c8e6; --field: #8fa5d3; --field-deep: #5e77b4;
+  --cream: #f6ecd6; --title: #ffe7ad;
+  --red: #d2473f; --green: #2f9a62; --gold: #f2c14e; --gold-ink: #a8650f; --lamp: #ffd27a; --blue: #4f86d6;
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --sans: "Nunito", "Trebuchet MS", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+.welcome, .welcome * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.welcome a { color: inherit; }
+.welcome .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-style: normal; line-height: 1; }
+.welcome .title-font { font-family: var(--serif); font-style: italic; font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1; }
+/* falling snow: two composited layers, like the main site */
+.welcome .snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.welcome .snow i { position: absolute; left: -10%; right: -10%; top: -400px; height: calc(100% + 400px); will-change: transform;
+  background-image: radial-gradient(circle, rgba(255,255,255,.85) 0 1.8px, transparent 2.4px), radial-gradient(circle, rgba(255,255,255,.6) 0 1.2px, transparent 1.7px), radial-gradient(circle, rgba(255,255,255,.75) 0 2.4px, transparent 3px);
+  background-size: 233px 200px, 151px 80px, 311px 400px; background-position: 17px 40px, 97px 121px, 190px 260px; animation: wl-snow 26s linear infinite; }
+.welcome .snow i + i { opacity: .5; background-size: 127px 100px, 89px 80px, 173px 200px; background-position: 41px 7px, 13px 61px, 101px 89px; animation-duration: 40s; }
+@keyframes wl-snow { to { transform: translate3d(0, 400px, 0); } }
+@media (prefers-reduced-motion: reduce) { .welcome .snow i { animation: none; } }
+.welcome .page { position: relative; z-index: 1; }
+.welcome .wrap { width: 100%; max-width: 620px; margin: 0 auto; padding: 0 16px; }
+/* ---------- top bar ---------- */
+.welcome .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 0; max-width: 1100px; margin: 0 auto; }
+.welcome .brand { font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--cream); opacity: .85; text-decoration: none; }
+.welcome .lang { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(246,236,214,.1); border: 1px solid rgba(246,236,214,.18); }
+.welcome .lang button { font: inherit; font-size: 14px; font-weight: 800; color: var(--cream); background: none; border: 0; padding: 6px 12px; border-radius: 99px; cursor: pointer; opacity: .7; }
+.welcome .lang button[aria-pressed="true"] { background: var(--cream); color: var(--ink); opacity: 1; }
+/* ---------- hero ---------- */
+.welcome .hero { position: relative; text-align: center; padding: calc(78px + env(safe-area-inset-top, 0px)) 0 0; overflow: hidden;
+  background: radial-gradient(ellipse 70% 45% at 50% 0%, rgba(79,134,214,.35), transparent 70%), linear-gradient(180deg, var(--night) 0%, var(--night-2) 55%, var(--sky-low) 100%); }
+.welcome .moon { position: absolute; top: calc(64px + env(safe-area-inset-top, 0px)); left: 6%; width: 40px; height: 40px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffaf0, #f7e6b8 60%, #e9cf8f); box-shadow: 0 0 0 10px rgba(255,231,173,.06), 0 0 0 26px rgba(255,231,173,.04); }
+.welcome .stars { position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(circle, #fff 0 1px, transparent 1.6px), radial-gradient(circle, rgba(255,255,255,.7) 0 .8px, transparent 1.3px);
+  background-size: 97px 83px, 61px 47px; background-position: 11px 9px, 37px 23px; opacity: .55;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, transparent 70%); mask-image: linear-gradient(180deg, #000 0, transparent 70%); }
+.welcome .kicker { position: relative; display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--lamp); margin: 0 0 10px; }
+.welcome .hero h1 { position: relative; margin: 0 auto; max-width: 11ch; font-size: clamp(44px, 13vw, 84px); line-height: .98; color: var(--title); letter-spacing: -.01em; text-wrap: balance; }
+.welcome .hero .lead { position: relative; margin: 16px auto 0; max-width: 30ch; font-size: clamp(19px, 5vw, 23px); line-height: 1.35; font-weight: 700; color: var(--cream); text-wrap: balance; }
+.welcome .hero .cta-row { position: relative; margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.welcome .when { font-size: 15px; color: var(--cream); opacity: .85; display: inline-flex; align-items: center; gap: 8px; }
+.welcome .when b { color: var(--lamp); font-weight: 800; }
+/* the village scene with the family in front */
+.welcome .scene { position: relative; height: 150px; margin-top: 0; }
+@media (max-width: 560px) { .welcome .moon { display: none; } }
+.welcome .scene svg.village { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: block; }
+.welcome .family { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; align-items: flex-end; gap: 2px; }
+.welcome .family .av { width: 58px; height: 58px; flex: 0 0 auto; }
+.welcome .family .av.big { width: 68px; height: 68px; }
+.welcome .family .av.small { width: 50px; height: 50px; }
+.welcome .family .av svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.welcome .family .av:nth-child(odd) { animation: wl-bob 3.6s ease-in-out infinite; }
+.welcome .family .av:nth-child(even) { animation: wl-bob 3.6s ease-in-out -1.8s infinite; }
+@keyframes wl-bob { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .welcome .family .av { animation: none !important; } }
+/* ---------- buttons ---------- */
+.welcome .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 0 30px 6px; border-radius: 99px; border: 0;
+  font: inherit; font-size: 20px; font-weight: 900; text-decoration: none; cursor: pointer; letter-spacing: .01em;
+  color: #fff; background: var(--red); box-shadow: inset 0 -6px 0 rgba(0,0,0,.22), 0 6px 18px rgba(0,0,0,.25); transition: transform .12s; }
+.welcome .btn:active { transform: translateY(2px) scale(.98); }
+.welcome .btn.green { background: var(--green); }
+.welcome .btn.ghost { background: rgba(246,236,214,.12); color: var(--cream); box-shadow: inset 0 0 0 1.5px rgba(246,236,214,.35); padding-bottom: 0; min-height: 52px; font-size: 17px; }
+.welcome .btn.ink { background: var(--ink); color: var(--cream); }
+/* ---------- sections ---------- */
+.welcome section { position: relative; padding: 34px 0 6px; }
+.welcome h2 { margin: 0 0 14px; font-size: clamp(30px, 8vw, 42px); line-height: 1.05; color: var(--title); text-align: center; text-wrap: balance; }
+.welcome .sub { text-align: center; margin: -4px auto 18px; max-width: 34ch; color: var(--cream); opacity: .85; }
+.welcome .paper { position: relative; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); border-radius: 26px; padding: 22px 20px;
+  box-shadow: inset 0 0 0 6px var(--paper), inset 0 0 0 7px var(--paper-edge), 0 10px 30px rgba(0,0,0,.28); }
+.welcome .paper h3 { margin: 0 0 4px; font-family: var(--sans); font-style: normal; font-size: 19px; font-weight: 900; line-height: 1.25; }
+.welcome .paper p { margin: 0; color: var(--ink-soft); }
+/* story: the three friends */
+.welcome .friends { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 0; }
+.welcome .friend { text-align: center; }
+.welcome .friend .emoji { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 6px; font-size: 38px; border-radius: 50%; background: var(--paper-2); border: 1px solid var(--paper-edge); }
+.welcome .friend b { display: block; font-size: 16px; font-weight: 900; color: var(--ink); }
+.welcome .friend span { display: block; font-size: 13px; color: var(--ink-soft); line-height: 1.3; }
+.welcome .story p.story-text { font-size: 17px; color: var(--ink); text-align: center; }
+/* for everyone */
+.welcome .ages { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 15px; font-weight: 800; color: var(--ink-soft); }
+.welcome .ages .line { flex: 1; max-width: 120px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--gold), var(--red)); }
+.welcome .ages .emoji { font-size: 30px; }
+.welcome .big-quote { font-family: var(--serif); font-style: italic; font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1; font-size: 23px; line-height: 1.3; color: var(--ink); text-align: center; margin: 14px 0 0 !important; text-wrap: balance; }
+/* steps */
+.welcome .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+.welcome .steps li { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: start; }
+.welcome .steps .num { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-style: italic; font-weight: 700; font-size: 26px; color: #fff;
+  background: var(--red); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2); }
+.welcome .steps li:nth-child(2) .num { background: var(--green); }
+.welcome .steps li:nth-child(3) .num { background: var(--blue); }
+.welcome .code-chip { display: inline-block; margin-top: 8px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: var(--ink);
+  background: var(--paper-2); border: 1.5px dashed var(--paper-edge); border-radius: 10px; padding: 4px 10px; }
+/* features */
+.welcome .features { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.welcome .feature { display: grid; grid-template-columns: 50px 1fr; gap: 14px; align-items: start; padding: 18px; }
+.welcome .feature .icon { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; background: var(--paper-2); border: 1px solid var(--paper-edge); }
+@media (min-width: 640px) { .welcome .features { grid-template-columns: 1fr 1fr; }
+.welcome .feature { grid-template-columns: 1fr; } }
+/* privacy */
+.welcome .privacy { display: flex; gap: 14px; align-items: center; }
+.welcome .privacy .emoji { font-size: 36px; flex: 0 0 auto; }
+.welcome .privacy strong { display: block; color: var(--ink); font-size: 18px; font-weight: 900; line-height: 1.3; }
+/* final call */
+.welcome .final { text-align: center; padding: 40px 0 0; }
+.welcome .final .tree { width: 120px; height: 150px; margin: 0 auto 6px; display: block; }
+.welcome .final .tree .glow { animation: wl-twinkle 2.4s ease-in-out infinite; transform-origin: 60px 22px; }
+@keyframes wl-twinkle { 50% { opacity: .55; transform: scale(.92); } }
+@media (prefers-reduced-motion: reduce) { .welcome .final .tree .glow { animation: none; } }
+.welcome .final .row { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 18px; }
+.welcome .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; transition: transform .25s, opacity .25s;
+  background: var(--paper); color: var(--ink); font-weight: 800; padding: 12px 18px; border-radius: 99px; z-index: 10; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.welcome .toast.show { transform: translate(-50%, 0); opacity: 1; }
+.welcome footer { position: relative; text-align: center; padding: 40px 16px calc(32px + env(safe-area-inset-bottom, 0px)); font-size: 14px; opacity: .6; }
+.welcome footer .ground { position: absolute; left: 0; right: 0; top: 0; height: 30px; }
+@media (min-width: 900px) { .welcome .scene { height: 290px; }
+.welcome .family .av { width: 84px; height: 84px; }
+.welcome .family .av.big { width: 100px; height: 100px; }
+.welcome .family .av.small { width: 70px; height: 70px; }
+}
+.welcome .lang-btn { font: inherit; font-size: 14px; font-weight: 800; color: var(--cream); background: rgba(246,236,214,.1); border: 1px solid rgba(246,236,214,.22); padding: 7px 14px; border-radius: 99px; cursor: pointer; }
+.welcome .lang-btn:active { transform: scale(.96); }
+.welcome .btn { width: 100%; max-width: 360px; }
