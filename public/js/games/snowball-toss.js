@@ -6,6 +6,7 @@
 // three hits.
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
+import { hatEmoji } from '../character.js';
 
 // "Away in a Manger" (tune "Mueller", James R. Murray, 1887), arranged here
 // as a bouncy little tracker waltz in F.
@@ -44,7 +45,7 @@ function hatHTML(hat, T) {
     return `<div style="position:absolute;left:32%;top:${top + T * 0.03}px;width:36%;height:${T * 0.1}px;border-radius:99px 99px 6px 6px;background:repeating-linear-gradient(90deg,#2a9d8f 0 7px,#21867a 7px 11px)">
       <div style="position:absolute;left:50%;top:-${T * 0.04}px;width:${T * 0.06}px;height:${T * 0.06}px;margin-left:-${T * 0.03}px;background:#fff;border-radius:50%"></div></div>`;
   }
-  const e = !hat || hat === 'none' ? '🎩' : hat;
+  const e = hatEmoji(hat);
   return `<div style="position:absolute;left:0;right:0;top:${top - T * 0.07}px;text-align:center;font-size:${T * 0.2}px;line-height:1">${e}</div>`;
 }
 
@@ -233,7 +234,7 @@ export default {
       m.data.t = 0;
       m.data.dir = Math.random() < 0.5 ? -1 : 1;
       // the hat (or crown) flies off
-      const hat = api.sprite({ emoji: m.data.big ? '👑' : (m.data.member.hat && !['none', 'santa', 'beanie'].includes(m.data.member.hat) ? m.data.member.hat : '🎩'), size: m.size * 0.2 * v.k + 10, x: v.x, y: v.feet - m.size * v.k * 0.95, z: 16 });
+      const hat = api.sprite({ emoji: m.data.big ? '👑' : (['santa', 'beanie'].includes(m.data.member.hat) ? '🎩' : hatEmoji(m.data.member.hat)), size: m.size * 0.2 * v.k + 10, x: v.x, y: v.feet - m.size * v.k * 0.95, z: 16 });
       hat.data = { puff: true, vx: m.data.dir * rand(60, 120), vy: -rand(220, 300), vr: m.data.dir * 8, t: 0, life: 1.1, grav: 900 };
       // the relative who was inside pops out, giggling
       api.after(380, () => {
