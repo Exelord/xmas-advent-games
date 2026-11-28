@@ -131,7 +131,7 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     /** the family jar for this door: { n, target }, or null without a live family */
     get jar() {
       const n = net.jarOf(day);
-      if (n == null || !store.isScoringDay(day)) return null;
+      if (n == null || !store.isOnTime(day)) return null;
       return { n: Math.max(n, jarLocal), target: jarTarget() };
     },
 
@@ -154,7 +154,7 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     /** the engine counted one of my goal steps */
     _localStep() {
       // replaying an older door is just for fun: it doesn't fill the family jar
-      if (!store.isScoringDay(day)) return;
+      if (!store.isOnTime(day)) return;
       jarLocal++;
       if (useNet) net.addToJar(day);
       paintJar();

@@ -296,6 +296,9 @@ async function handleApi(req, env, url) {
     if (!p || p.family !== code) return bad('not in this family', 403);
     const fwd = new URL('https://room/connect');
     fwd.searchParams.set('player', p.id);
+    // when the family was started (doors before it count fully, see the jar)
+    const famRow = await env.DB.prepare('SELECT created FROM families WHERE code = ?').bind(code).first();
+    fwd.searchParams.set('start', String(famRow?.created || 0));
     return room(env, code).fetch(fwd, req);
   }
 
@@ -363,6 +366,8 @@ export class FamilyRoom extends DurableObject {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       const player = url.searchParams.get('player');
+      const start = Number(url.searchParams.get('start')) || 0;
+      if (start && start !== this.famStart) { this.famStart = start; await this.ctx.storage.put('famStart', start); }
       this.ctx.acceptWebSocket(server, [player]);
       server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, since: Date.now() });
       this.sendPresence();
@@ -439,8 +444,10 @@ export class FamilyRoom extends DurableObject {
       if (!(day >= 1 && day <= DAYS) || a.state !== 'playing') return;
       const now = Date.now();
       // only the newest door counts toward the family goal, the same window as presents
+      // (doors that opened before the family was started count whenever played)
       const opens = doorOpens(seasonOf(new Date(now)), day);
-      if (now < opens || now >= opens + DAY_MS) return;
+      this.famStart ??= (await this.ctx.storage.get('famStart')) || 0;
+      if (now < opens || (now >= opens + DAY_MS && opens >= this.famStart)) return;
       const key = a.id + ':jar';
       if (now - (this.lastSent.get(key) || 0) < 200) return;
       this.lastSent.set(key, now);
