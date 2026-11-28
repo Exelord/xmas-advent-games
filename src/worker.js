@@ -4,6 +4,7 @@
 //   GET  /api/families/:code?player=   family, members, scores, hugs for me
 //   PUT  /api/players/:id              create/update my character (token protects it)
 //   POST /api/players/:id/claim        "that's me": continue as this family member on a new device
+//   POST /api/players/:id/reset        start over: delete my presents and scores (PIN needed if set)
 //   POST /api/scores                   submit a finished round
 //   POST /api/hugs                     leave a hug for someone (works when they are offline)
 //   GET  /api/top                      global top players this season
@@ -177,6 +178,27 @@ async function handleApi(req, env, url) {
     }
     await env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(Date.now(), p.id).run();
     return json({ ok: true, player: publicPlayer(p) });
+  }
+
+  // Start over: the player deletes their own presents and scores. Needs this
+  // device's token, and the PIN when one is set (same 5-try lock as claims).
+  if (parts[1] === 'players' && parts.length === 4 && parts[3] === 'reset' && method === 'POST') {
+    const body = await req.json().catch(() => null);
+    if (!body) return bad('missing body');
+    const p = await authPlayer(env, cleanText(parts[2], 40), body.token);
+    if (!p) return bad('not yours', 403);
+    if (p.pin_hash) {
+      const since = Date.now() - TRY_WINDOW;
+      const tries = await env.DB.prepare('SELECT COUNT(*) AS n FROM claim_tries WHERE player_id = ? AND at > ?').bind(p.id, since).first();
+      if ((tries?.n || 0) >= TRIES) return bad('too many tries', 429);
+      if (!PIN_RE.test(String(body.pin || '')) || await pinHash(p.id, body.pin) !== p.pin_hash) {
+        await env.DB.prepare('INSERT INTO claim_tries (player_id, at) VALUES (?, ?)').bind(p.id, Date.now()).run();
+        return bad('wrong pin', 403);
+      }
+    }
+    await env.DB.prepare('DELETE FROM scores WHERE player_id = ?').bind(p.id).run();
+    await tellRoom(env, p.family, { type: 'members' });
+    return json({ ok: true });
   }
 
   // ---- scores

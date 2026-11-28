@@ -128,3 +128,66 @@ export function thatsMe(card, code, members, { onDone, onBack }) {
   };
   list();
 }
+
+/** Log out of this device. Warns first when there is no PIN to come back with. */
+export function confirmLogout() {
+  const card = h('div', { class: 'card' });
+  const overlay = h('div', { class: 'overlay' }, card);
+  const me = store.player();
+  const bye = () => { net.logout(); location.href = location.pathname; };
+  const back = h('button', { class: 'big-btn emoji', 'aria-label': 'Stay', onclick: () => overlay.remove() }, '↩️');
+  if (me && !me.pin && net.familyCode()) {
+    card.replaceChildren(
+      h('div', { class: 'pin-head' }, avatar(me, 72), h('span', { class: 'emoji pin-lock' }, '⚠️')),
+      h('p', {}, 'You have no PIN yet. Without one you cannot come back as yourself. Set a PIN first?'),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'big-btn emoji pulse', 'aria-label': 'Set a PIN', onclick: () => { overlay.remove(); askSetPin(confirmLogout); } }, '🔒'),
+        h('button', { class: 'big-btn red emoji', 'aria-label': 'Log out anyway', onclick: bye }, '🚪')),
+      h('button', { class: 'small-link', onclick: () => overlay.remove() }, 'stay'));
+  } else {
+    const code = net.familyCode();
+    card.replaceChildren(
+      h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🚪')),
+      h('p', {}, code
+        ? 'Log out of this device? To come back, use the family code ' + code + ' and your PIN.'
+        : 'Log out of this device? Your character and scores here will be forgotten.'),
+      h('div', { class: 'btn-row' }, back, h('button', { class: 'big-btn red emoji', 'aria-label': 'Log out', onclick: bye }, '🚪')));
+  }
+  document.body.append(overlay);
+}
+
+/** Start over: delete my presents and scores (my character stays). Needs my PIN if I set one. */
+export function confirmReset(onDone) {
+  const card = h('div', { class: 'card' });
+  const overlay = h('div', { class: 'overlay' }, card);
+  const me = store.player();
+  const msg = h('p', {}, 'Start over? All your presents 🎁 and points ⭐ will be deleted. Your character stays.');
+  const done = () => {
+    sfx.whoosh();
+    card.replaceChildren(h('div', { class: 'big-icon emoji' }, '✨'),
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'OK', onclick: () => { overlay.remove(); onDone?.(); } }, '👍')));
+  };
+  const fail = e => e.status === 429 ? 'Too many tries. Wait 15 minutes and try again.'
+    : e.status === 403 ? 'That PIN is not right. Try again.'
+    : 'Could not reach the family server.';
+  const cancel = h('button', { class: 'big-btn emoji', 'aria-label': 'Keep my progress', onclick: () => overlay.remove() }, '↩️');
+  if (me?.pin && net.familyCode()) {
+    msg.textContent += ' Type your PIN to confirm.';
+    card.replaceChildren(
+      h('div', { class: 'pin-head' }, avatar(me, 72), h('span', { class: 'emoji pin-lock' }, '🗑️')),
+      msg,
+      pinPad(async pin => {
+        try { await net.resetProgress(pin); done(); return true; } catch (e) { msg.textContent = fail(e); return false; }
+      }),
+      h('div', { class: 'btn-row' }, cancel));
+  } else {
+    card.replaceChildren(
+      h('div', { class: 'pin-head' }, me ? avatar(me, 72) : null, h('span', { class: 'emoji pin-lock' }, '🗑️')),
+      msg,
+      h('div', { class: 'btn-row' }, cancel,
+        h('button', { class: 'big-btn red emoji', 'aria-label': 'Start over', onclick: async () => {
+          try { await net.resetProgress(); done(); } catch (e) { msg.textContent = fail(e); }
+        } }, '🗑️')));
+  }
+  document.body.append(overlay);
+}

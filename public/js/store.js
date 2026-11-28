@@ -35,6 +35,12 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked */ }
 }
 
+/** Forget my presents and scores on this device (start over). */
+export function clearScores() {
+  state.scores = {};
+  save();
+}
+
 export function resetAll() {
   state = blank();
   save();

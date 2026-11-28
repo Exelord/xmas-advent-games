@@ -116,6 +116,29 @@ export async function claimPlayer(code, memberId, pin) {
   return m;
 }
 
+/** Start over: delete my presents and scores on the server (PIN if I set one). */
+export async function resetProgress(pin) {
+  const p = store.player();
+  if (p && fam.code) {
+    await api('/players/' + encodeURIComponent(p.id) + '/reset', { method: 'POST', body: { token: token(), pin } });
+  }
+  store.clearScores();
+  if (family?.scores && p) delete family.scores[p.id];
+  emit('family', family);
+}
+
+/** Log out: this device forgets the player, the family and its key. The
+ *  profile stays on the server; come back with the family code and PIN. */
+export function logout() {
+  ws?.close();
+  ws = null;
+  fam = {};
+  family = null;
+  online = [];
+  try { localStorage.removeItem(LS); } catch { /* ignore */ }
+  store.resetAll();
+}
+
 export function leaveFamily() {
   fam.code = null;
   saveFam();

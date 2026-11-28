@@ -7,7 +7,7 @@ import { avatar, characterMaker, displayName } from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
-import { askSetPin, thatsMe } from './pin.js';
+import { askSetPin, thatsMe, confirmLogout, confirmReset } from './pin.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -568,6 +568,10 @@ function showCredits() {
         ? h('p', {}, '🔒 Your PIN: ', h('b', {}, store.player().pin), '. Use it with the family code ', h('b', {}, code || '…'), ' to be you again on another device.')
         : store.player() ? h('p', {}, h('button', { class: 'small-link', onclick: () => { close(); askSetPin(null); } }, '🔒 set a PIN to play on another device')) : null,
       code ? h('p', {}, h('button', { class: 'small-link', onclick: () => { net.leaveFamily(); close(); renderCalendar(); } }, 'leave family ' + code)) : null,
+      store.player() ? h('p', {},
+        h('button', { class: 'small-link', onclick: () => { close(); confirmReset(() => renderCalendar()); } }, '🗑️ start over'),
+        ' · ',
+        h('button', { class: 'small-link', onclick: () => { close(); confirmLogout(); } }, '🚪 log out')) : null,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': 'Close', onclick: close }, '👍')),
     ));
   document.body.append(overlay);
