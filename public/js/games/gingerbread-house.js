@@ -230,7 +230,7 @@ export default {
     const units = px => (px / house.size) * 100;
     const tol = () => ch.pick([11, 9, 7.5, 6.5, 5.5]);             // how far off the line still counts, house units
     const tipR = () => Math.max(28, house.size * 0.075);           // a tap this close to the tip is a precise dot
-    const stepLen = () => ch.pick([15, 13, 12, 11, 10]);           // a tap pipes this much
+    const stepLen = () => (api.goalDone ? ch.pick([15, 13, 12, 11, 10]) : 18);           // a tap pipes this much
     const par = () => (line.len / 100) * ch.pick([3.2, 2.7, 2.3, 2.0, 1.8]); // seconds for a quick line
 
     function render() {
@@ -373,7 +373,7 @@ export default {
       } else {
         // far away: a little squeeze of icing anyway (the smallest bakers finish too)
         if (api.goalDone) ch.miss();
-        pipeTo(line.done + (api.goalDone ? 3 : 6), false);
+        pipeTo(line.done + (api.goalDone ? 3 : 8), false);
         api.ripple(x, y);
       }
       wob = Math.max(wob, 0.25);

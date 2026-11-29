@@ -220,6 +220,7 @@ export default {
         if (on !== p.data.lit) {
           p.data.lit = on;
           p.data.disc.style.background = on ? p.data.ins.color : 'rgba(255,255,255,.12)';
+          p.data.disc.style.boxShadow = on ? `0 0 40px 14px ${p.data.ins.color}` : 'none';
           p.data.disc.style.outline = on && lit.duet ? '6px solid #ffd84d' : 'none';
           if (on) p.scale = Math.max(p.scale, 1.14);
         }
