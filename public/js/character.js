@@ -69,8 +69,6 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
   sync();
 
   const preview = h('div', { class: 'maker-preview' });
-  const nameInput = h('input', { class: 'name-input', maxlength: 16, autocomplete: 'off', value: ch.name || '' });
-  nameInput.addEventListener('input', () => { ch.name = nameInput.value; });
   const note = h('div', { class: 'maker-note' });
   const panel = h('div', { class: 'maker-panel' });
 
@@ -160,7 +158,6 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
   function redraw(bounce) {
     preview.replaceChildren(avatarEl(ch, 150));
     if (bounce) preview.animate([{ transform: 'scale(1.12) rotate(-4deg)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2,1.6,.4,1)' });
-    nameInput.placeholder = faceName(look.kind) || t('yourName');
     const people = PEOPLE.has(look.kind);
     if (tab === 'look' && !people) tab = 'who';
     for (const b of tabBtns) {
@@ -184,7 +181,9 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
   const ok = h('button', { class: 'big-btn emoji pulse', 'aria-label': t('done'), onclick: () => {
     if (takenBy(look)) return;
     sync();
-    sfx?.bonus(); overlay.remove(); onDone({ ...ch });
+    sfx?.bonus(); overlay.remove();
+    // then the name, in its own big friendly card; ↩️ comes back to the maker
+    askName(ch, name => onDone({ ...ch, name }), { sfx, title, onBack: () => { document.body.append(overlay); redraw(false); } });
   } }, '✅');
   const cancel = canCancel ? h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick: () => { overlay.remove(); onCancel?.(); } }, '↩️') : null;
 
@@ -205,9 +204,69 @@ export function characterMaker(initial, onDone, { sfx, canCancel = false, onCanc
       note,
       tabBar,
       panel,
-      nameInput,
       h('div', { class: 'btn-row' }, cancel, ok)));
   document.body.append(overlay);
   redraw(false);
+  return overlay;
+}
+
+// ------------------------------------------------------------------ name
+
+/** Quick picks so grandparents and parents can just tap instead of typing. */
+const NAME_PICKS = ['nameMum', 'nameDad', 'nameGrandma', 'nameGrandpa', 'nameAunt', 'nameUncle'];
+
+/**
+ * The "what's your name?" card: the character waves above one big input.
+ * A name is required: ✅ stays off until there is one. Calls onDone(name).
+ * opts.onBack: show a ↩️ button (e.g. back to the character maker).
+ */
+export function askName(ch, onDone, { sfx, title = null, onBack = null } = {}) {
+  const input = h('input', {
+    class: 'name-input name-big', maxlength: 16, autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false',
+    enterkeyhint: 'done', 'aria-label': t('whatsYourName'), placeholder: t('yourName'),
+    value: (ch.name || '').trim(),
+  });
+  const clean = () => input.value.replace(/\s+/g, ' ').trim().slice(0, 16);
+  const hero = h('div', { class: 'name-hero' }, avatarEl(ch, 120));
+  const finish = () => {
+    const name = clean();
+    if (!name) {
+      sfx?.thud?.();
+      input.animate([{ transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'none' }], { duration: 260 });
+      input.focus();
+      return;
+    }
+    sfx?.bonus?.();
+    overlay.remove();
+    onDone(name);
+  };
+  const ok = h('button', { class: 'big-btn emoji', 'aria-label': t('done'), onclick: finish }, '✅');
+  const sync = () => {
+    const has = !!clean();
+    ok.disabled = !has;
+    ok.classList.toggle('pulse', has);
+    for (const c of chips.children) c.classList.toggle('on', c.textContent === clean());
+  };
+  const chips = h('div', { class: 'name-picks' }, ...NAME_PICKS.map(k => h('button', {
+    class: 'name-pick',
+    onclick: () => { input.value = t(k); sfx?.pop?.(); hero.animate([{ transform: 'scale(1.1) rotate(-5deg)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,1.6,.4,1)' }); sync(); },
+  }, t(k))));
+  input.addEventListener('input', sync);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(); } });
+  const back = onBack ? h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick: () => { sfx?.tap?.(); overlay.remove(); onBack(); } }, '↩️') : null;
+
+  const overlay = h('div', { class: 'overlay' },
+    h('div', { class: 'card name-card' },
+      title ? h('div', { class: 'maker-title' }, title) : '',
+      hero,
+      h('h2', { class: 'name-ask' }, t('whatsYourName')),
+      h('p', { class: 'name-hint' }, t('nameHint')),
+      input,
+      chips,
+      h('div', { class: 'btn-row' }, back, ok)));
+  document.body.append(overlay);
+  sync();
+  // focus opens the keyboard on phones; a beat later so the card is in place first
+  setTimeout(() => { try { input.focus({ preventScroll: true }); } catch {} }, 250);
   return overlay;
 }

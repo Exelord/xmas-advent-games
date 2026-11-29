@@ -934,3 +934,18 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door.counting .num { margin-bottom: 30%; }
 .door.counting.shape-house .num { margin-top: 0; margin-bottom: 26%; }
 .door.mid-door .door-clock, .stop.mid .door .door-clock { font-size: clamp(15px, 4.4vw, 20px); bottom: 20%; }
+
+/* the "what's your name?" card, right after the character maker */
+.name-card { text-align: center; max-width: 420px; }
+.name-hero { width: 120px; height: 120px; margin: 4px auto 6px; animation: name-wave 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes name-wave { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-6deg); } 40% { transform: rotate(5deg); } 60% { transform: rotate(0); } }
+.name-ask { font-family: var(--serif); font-size: 30px; margin: 4px 0 2px; }
+.name-hint { margin: 0 0 8px; font-size: 16px; font-weight: 700; opacity: .7; }
+.name-input.name-big { font-size: 30px; padding: 16px 12px; border-width: 3px; }
+.name-picks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+.name-pick {
+  font: inherit; font-size: 17px; font-weight: 800; color: var(--ink); padding: 8px 14px; border-radius: 999px;
+  border: 2px solid var(--paper-edge); background: #fffdf7; transition: transform .12s;
+}
+.name-pick:active { transform: scale(.92); }
+.name-pick.on { border-color: var(--gold); background: #fff3cf; }

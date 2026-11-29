@@ -3,7 +3,7 @@ import * as store from './store.js';
 import { unlock, sfx, cycleLevel, level, startMusic, stopMusic } from './audio.js';
 import { runGame } from './engine.js';
 import { gameFor, loadGames, isLoaded } from './games/index.js';
-import { avatar, characterMaker, displayName } from './character.js';
+import { avatar, characterMaker, displayName, askName } from './character.js';
 import * as characters from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
@@ -101,6 +101,7 @@ function renderCalendar({ toToday = true } = {}) {
   app.replaceChildren(h('div', { class: 'screen' }, top, wrap));
   renderDevBar();
   drawTrail(path);
+  checkMyName();
   // start where the story is today
   if (toToday) requestAnimationFrame(() => {
     const here = path.querySelector('.stop.here') || path.querySelector('.stop:not(.later)');
@@ -925,6 +926,17 @@ function makeCharacter() {
   }, { sfx, taken, canCancel: true, onCancel: () => renderCalendar() });
 }
 
+/** Names are required: a profile made before that (or without one) is asked for it once it is on screen. */
+function checkMyName() {
+  const me = store.player();
+  if (!me || (me.name || '').trim() || document.querySelector('.overlay, .welcome')) return;
+  askName(me, name => {
+    store.savePlayer({ ...store.player(), name });
+    if (view === 'calendar') renderCalendar({ toToday: false });
+    net.syncPlayer().then(() => net.refresh()).catch(() => {});
+  }, { sfx });
+}
+
 /** After a family refresh: if someone who joined before me has my face, ask me to pick another (once per visit). */
 let faceChecked = false;
 function checkMyFace() {
@@ -1069,6 +1081,7 @@ function showProfile() {
 net.on('family', () => {
   if (topTotal) topTotal.textContent = String(store.presents());
   refreshCalendar();
+  checkMyName();
   showHugs();
   checkMyFace();
 });
