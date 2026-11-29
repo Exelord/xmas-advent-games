@@ -19,6 +19,11 @@ let wsRetry = 0;
 let wsTimer = null;
 let myStatus = { state: 'calendar', day: null, score: 0 };
 let jars = {};                // { [day]: goal steps the whole family made on that door }
+let lastRefresh = 0;          // when the family was last fetched (ms)
+let statusDirty = false;      // score/goal changes not sent because nobody else was online
+let lastScoreSent = 0;
+let jarPending = { day: null, n: 0 };
+let jarTimer = null;
 
 function loadFam() {
   let f = {};
@@ -223,6 +228,7 @@ export async function syncPlayer() {
 export async function refresh() {
   if (!fam.code) return null;
   try {
+    lastRefresh = Date.now();
     family = await api(`/families/${fam.code}?player=${encodeURIComponent(store.player()?.id || '')}&season=${store.seasonYear()}`);
     if (family.family?.name !== fam.name || family.family?.created !== fam.created) {
       fam.name = family.family?.name || '';
@@ -304,26 +310,60 @@ function send(msg) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
 }
 
-/** extra: { goal, t, watch } (goal steps so far, seconds into the round, who I'm watching) */
+/** Is anyone else from the family on the site right now? */
+function othersOnline() {
+  const me = store.player()?.id;
+  return online.some(o => o.id !== me);
+}
+
+/** extra: { goal, t, watch } (goal steps so far, seconds into the round, who I'm watching)
+ *  A change of state, door or goal step goes out at once. Score-only updates
+ *  go out at most once a second, and not at all while nobody else is online
+ *  to see them (they are sent as soon as someone arrives). */
 export function setStatus(state, day = null, score = 0, extra = {}) {
   const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null };
   if (Object.keys(next).every(k => myStatus[k] === next[k])) return;
+  const big = ['state', 'day', 'goal', 'watch'].some(k => myStatus[k] !== next[k]);
   myStatus = next;
+  const now = Date.now();
+  if (!big && (!othersOnline() || now - lastScoreSent < 1000)) { statusDirty = true; return; }
+  sendStatus();
+}
+
+function sendStatus() {
+  statusDirty = false;
+  lastScoreSent = Date.now();
   send({ type: 'status', ...myStatus });
 }
 
 // ---------------------------------------------------------------- playing together
 
-/** Mirror one of my taps (x, y as 0..1 of the stage) to relatives watching or playing the same door. */
+/** Mirror one of my taps (x, y as 0..1 of the stage) to relatives watching or
+ *  playing the same door. Nobody there to see it: nothing is sent. */
 export function sendTap(day, x, y) {
-  if (myStatus.state === 'playing') send({ type: 'live', day, k: 'tap', x, y });
+  if (myStatus.state !== 'playing') return;
+  const me = store.player()?.id;
+  const someone = online.some(o => o.id !== me && ((o.state === 'playing' && o.day === day) || (o.state === 'watching' && o.watch === me)));
+  if (someone) send({ type: 'live', day, k: 'tap', x, y });
 }
 
-/** Put one of my goal steps into the family jar for `day`. */
+/** Put one of my goal steps into the family jar for `day`. Steps go out in
+ *  small bundles (one message a second at most); the jar shows them at once. */
 export function addToJar(day) {
   if (!fam.code || isPreview() || !ws || ws.readyState !== 1) return false;
-  send({ type: 'jar', day });
+  if (jarPending.day !== day) flushJar();
+  jarPending.day = day;
+  jarPending.n++;
+  jars[day] = (jars[day] || 0) + 1;   // shown right away; the room's count replaces it
+  if (!jarTimer) jarTimer = setTimeout(flushJar, 1000);
   return true;
+}
+
+function flushJar() {
+  clearTimeout(jarTimer);
+  jarTimer = null;
+  if (jarPending.n) send({ type: 'jar', day: jarPending.day, n: jarPending.n });
+  jarPending = { day: null, n: 0 };
 }
 
 /** Goal steps the whole family put in the jar for `day` (null when not in a live family). */
@@ -353,6 +393,7 @@ export function connect() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'presence') {
       online = msg.online;
+      if (statusDirty && othersOnline()) sendStatus();   // someone arrived: show them my round
       if (online.some(o => !member(o.id))) refresh();
       emit('presence', online);
     } else if (msg.type === 'members') {
@@ -365,7 +406,8 @@ export function connect() {
     } else if (msg.type === 'live') {
       emit('live', msg);
     } else if (msg.type === 'jars') {
-      jars = msg.jars || {};
+      jars = { ...(msg.jars || {}) };
+      if (jarPending.n) jars[jarPending.day] = (jars[jarPending.day] || 0) + jarPending.n;   // my steps still on their way
       emit('jars', jars);
     }
   };
@@ -385,6 +427,7 @@ setInterval(() => { if (!document.hidden) send({ type: 'ping' }); }, 25000);
 // "Online" means looking at the site right now: a hidden tab, a locked phone or a
 // closed page hangs up, and showing the page again reconnects at once.
 function hangUp() {
+  flushJar();
   clearTimeout(wsTimer);
   if (ws) { ws.onclose = null; try { ws.close(1000, 'away'); } catch { /* closing */ } }
   ws = null;
@@ -395,7 +438,7 @@ function hangUp() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hangUp();
-  else { connect(); refresh(); }
+  else { connect(); if (Date.now() - lastRefresh > 30000) refresh(); }
 });
 addEventListener('pagehide', hangUp);
 addEventListener('pageshow', e => { if (e.persisted && !document.hidden) connect(); });
