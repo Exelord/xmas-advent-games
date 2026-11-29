@@ -71,7 +71,8 @@ export function challenge(api, { per = 6, max = 5, comboEvery = 4, comboMax = 3,
       const pts = base * ch.mult;
       api.addPoints(pts, x, y, color || (pts > base ? '#ffd84d' : undefined));
       if (bonus() && combo % comboEvery === 0 && x != null) api.float(x, y - 46, '×' + ch.mult, '#ffb3c7');
-      if (api.goalDone || early) { if (++hits >= per) levelUp(); }
+      // levels reward runs: a hit right after a slip doesn't count toward the next level
+      if ((api.goalDone || early) && combo >= 2) { if (++hits >= per) levelUp(); }
       show();
       return pts;
     },
