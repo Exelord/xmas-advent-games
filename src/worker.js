@@ -387,6 +387,10 @@ async function localizedPage(req, env, url) {
  *     so presents and family goals count; isDone: the present is opened
  *   { type: 'members' }     (someone joined or changed their character)
  */
+// a socket that sent nothing (not even its 25 s ping) for this long is gone
+const STALE_MS = 70 * 1000;
+const SWEEP_MS = 30 * 1000;
+
 export class FamilyRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -422,19 +426,52 @@ export class FamilyRoom extends DurableObject {
       const start = Number(url.searchParams.get('start')) || 0;
       if (start && start !== this.famStart) { this.famStart = start; await this.ctx.storage.put('famStart', start); }
       this.ctx.acceptWebSocket(server, [player]);
-      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, since: Date.now() });
+      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, since: Date.now(), seen: Date.now() });
       this.sendPresence();
+      await this.keepSweeping();
       try { server.send(JSON.stringify({ type: 'jars', ...(await this.loadJars()) })); } catch { /* closing */ }
       return new Response(null, { status: 101, webSocket: client });
     }
     return new Response('not found', { status: 404 });
   }
 
-  online() {
-    const seen = new Map();
+  /** Is this socket still really there? The page pings every 25 s while it is
+   *  visible and hangs up when hidden, so silence means the phone went to sleep,
+   *  lost signal or the tab was killed without saying goodbye. */
+  alive(ws, a, now = Date.now()) {
+    return ws.readyState === WebSocket.OPEN && now - (a.seen || a.since || 0) < STALE_MS;
+  }
+
+  /** Hang up sockets that went quiet; true if anyone was dropped. */
+  sweep() {
+    const now = Date.now();
+    let dropped = false;
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
-      if (!a) continue;
+      if (a && this.alive(ws, a, now)) continue;
+      try { ws.close(4000, 'stale'); } catch { /* already closed */ }
+      dropped = true;
+    }
+    return dropped;
+  }
+
+  async keepSweeping() {
+    if (this.ctx.getWebSockets().length && !(await this.ctx.storage.getAlarm())) {
+      await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS);
+    }
+  }
+
+  async alarm() {
+    if (this.sweep()) this.sendPresence();
+    await this.keepSweeping();
+  }
+
+  online() {
+    const seen = new Map();
+    const now = Date.now();
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (!a || !this.alive(ws, a, now)) continue;
       const prev = seen.get(a.id);
       // a player with several tabs: show the most "active" one
       if (!prev || (a.state === 'playing' && prev.state !== 'playing')) seen.set(a.id, a);
@@ -459,7 +496,15 @@ export class FamilyRoom extends DurableObject {
     try { msg = JSON.parse(raw); } catch { return; }
     const a = ws.deserializeAttachment();
     if (!a) return;
-    if (msg.type === 'ping') { ws.send('{"type":"pong"}'); return; }
+    const wasStale = !this.alive(ws, a);
+    a.seen = Date.now();
+    if (msg.type === 'ping') {
+      ws.serializeAttachment(a);
+      ws.send('{"type":"pong"}');
+      if (wasStale) this.sendPresence();
+      return;
+    }
+    if (msg.type !== 'status') ws.serializeAttachment(a);
     if (msg.type === 'status') {
       a.state = ['calendar', 'playing', 'result', 'watching'].includes(msg.state) ? msg.state : 'calendar';
       a.day = Number.isInteger(msg.day) ? msg.day : null;
@@ -516,7 +561,8 @@ export class FamilyRoom extends DurableObject {
     this.sendPresence();
   }
 
-  async webSocketError() {
+  async webSocketError(ws) {
+    try { ws.close(); } catch { /* already closed */ }
     this.sendPresence();
   }
 }

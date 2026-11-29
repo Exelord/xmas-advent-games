@@ -337,7 +337,7 @@ export function watchersOf(id) {
 }
 
 export function connect() {
-  if (!fam.code || !store.player() || isPreview()) return;
+  if (!fam.code || !store.player() || isPreview() || document.hidden) return;
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
   clearTimeout(wsTimer);
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -379,6 +379,23 @@ export function connect() {
   };
 }
 
-// keep the connection warm on mobile networks
-setInterval(() => send({ type: 'ping' }), 25000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); refresh(); } });
+// keep the connection warm on mobile networks (and tell the room we're still here)
+setInterval(() => { if (!document.hidden) send({ type: 'ping' }); }, 25000);
+
+// "Online" means looking at the site right now: a hidden tab, a locked phone or a
+// closed page hangs up, and showing the page again reconnects at once.
+function hangUp() {
+  clearTimeout(wsTimer);
+  if (ws) { ws.onclose = null; try { ws.close(1000, 'away'); } catch { /* closing */ } }
+  ws = null;
+  wsRetry = 0;
+  online = [];
+  emit('connection', false);
+  emit('presence', online);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hangUp();
+  else { connect(); refresh(); }
+});
+addEventListener('pagehide', hangUp);
+addEventListener('pageshow', e => { if (e.persisted && !document.hidden) connect(); });
