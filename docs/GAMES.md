@@ -256,17 +256,17 @@ Before opening a PR, check that:
 |---|---|---|---|---|
 | 1 | snow-globe.js | Snow Globe | Tap to shake the globe; catch the golden stars in the snow | 8 stars ✅ built |
 | 2 | bauble-pop.js | Bauble Pop | Baubles float up; tap to pop (gold = 5 points) | 15 baubles ✅ built |
-| 3 | light-tree.js | Light the Tree | Tap dark bulbs to light them; they flicker off later | 14 bulbs ✅ built |
-| 4 | snowman.js | Build a Snowman | Each tap adds a piece | 3 snowmen ✅ built |
-| 5 | feed-reindeer.js | Feed the Reindeer | Tap carrots; the reindeer trots over and munches | 10 carrots ✅ built |
-| 6 | present-peek.js | Present Peek | Gifts ride a belt; tap to unwrap a toy (same toy twice = bonus) | 12 gifts ✅ built |
-| 7 | cookie-decorator.js | Cookie Decorator | Pick a topping, tap the cookie; match the card for a bonus | 3 cookies ✅ built |
+| 3 | light-tree.js | Light the Tree | Bulbs twinkle a little tune; tap them in the same order (any dark bulb still lights) | 14 bulbs |
+| 4 | snowman.js | Build a Snowman | Hold to roll a snowball, let go at the dashed size (a quick tap rolls an OK one) | 3 snowmen |
+| 5 | feed-reindeer.js | Feed the Reindeer | Tap fast to tug a carrot out of the snow; the reindeer pulls along and munches | 10 carrots |
+| 6 | present-peek.js | Present Peek | A toy hides in a present, they shuffle; tap the one with the toy | 10 |
+| 7 | cookie-decorator.js | Cookie Decorator | Pick a topping and stamp it where the order card shows | 5 cookies |
 | 8 | jingle-band.js | Jingle Band | Tap the instrument that lights up on the beat; you play Jingle Bells | 15 beats ✅ built |
 | 9 | elf-peekaboo.js | Elf Peekaboo | Elves peek out from behind presents, trees and chimneys; tap them and they giggle | 10 elves |
-| 10 | gingerbread-house.js | Gingerbread House | Candies float by; tap one to stick it on the house | fill the house (12 candies) |
+| 10 | gingerbread-house.js | Gingerbread House | Pipe icing along the dotted line (drag, or tap near the line) | 8 lines |
 | 11 | star-map.js | Star Map | The next star pulses; tap stars in order to draw a tree or bell in the sky | 3 shapes |
-| 12 | bird-feeder.js | Bird Feeder | Tap the feeder to drop seeds; winter birds land and sing (robin is rare, 5 points) | 10 birds |
-| 13 | aurora-painter.js | Aurora Painter | Tap or drag to paint northern-light ribbons through floating sparkles | 25 sparkles |
+| 12 | bird-feeder.js | Bird Feeder | Tap a side to scatter seeds there; keep the swinging feeder level so the birds sing | 18 birds |
+| 13 | aurora-painter.js | Aurora Painter | Tap or drag to paint northern-light ribbons through floating sparkles | 35 sparkles |
 | 14 | snowflake-catch.js | Snowflake Catch | Tap where the mitten should go; missed flakes land softly | 15 flakes |
 | 15 | sleigh-hop.js | Sleigh Hop | Tap to hop the sleigh over soft hills; grab presents mid-air | 10 presents |
 | 16 | penguin-slide.js | Penguin Slide | Tap to send a penguin belly-sliding down the ice to scoop fish | 10 fish |
@@ -275,8 +275,8 @@ Before opening a PR, check that:
 | 19 | ornament-sort.js | Ornament Sort | Tap an ornament; it flies to its colour branch or bounces back gently | 12 ornaments |
 | 20 | snowball-toss.js | Snowball Toss | Tap to throw; wobbly snowmen plop over with a puff | 10 snowmen |
 | 21 | ice-skater.js | Ice Skater | Tap as the skater glides over glowing marks to twirl | 12 twirls |
-| 22 | toy-workshop.js | Toy Workshop | Toys roll along a belt; tap to add the missing wheel or ear | 10 toys |
-| 23 | chimney-drop.js | Chimney Drop | Fly over rooftops; tap to drop gifts, chimneys gently pull them in | 10 gifts |
+| 22 | toy-workshop.js | Toy Workshop | Pick the missing piece from the elf's tray (tapping the toy gets help) | 10 toys |
+| 23 | chimney-drop.js | Chimney Drop | Hold to climb, let go to glide; skim low over chimneys (a tap drops a gift too) | 10 gifts |
 | 24 | christmas-eve-flight.js | Christmas Eve Flight | Santa's flight over the sleeping village: light windows, drop gifts. Ends with the season's family tree | 24 windows |
 
 Goals are suggestions; tune them so a 2 year old gets there.
