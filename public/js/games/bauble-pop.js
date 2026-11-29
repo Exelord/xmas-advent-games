@@ -41,7 +41,7 @@ export default {
     let wish = null;
     const wishBall = h('div', { style: { position: 'absolute', left: '50%', top: '0', transform: 'translateX(-50%)' } });
     const ribbon = h('div', { 'aria-hidden': 'true', style: {
-      position: 'absolute', left: '50%', top: '40px', width: '150px', height: '58px', marginLeft: '-75px', zIndex: 30, pointerEvents: 'none', display: 'none',
+      position: 'absolute', left: '50%', top: '46px', width: '150px', height: '58px', marginLeft: '-75px', zIndex: 30, pointerEvents: 'none', display: 'none',
     } },
       h('div', { style: { position: 'absolute', left: 0, right: 0, top: '16px', height: '22px', background: 'linear-gradient(180deg, #ff5a6a, #c81d3a)', borderRadius: '4px', clipPath: 'polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%)', boxShadow: 'inset 0 -4px 0 rgba(0,0,0,.18)' } }),
       wishBall);
