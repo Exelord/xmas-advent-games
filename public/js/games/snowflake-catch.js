@@ -1,9 +1,18 @@
 // Day 14: Snowflake Catch. Big, slow snowflakes drift down over a lamplit
-// village lane, and no two are alike. Tap where the knitted mitten should go
-// (or drag it); it glides over and catches them. Missed flakes land softly in
-// the snow. A golden flake is worth 5, and a run of catches earns a bonus.
+// village lane, and no two are alike. The skill is MOVING THE CATCHER: tap
+// where the knitted mitten should go (or drag it); it glides over and catches
+// whatever falls into it. Missed flakes land softly in the snow. A golden
+// flake is worth 5, a relative's flake 3.
+// Before the present opens the flakes are big and slow, and a tapped flake
+// (and any low flake near the mitten) drifts into it, so toddlers catch lots.
+// Rising challenge after the goal: that magnet fades away; flakes fall faster
+// and smaller; from 2 stars a wind gusts and blows them sideways (it turns
+// every few seconds, with a whoosh); from 3 stars flakes come in pairs far
+// apart (pick one, or race for both); from 4 stars golden flakes zigzag. A
+// catch builds the combo, a flake landing in the snow ends it.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
+import { challenge } from '../challenge.js';
 
 /** A unique six-armed snowflake as SVG. */
 function flakeSVG(size, color) {
@@ -69,11 +78,17 @@ export default {
       } }));
     }
 
+    const ch = challenge(api, { per: 5 });
+    // after a flake lands in the snow the next catch only finds the rhythm again: points, but no climb
+    let recover = 0;
+    const slip = () => { ch.miss(); if (api.goalDone) recover = 1; };
+    const score = (n, x, y, c) => recover > 0 ? (recover--, api.addPoints(n * ch.level, x, y, c)) : ch.hit(n, x, y, c);
+    const lv = (pre, list) => api.goalDone ? ch.pick(list) : pre; // gentle before the goal, rising after
     const groundY = () => api.H * 0.86;
     const mittenY = () => api.H * 0.8;
 
     // ---- the mitten
-    const MW = () => Math.max(96, Math.min(130, api.W * 0.26));
+    const MW = () => Math.max(96, Math.min(130, api.W * 0.26)) * lv(1, [0.9, 0.8, 0.72, 0.64, 0.58]);
     const mitten = api.sprite({ html: MITTEN, size: MW(), x: api.W / 2, y: mittenY(), z: 6 });
     let targetX = api.W / 2;
     let squash = 0;
@@ -86,7 +101,7 @@ export default {
     // ---- snowflakes
     const flakes = [];
     function spawnFlake({ x, gold = false, slow = 1, member = null } = {}) {
-      const size = member ? 96 : gold ? 74 : rand(62, 80);
+      const size = member ? 96 : gold ? ch.pick([74, 70, 66, 62, 58]) : rand(62, 80) * lv(1, [0.92, 0.84, 0.76, 0.68, 0.62]);
       const col = member ? '#ffe7a8' : gold ? '#ffd76b' : pick(FLAKE_COLS);
       const f = api.sprite({ html: flakeSVG(size, col), size, z: 5, x: x ?? rand(40, api.W - 40), y: -size / 2 });
       if (member) {
@@ -97,8 +112,10 @@ export default {
       }
       f.data = {
         gold, member, bx: f.x, ph: rand(0, 6), amp: rand(12, 30), spin: rand(-0.8, 0.8),
-        vy: rand(48, 62) * (1 + api.progress * 0.8) * slow, called: false,
+        vy: rand(56, 70) * lv(1, [1.5, 1.8, 2.1, 2.4, 2.7]) * slow, called: false,
+        zig: gold && ch.level >= 4,
       };
+      if (f.data.zig) { f.data.amp = rand(70, 100); f.data.zf = rand(2.6, 3.4); }
       flakes.push(f);
       return f;
     }
@@ -108,30 +125,24 @@ export default {
     function land(f) {
       flakes.splice(flakes.indexOf(f), 1);
       api.sfx.soft();
-      streak = 0;
+      slip();
       f.data.resting = true;
       f.y = groundY() + rand(0, api.H * 0.08);
       landed.push(f);
       if (landed.length > 24) landed.shift().remove();
     }
 
-    let streak = 0;
     function caught(f) {
       flakes.splice(flakes.indexOf(f), 1);
-      streak++;
       squash = 1;
       api.sfx.chime();
       const special = f.data.gold || f.data.member;
       const pts = f.data.gold ? 5 : f.data.member ? 3 : 1;
-      api.addPoints(pts, f.x, f.y - 10, special ? '#ffd76b' : '#e8f6ff');
+      score(pts, f.x, f.y - 10, special ? '#ffd76b' : '#e8f6ff');
       if (special) api.sfx.bonus();
       api.goalStep(f.data.member ? 2 : 1);
       cheerWatchers(!!special);
       api.sparkle(mitten.x, mitten.y - 30, 8, ['#ffffff', '#d6ecff', '#ffd76b']);
-      if (streak > 0 && streak % 5 === 0) {
-        api.sfx.bell();
-        api.addPoints(3, mitten.x, mitten.y - 70, '#ffb3c1');
-      }
       // the flake tucks itself into the mitten
       f.data.tuck = 0;
       f.data.tx = f.x; f.data.ty = f.y;
@@ -149,7 +160,7 @@ export default {
       // a tapped flake hears you and drifts toward the mitten
       let best = null, bd = 110;
       for (const f of flakes) { const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; best = f; } }
-      if (best) { best.data.called = true; moveMittenTo(best.x); api.sparkle(best.x, best.y, 5, ['#ffffff', '#d6ecff']); }
+      if (best) { best.data.called = true; api.sparkle(best.x, best.y, 5, ['#ffffff', '#d6ecff']); if (!api.goalDone) moveMittenTo(best.x); }
       return true;
     });
     function move(e) {
@@ -214,11 +225,46 @@ export default {
     api.hint(first);
 
     let flakeNo = 0;
-    api.every(() => 1300 - api.progress * 550, () => {
+    api.every(() => lv(1150, [900, 850, 800, 850, 800]), () => {
+      if (flakes.length >= lv(5, [5, 6, 6, 7, 7])) return;
       // every sixth flake carries a relative's face
-      if (flakes.length < 4 + Math.round(api.progress * 3)) spawnFlake(++flakeNo % 6 === 0 ? { member: api.family?.next() } : {});
+      if (++flakeNo % 6 === 0) { spawnFlake({ member: api.family?.next() }); return; }
+      if (ch.level >= 3 && flakeNo % 2 === 0) {
+        // a pair far apart: one on each side of the lane
+        const left = rand(40, api.W * 0.3), right = rand(api.W * 0.7, api.W - 40);
+        spawnFlake({ x: left }); spawnFlake({ x: right });
+        return;
+      }
+      spawnFlake();
     }, 900);
-    api.every(() => rand(8000, 11000), () => spawnFlake({ gold: true, slow: 0.9 }), 7000);
+    api.every(() => rand(8000, 11000) / ch.pick([1, 1, 1.2, 1.4, 1.6]), () => spawnFlake({ gold: true, slow: 0.9 }), 7000);
+
+    // the wind: from 2 stars a gust blows the flakes sideways and turns now and then
+    let wind = 0, windTarget = 0;
+    api.every(() => rand(3500, 5500), () => {
+      if (ch.level < 2) { windTarget = 0; return; }
+      const s = ch.pick([0, 34, 50, 64, 76]);
+      windTarget = (windTarget > 0 ? -1 : windTarget < 0 ? 1 : pick([-1, 1])) * s * rand(0.7, 1);
+      api.sfx.whoosh();
+    }, 3000);
+    const magnet = () => lv(1, [0.4, 0.15, 0, 0, 0]);
+
+    // the skilled bot (tests): head for the flake that lands soonest and can still be reached
+    api.bot = () => {
+      const my = mittenY(), top = my - MW() * 0.45;
+      let best = null, bt = Infinity;
+      for (const f of flakes) {
+        const d = f.data;
+        if (f.y > top) continue;
+        const tt = (top - f.y) / d.vy;
+        const x = d.bx + wind * tt + Math.sin((api.time + tt) * (d.zf || 1.2) + d.ph) * d.amp;
+        const reachT = Math.abs(x - mitten.x) / 500;
+        const worth = (d.gold ? 3 : d.member ? 2 : 1);
+        const score = tt / worth;
+        if (reachT < tt + 0.1 && score < bt) { bt = score; best = { x: Math.max(20, Math.min(api.W - 20, x)), y: my - 140 }; }
+      }
+      return best ? { ...best, wait: 90 } : null;
+    };
 
     api.loop(dt => {
       const t = api.time;
@@ -233,17 +279,22 @@ export default {
       squash = Math.max(0, squash - dt * 4);
       mitten.scale = 1 + Math.sin(squash * Math.PI) * 0.12;
 
+      wind += (windTarget - wind) * Math.min(1, dt * 0.8);
+      const mag = magnet();
       const catchTop = my - mw * 0.45;
       const reach = mw * 0.55;
       for (let i = flakes.length - 1; i >= 0; i--) {
         const f = flakes[i];
         const d = f.data;
         f.y += d.vy * dt;
-        let x = d.bx + Math.sin(t * 1.2 + d.ph) * d.amp;
-        // low flakes near the mitten drift in, called flakes drift in strongly
-        const pull = d.called ? 2.2 : (f.y > api.H * 0.45 && Math.abs(x - mitten.x) < mw * 1.3 ? 1.2 : 0);
+        d.bx += wind * dt;
+        if (d.bx < 30 || d.bx > api.W - 30) d.bx = Math.max(30, Math.min(api.W - 30, d.bx));
+        const wf = d.zf || 1.2;
+        let x = d.bx + Math.sin(t * wf + d.ph) * d.amp;
+        // low flakes near the mitten drift in, called flakes drift in strongly (fades after the goal)
+        const pull = mag * (d.called ? 2.2 : (f.y > api.H * 0.45 && Math.abs(x - mitten.x) < mw * 1.3 ? 1.2 : 0));
         if (pull) d.bx += (mitten.x - x) * pull * dt;
-        x = d.bx + Math.sin(t * 1.2 + d.ph) * d.amp;
+        x = d.bx + Math.sin(t * wf + d.ph) * d.amp;
         f.x = Math.max(20, Math.min(api.W - 20, x));
         f.rot += d.spin * dt;
         if (f.y > catchTop && f.y < my + 10 && Math.abs(f.x - mitten.x) < reach) { caught(f); continue; }

@@ -3,8 +3,16 @@
 // family. Tap to throw a snowball (taps near a snowman aim right at it). A hit
 // plops the snowman over in a puff of snow and the relative who was "inside"
 // pops out giggling. Far snowmen are worth more; big crowned snowmen need
-// three hits.
+// three hits. The skill is AIMING WITH TRAVEL TIME: a snowball takes a moment
+// to fly, longer to the far row.
+// Before the present opens snowmen stand still and every snowball homes in
+// on the snowman nearest the tap. Rising challenge after the goal: the
+// snowball flies exactly where you tapped (no homing), so far, small snowmen
+// need precise taps; from 2 stars snowmen slide side to side (faster and
+// more of them every star), so you must lead them; snowmen melt away sooner.
+// Hits in a row build the combo, a snowball that splats in the snow ends it.
 import { h, rand, pick, clamp } from '../fx.js';
+import { challenge } from '../challenge.js';
 import * as sc from '../scenes.js';
 import { hatEmoji } from '../character.js';
 import { artURL } from '../art.js';
@@ -64,6 +72,7 @@ export default {
   background: 'linear-gradient(180deg, #1d1f4f 0%, #4b3a7a 18%, #a2578c 32%, #f39a6b 41%, #ffd59a 44%)',
   setup(api) {
     const { stage } = api;
+    const chg = challenge(api, { per: 6 });
     stage.append(h('style', {}, CSS));
     sc.stars(stage, 24, 16);
     sc.village(stage, '56%');
@@ -112,7 +121,7 @@ export default {
     }
 
     function spawn({ lane = null, x = null, big = false, still = false, gift = null } = {}) {
-      const max = (api.W > 700 ? 5 : 4) + Math.floor(api.progress * 2.5);
+      const max = (api.W > 700 ? 5 : 4) + (api.goalDone ? chg.pick([1, 1, 2, 2, 3]) : 0);
       if (!gift && men.filter(m => m.data.state !== 'gone').length >= max) return null;
       const li = lane ?? (big ? 1 : pick([0, 1, 1, 2, 2, 2]));
       const L = LANES[li];
@@ -126,11 +135,11 @@ export default {
       const m = api.sprite({ html: snowmanHTML(t, big ? '#ffc93c' : member.color, member.hat, big), size: t, x, y: L.y * api.H - t / 2, z: L.z });
       m.el.style.transformOrigin = '50% 100%';
       m.scale = 0;
-      const moving = !still && api.progress > 0.35 && Math.random() < 0.35;
+      const moving = !still && api.goalDone && Math.random() < chg.pick([0, 0.5, 0.65, 0.8, 0.9]);
       m.data = {
         state: 'rise', lane: li, k: L.k, pts: big ? 5 : L.pts, member, big, hp: big ? 3 : 1, t: 0, ph: rand(0, 6),
-        vx: moving ? pick([-1, 1]) * rand(30, 60) * L.k : 0,
-        life: still || gift || api.progress < 0.3 ? 99 : rand(6, 9),
+        vx: moving ? pick([-1, 1]) * chg.pick([0, 70, 95, 120, 145]) * rand(0.8, 1.2) * (0.6 + 0.4 * L.k) : 0,
+        life: still || gift || !api.goalDone ? 99 : rand(6, 9) * chg.pick([1, 0.9, 0.8, 0.72, 0.65]),
         gift: !!gift,
       };
       if (gift) {
@@ -143,8 +152,15 @@ export default {
 
     // ---------------------------------------------------------- throwing
     const balls = [];
-    let combo = 0, lastHit = -9;
+
     api.onTap((x, y) => {
+      // after the goal the snowball flies exactly where you tapped
+      if (api.goalDone) {
+        // one snowball at a time: make each throw count
+        if (balls.length) { api.sfx.tick(); mitten.scale = 1.1; return true; }
+        throwAt(x, y, null);
+        return true;
+      }
       // aim help: a tap near a snowman goes straight for it
       let best = null, bd = Infinity;
       for (const m of men) {
@@ -160,7 +176,7 @@ export default {
 
     function throwAt(x, y, target) {
       const b = api.sprite({ html: '<div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%, #fff 0 35%, #dfe8f8 70%, #a9b9da);box-shadow:0 3px 6px rgba(40,40,90,.35)"></div>', size: 40, x: api.W / 2, y: api.H - 40, z: 20 });
-      b.data = { fx: api.W / 2, fy: api.H - 40, tx: x, ty: y, target, p: 0, dur: target ? 0.32 + (1 - target.data.k) * 0.25 : 0.38 };
+      b.data = { fx: api.W / 2, fy: api.H - 40, tx: x, ty: y, target, p: 0, dur: target ? 0.32 + (1 - target.data.k) * 0.25 : flight(y) };
       balls.push(b);
       mitten.scale = 1.3; mitten.rot = -0.4;
       api.sfx.whoosh();
@@ -176,9 +192,23 @@ export default {
       }
     }
 
+    // travel time grows with distance: about 0.36 s to the near row, 0.6 s to the far row
+    function flight(y) { return 0.3 + clamp((api.H - y) / api.H, 0, 1) * 0.45; }
+    // what an aimed snowball hits where it lands (after the goal); far snowmen are small targets
+    function struck(x, y) {
+      let best = null, bd = Infinity;
+      for (const m of men) {
+        if (m.data.state !== 'stand' && m.data.state !== 'rise') continue;
+        const v = visual(m);
+        const d = Math.hypot(v.x - x, (v.y - y) * 0.8);
+        const reach = v.r * chg.pick([1, 0.95, 0.9, 0.85, 0.8]) + chg.pick([18, 12, 9, 7, 5]);
+        if (d < reach && d < bd) { bd = d; best = m; }
+      }
+      return best;
+    }
     function land(b) {
       const d = b.data;
-      const m = d.target;
+      const m = d.target || (api.goalDone ? struck(d.tx, d.ty) : null);
       if (m && m.alive && (m.data.state === 'stand' || m.data.state === 'rise')) hit(m);
       else if (d.ty < api.H * 0.43) {
         // thrown at the sky: it sails off over the village
@@ -189,6 +219,7 @@ export default {
         // a soft splat in the snow
         puff(d.tx, d.ty, 6, 0.6);
         api.sfx.soft();
+        chg.miss();
         const mark = api.sprite({ html: '<div style="width:100%;height:60%;margin-top:20%;border-radius:50%;background:radial-gradient(ellipse, #fff 40%, rgba(255,255,255,0) 72%)"></div>', size: 46, x: d.tx, y: d.ty, z: 1 });
         mark.data = { mark: true, t: 0 };
       }
@@ -203,15 +234,12 @@ export default {
         // the big one shakes and loses a little snow
         m.data.shake = 0.4;
         api.sfx.stamp();
-        api.addPoints(1, v.x, v.y - v.r, '#bfe3ff');
+        chg.hit(1, v.x, v.y - v.r, '#bfe3ff');
         return;
       }
-      combo = api.time - lastHit < 1.4 ? combo + 1 : 0;
-      lastHit = api.time;
       api.sfx.thud(); api.sfx.pop();
       api.after(120, () => api.sfx.chime());
-      const pts = m.data.pts + Math.min(combo, 3);
-      api.addPoints(pts, v.x, v.y - v.r, m.data.big ? '#ffd84d' : null);
+      chg.hit(m.data.pts + (m.data.vx ? 1 : 0), v.x, v.y - v.r, m.data.big ? '#ffd84d' : null);
       if (m.data.big) api.sfx.bonus();
       api.goalStep();
       plop(m, v);
@@ -287,7 +315,23 @@ export default {
     spawn({ lane: 1, still: true });
     let bigNext = 12;
 
-    api.every(() => 1500 - api.progress * 700, () => {
+    // the skilled bot (tests): lead the snowman by the snowball's flight time
+    api.bot = () => {
+      if (api.goalDone && balls.length) return null;
+      let best = null, bs = -Infinity;
+      for (const m of men) {
+        if (m.data.state !== 'stand') continue;
+        const v = visual(m);
+        const tt = flight(v.y);
+        let x = v.x + m.data.vx * tt;
+        if (x < api.W * 0.12 || x > api.W * 0.88) continue; // it will turn around: wait for a cleaner shot
+        const s = m.data.pts * (m.data.big ? 1.5 : 1) - Math.abs(m.data.vx) / 200 + (m.data.t < m.data.life - tt - 0.3 ? 0 : -9);
+        if (s > bs) { bs = s; best = { x, y: v.y }; }
+      }
+      return best ? { ...best, wait: 60 } : null;
+    };
+
+    api.every(() => api.goalDone ? chg.pick([1300, 1200, 1100, 1000, 900]) : 1500, () => {
       if (api.time > bigNext && !men.some(m => m.data.big && m.data.state !== 'gone')) {
         bigNext = api.time + rand(10, 14);
         spawn({ big: true });

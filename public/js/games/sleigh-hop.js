@@ -6,7 +6,15 @@
 // toss a present (with their face on it) up into the air, a live cheer floats
 // a present down from the sky, and anyone playing this door right now flies
 // their own little sleigh across the stars.
+// The skill is the JUMP RUNNER's: timing single and double hops.
+// Rising challenge after the goal: the ride speeds up; presents no longer sit
+// low enough to catch just by riding; stars hang in higher tiers that need a
+// well-timed double hop; present chains float in arcs (catch the whole chain
+// for a bonus); and from 2 stars snowdrifts and fallen logs lie on the trail:
+// bumping one only wobbles the sleigh and ends the combo (no points lost),
+// like letting a present slip past.
 import { h, rand, pick } from '../fx.js';
+import { challenge } from '../challenge.js';
 import * as sc from '../scenes.js';
 import { randomCharacter, avatar } from '../character.js';
 import { artURL } from '../art.js';
@@ -22,6 +30,11 @@ export default {
   background: 'linear-gradient(180deg, #0a1236 0%, #1d2a66 38%, #6b4d8f 62%, #f1a98a 78%, #ffd9a8 86%)',
   setup(api) {
     const stage = api.stage;
+    const chg = challenge(api, { per: 9 });
+    // after a slip (a bump, a present let past) the next two catches only find the rhythm again: points, but no climb
+    let recover = 0;
+    const slip = () => { chg.miss(); if (api.goalDone) recover = 2; };
+    const score = (n, x, y, c) => recover > 0 ? (recover--, api.addPoints(n * chg.level, x, y, c)) : chg.hit(n, x, y, c);
     sc.stars(stage, 50, 45);
     sc.moon(stage, '70%', '7%', 64);
 
@@ -76,6 +89,7 @@ export default {
 
     // ---------------------------------------------------------------- presents
     const gifts = [];
+    const presents = gifts;
     function makeGift(wx, y, kind = 'gift', from = null) {
       const big = kind === 'star';
       const size = big ? 62 : kind === 'family' ? 64 : 58;
@@ -98,17 +112,33 @@ export default {
         const wx = nextGiftAt;
         const gy = ground(wx);
         const r = Math.random();
+        const lv = chg.level, after = api.goalDone;
         let lift, kind = 'gift';
-        if (lowStreak < 1 && r < 0.16) { lift = 0; lowStreak++; }   // caught just by riding
-        else if (r < 0.86 || api.progress < 0.08) { lift = rand(120, 175); lowStreak = 0; } // one hop
-        else { lift = rand(250, 300); kind = 'star'; lowStreak = 0; }   // two hops
+        if (!after && lowStreak < 1 && r < 0.16) { lift = 0; lowStreak++; }   // caught just by riding
+        else if (after && r < 0.2) { lift = 0; }   // a present on the snow: stay low to scoop it up
+        else if (r < (after ? chg.pick([0.8, 0.72, 0.66, 0.6, 0.55]) : 0.86) || api.time < 4) { lift = rand(120, 175); lowStreak = 0; } // one hop
+        else { lift = after ? chg.pick([260, 270, 285, 300, 310]) + rand(-10, 10) : rand(250, 300); kind = 'star'; lowStreak = 0; }   // two hops
         makeGift(wx, gy - RIDE * u() - lift * u(), kind);
         // a little run of presents in an arc now and then, a hop catches them all
-        if (kind === 'gift' && lift > 100 && Math.random() < 0.25) {
-          for (let k = 1; k <= 2; k++) makeGift(wx + k * 70 * u(), gy - (RIDE + lift + k * 26) * u(), 'gift');
-          nextGiftAt += 140 * u();
+        if (kind === 'gift' && lift > 100 && Math.random() < (after ? 0.4 : 0.25)) {
+          const n = after ? chg.pick([3, 3, 4, 4, 5]) : 3;
+          const chain = { n, got: 0 };
+          presents[presents.length - 1].data.chain = chain;
+          for (let k = 1; k < n; k++) makeGift(wx + k * 70 * u(), gy - (RIDE + lift + Math.sin(k / (n - 1) * Math.PI) * 50 + k * 8) * u(), 'gift').data.chain = chain;
+          nextGiftAt += (n - 1) * 70 * u();
         }
-        nextGiftAt += rand(300, 420) * u() * (1 - api.progress * 0.2);
+        nextGiftAt += rand(300, 420) * u() * (after ? chg.pick([1, 0.95, 0.9, 0.85, 0.8]) : 1);
+        // snowdrifts and fallen logs on the trail after the goal: bumping one only ends the combo
+        if (after && lv >= 2 && Math.random() < chg.pick([0, 0.35, 0.45, 0.55, 0.65])) {
+          const ox = wx + rand(140, 200) * u();
+          if (ox < nextGiftAt - 60 * u()) makeBump(ox);
+        }
+        // a low pine bough with fairy lights hangs over the trail with a present under it:
+        // stay on the snow to slide under (hopping now ends the combo)
+        else if (after && Math.random() < chg.pick([0.3, 0.32, 0.36, 0.4, 0.45])) {
+          const ox = wx + rand(170, 210) * u();
+          if (ox < nextGiftAt - 120 * u()) { makeBump(ox, true); makeGift(ox, ground(ox) - RIDE * u(), 'gift'); }
+        }
       }
     }
 
@@ -141,12 +171,28 @@ export default {
       }
     }
 
+    // ---------------------------------------------------------------- bumps (after the goal)
+    const bumps = [];
+    function makeBump(wx, arch = false) {
+      const log = Math.random() < 0.5;
+      const html = arch
+        ? '<div style="position:absolute;left:-30px;right:-30px;top:40%;height:16px;border-radius:8px;background:linear-gradient(180deg,#2f7a4a,#1d5a35);box-shadow:0 3px 0 #f4f8ff inset"></div><div style="position:absolute;left:-24px;right:-24px;top:58%;height:8px;background:repeating-linear-gradient(90deg,#ff4d5e 0 6px,transparent 6px 14px,#ffd84d 14px 20px,transparent 20px 28px,#5ab0ff 28px 34px,transparent 34px 42px);border-radius:4px;filter:drop-shadow(0 0 4px #fff)"></div>'
+        : log
+        ? '<div style="position:absolute;left:4px;right:4px;bottom:6px;height:22px;border-radius:11px;background:linear-gradient(180deg,#8a5a2e,#5b3518);box-shadow:inset -6px 0 0 #c89a5e"></div><div style="position:absolute;left:6px;right:10px;bottom:22px;height:10px;border-radius:8px;background:#f4f8ff"></div>'
+        : '<div style="position:absolute;left:0;right:0;bottom:2px;height:34px;border-radius:50% 50% 10px 10px;background:radial-gradient(circle at 40% 30%,#fff,#dbe6f7 70%,#b9c8ec)"></div>';
+      const b = api.sprite({ html, size: 64, x: wx - scroll, y: 0, z: 5 });
+      b.data = { wx, hit: false, arch };
+      bumps.push(b);
+    }
+
     function catchGift(s) {
       s.data.caught = true;
       const k = s.data.kind;
-      if (k === 'star') { api.sfx.bonus(); api.addPoints(5, s.x, s.y, '#ffd84d'); }
-      else if (k === 'family') { api.sfx.bell(); api.addPoints(3, s.x, s.y, '#ff9cc0'); api.float(s.x, s.y - 50, '❤️'); }
-      else { api.sfx.chime(); api.addPoints(1, s.x, s.y); }
+      if (k === 'star') { api.sfx.bonus(); score(5, s.x, s.y, '#ffd84d'); }
+      else if (k === 'family') { api.sfx.bell(); score(3, s.x, s.y, '#ff9cc0'); api.float(s.x, s.y - 50, '❤️'); }
+      else { api.sfx.chime(); score(1, s.x, s.y); }
+      const c = s.data.chain;
+      if (c && ++c.got === c.n) { api.sfx.bell(); api.addPoints(c.n * chg.level, s.x, s.y - 50, '#9be8ff'); api.float(s.x, s.y - 80, '×' + c.n, '#9be8ff'); }
       api.goalStep();
       sleigh.scale = 1.12;
     }
@@ -299,7 +345,7 @@ export default {
 
     // ---------------------------------------------------------------- loop
     api.loop(dt => {
-      speed = (230 + api.progress * 110) * u();
+      speed = 230 * (api.goalDone ? chg.pick([1.15, 1.3, 1.42, 1.54, 1.66]) : 1) * u();
       scroll += speed * dt;
       spawnGifts();
       spawnCottages();
@@ -323,7 +369,8 @@ export default {
 
       // presents
       const cx = sleigh.x + SLEIGH_DX, cy = sleigh.y;
-      const reach = 70 * u();
+      const reach = (api.goalDone ? 58 : 70) * u();
+      const magnet = api.goalDone ? chg.pick([1.2, 0.7, 0.4, 0.2, 0]) : 2.2;
       for (let i = gifts.length - 1; i >= 0; i--) {
         const s = gifts[i], gd = s.data;
         if (gd.caught) {
@@ -348,9 +395,31 @@ export default {
         const dist = Math.hypot(s.x - cx, s.y - cy);
         if (dist < reach + s.size * 0.25 * u()) catchGift(s);
         else if (!d.grounded && dist < reach * 1.6 && s.x > cx - 20) { // gentle magnet
-          gd.baseY += (cy - s.y) * dt * 2.2;
+          gd.baseY += (cy - s.y) * dt * magnet;
         }
+        if (s.x < cx - 90 * u() && !gd.passed) { gd.passed = true; if (api.goalDone && gd.kind !== 'family') chgMiss(); }
         if (s.x < -80) { s.remove(); gifts.splice(i, 1); }
+      }
+
+      // bumps on the trail: hitting one while riding low wobbles the sleigh and ends the combo
+      for (let i = bumps.length - 1; i >= 0; i--) {
+        const b = bumps[i];
+        b.x = b.data.wx - scroll;
+        const rideY = ground(b.data.wx) - RIDE * u();
+        b.y = b.data.arch ? rideY - 78 * u() : ground(b.data.wx) - 22 * u() + 8;
+        b.scale = u();
+        const struck = b.data.arch ? sleigh.y < ground(sleigh.x + scroll) - RIDE * u() - 34 * u() : sleigh.y > ground(sleigh.x + scroll) - RIDE * u() - 30 * u();
+        if (!b.data.hit && Math.abs(b.x - cx) < (b.data.arch ? 60 : 40) * u() && struck) {
+          b.data.hit = true;
+          api.sfx.thud();
+          slip();
+          api.sparkle(b.x, b.y - 10, 8, ['#ffffff', '#dbe6f7']);
+          sleigh.rot = -0.35;
+          if (d.grounded) { d.vy = -260 * u(); d.grounded = false; d.hops = 2; }
+          else if (b.data.arch) d.vy = Math.max(d.vy, 200 * u());
+          b.opacity = 0.6;
+        }
+        if (b.x < -80) { b.remove(); bumps.splice(i, 1); }
       }
 
       // cottages
@@ -386,6 +455,57 @@ export default {
 
       draw(dt);
     });
+
+    let lastMissAt = -9;
+    function chgMiss() { if (api.time - lastMissAt > 0.3) { lastMissAt = api.time; slip(); } }
+
+    // the skilled bot (tests): simulate a hop (and a second hop at the top) and tap when it would catch the next present
+    const G_UP = 1700, G_DOWN = 1150;
+    function sim(vy0, y0, hops, second, targets, until) {
+      // how much this flight would catch
+      let y = y0, vy = vy0, t = 0, got = 0, hh = hops;
+      const left = targets.slice();
+      while (t < until) {
+        const dt = 1 / 60;
+        vy += (vy < 0 ? G_UP : G_DOWN) * u() * dt; y += vy * dt; t += dt;
+        if (second && hh < 2 && vy >= -40) { vy = Math.min(vy, -560 * u()); hh = 2; }
+        const gy = ground(sleigh.x + scroll + speed * t) - RIDE * u();
+        if (y >= gy) break;
+        for (let k = left.length - 1; k >= 0; k--) {
+          const o = left[k];
+          const ox = o.x - speed * t;
+          if (Math.hypot(ox - sleigh.x, o.y - y) < (api.goalDone ? 52 : 66) * u() + o.size * 0.25 * u()) { got += o.w; left.splice(k, 1); }
+        }
+      }
+      return got;
+    }
+    api.bot = () => {
+      const d = sleigh.data;
+      const ahead = presents.filter(s => !s.data.caught && s.x > sleigh.x - 30 && s.x < sleigh.x + speed * 1.4)
+        .map(s => ({ x: s.x, y: s.y, size: s.size, w: s.data.kind === 'star' ? 3 : 1 }));
+      const bump = bumps.find(b => !b.data.hit && !b.data.arch && b.x > sleigh.x && b.x - sleigh.x < speed * 0.3);
+      const arch = bumps.find(b => !b.data.hit && b.data.arch && b.x > sleigh.x - 60 && b.x - sleigh.x < speed * 1.1);
+      const tap = { x: api.W / 2, y: api.H / 2, wait: 30 };
+      if (d.grounded) {
+        if (bump) return tap;
+        if (arch) return null;
+        if (!ahead.length) return null;
+        const nearest = Math.min(...ahead.map(a => a.x)) - sleigh.x;
+        if (nearest > speed * 0.75) return null;
+        const one = sim(-780 * u(), sleigh.y, 1, false, ahead, 1.5);
+        const two = sim(-780 * u(), sleigh.y, 1, true, ahead, 1.8);
+        if (!Math.max(one, two)) return null;
+        d.botTwo = two > one;
+        return tap;
+      }
+      if (d.hops < 2 && d.botTwo && d.vy >= -40) { d.botTwo = false; return tap; }
+      if (d.hops < 2 && ahead.length) {
+        const now = sim(d.vy, sleigh.y, d.hops, false, ahead, 1.2);
+        const hop = sim(Math.min(d.vy, -560 * u()), sleigh.y, 2, false, ahead, 1.2);
+        if (hop > now) return tap;
+      }
+      return null;
+    };
 
     api.onEnd(() => { for (const c of cottages) c.el.remove(); for (const f of fliers.values()) f.el.remove(); });
   },
