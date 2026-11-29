@@ -226,7 +226,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door.eve.played .num { position: relative; top: auto; left: auto; font-size: clamp(40px, 11vw, 64px); }
 .eve-sparkles i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px #fff6c8; }
 /* the sparkles only twinkle on Christmas Eve itself (battery) */
-.door.eve.today .eve-sparkles i { animation: twinkle 2s ease-in-out infinite; }
+/* (one animation for the whole set of sparkles, not one per sparkle) */
+.door.eve.today .eve-sparkles { animation: twinkle 2s ease-in-out infinite; }
+.eve-sparkles { position: absolute; inset: 0; pointer-events: none; }
 .eve-sparkles i:nth-child(1) { left: 8%; top: 20%; } .eve-sparkles i:nth-child(2) { left: 22%; top: 70%; animation-delay: .3s; }
 .eve-sparkles i:nth-child(3) { left: 35%; top: 15%; animation-delay: .6s; } .eve-sparkles i:nth-child(4) { left: 62%; top: 78%; animation-delay: .9s; }
 .eve-sparkles i:nth-child(5) { left: 75%; top: 22%; animation-delay: 1.2s; } .eve-sparkles i:nth-child(6) { left: 88%; top: 60%; animation-delay: 1.5s; }
@@ -614,6 +616,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lang-opt.on { color: var(--cream); border-color: var(--gold); }
 .lang-opt:active { transform: scale(.94); }
 .maker-lang { margin: 0 auto 8px; }
+/* four languages fit on one row of a phone */
+@media (max-width: 440px) { .lang-picker { gap: 4px; } .lang-opt { padding: 5px 8px; font-size: 13px; letter-spacing: 0; } }
 
 /* ---------- playing together: lane, mirrored taps, turns, family jar, watch live ---------- */
 .together-lane { position: absolute; left: 8px; top: 8px; z-index: 30; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
@@ -731,6 +735,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .story.intro .scene .art .icon, .story.ending .scene .art .icon { width: 42px; height: 42px; }
 
 .story.intro p, .story.ending p { font-family: var(--serif); font-size: 19px; font-weight: 500; line-height: 1.45; font-variation-settings: "SOFT" 100; }
+/* a little storybook picture for a few of the best moments (static) */
+.story .vignette { position: relative; height: 104px; margin: 0 0 10px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #dbe5f7 0, #eaf0fb 62%, #f6f9ff 62%, #fff 100%); box-shadow: inset 0 0 0 2px rgba(227, 207, 165, .7); }
+.story .vignette .v-item { position: absolute; display: block; pointer-events: none; }
+.story .vignette .v-item img, .story .vignette .v-item svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.story .vignette .v-item.top::before { content: ""; position: absolute; inset: -60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 110, .75), rgba(255, 214, 110, 0)); }
 /* chapters still to come: a window covered in frost */
 /* chapters still to come: a pane of frosted glass with a drawn snowflake */
 .story.frosted { background: radial-gradient(ellipse 90% 80% at 50% 50%, rgba(214, 226, 250, .35), rgba(240, 246, 255, .62));
@@ -915,3 +925,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* a won door looks tappable */
 .door.opened .won { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ks-box.shaking, .ks-box.open .ks-lid, .ks-box.open .ks-body, .ks-box.open .ks-keep { animation-duration: .01s; } }
+
+/* the next door's countdown: a cream paper tag tied on below the number */
+.door .door-clock { position: absolute; z-index: 3; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px;
+  background: var(--paper, #fdf6e6); color: var(--ink, #2b2350); font: 800 clamp(12px, 3.4vw, 15px)/1.1 var(--sans, Nunito, sans-serif);
+  font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: .02em;
+  box-shadow: 0 0 0 2px rgba(227, 207, 165, .9), 0 2px 0 rgba(30, 40, 80, .25); pointer-events: none; }
+.door.counting .num { margin-bottom: 30%; }
+.door.counting.shape-house .num { margin-top: 0; margin-bottom: 26%; }
+.door.mid-door .door-clock, .stop.mid .door .door-clock { font-size: clamp(15px, 4.4vw, 20px); bottom: 20%; }

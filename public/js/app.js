@@ -11,6 +11,7 @@ import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js';
 import * as story from './story.js';
+import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
 import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { artFor, artURL } from './art.js';
@@ -132,7 +133,7 @@ function snowTrail(today) {
     // I am standing by today's door
     if (day === here && me) spot.append(h('span', { class: 'walker' }, avatar(me, 40)));
     const chapter = open
-      ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop])
+      ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop], '', day)
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
           h('div', { class: 'scene' }, icon('flake')),
           h('p', {}, t('storyLater', { n: day })));
@@ -178,7 +179,7 @@ function trailParty(day) {
 }
 
 /** One chapter: the friends and a picture, very short lines, and a button that reads it aloud. */
-function storyCard(part, scene, extra = '') {
+function storyCard(part, scene, extra = '', day = 0) {
   const lines = story.lines(part);
   const read = h('button', { class: 'read-aloud', 'aria-label': t('readAloud'), onclick: e => { e.stopPropagation(); readAloud(lines.join(' ')); } }, icon('speak'));
   // the friends are drawn; the day's picture sits in a little round frame
@@ -190,7 +191,8 @@ function storyCard(part, scene, extra = '') {
     return p;
   };
   const card = h('div', { class: 'story ' + extra },
-    h('div', { class: 'scene' }, ...scene.map(pic)),
+    // a few of the best moments get a little storybook picture instead of the row of friends
+    vignette(day) || h('div', { class: 'scene' }, ...scene.map(pic)),
     // a little rhyme: one line of the verse per line
     h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))),
     'speechSynthesis' in window ? read : null);
@@ -296,6 +298,29 @@ function drawTrail(trail) {
     });
     trailRO.observe(trail);
   }
+}
+
+/** A little paper tag on the next door: days and hours while it is far off,
+ *  then h:mm:ss. Ticks once a second only while the door is on screen. */
+let doorClockIO = null, doorClockTimer = 0;
+function doorClock(el, next) {
+  const tag = h('span', { class: 'door-clock', 'aria-live': 'off' });
+  el.append(tag);
+  el.classList.add('counting');
+  const draw = () => {
+    const ms = next.at - store.now();
+    if (ms <= 0) { stop(); loadGames([next.day]).then(() => refreshCalendar()); refreshCalendar(); return; }
+    const sec = Math.floor(ms / 1000);
+    const d = Math.floor(sec / 86400), hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60, ss = sec % 60;
+    tag.textContent = d >= 1 ? `${d}d ${hh}h` : `${Math.floor(sec / 3600)}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  };
+  const stop = () => { clearInterval(doorClockTimer); doorClockTimer = 0; };
+  const start = () => { stop(); draw(); doorClockTimer = setInterval(() => (el.isConnected ? draw() : (stop(), doorClockIO?.disconnect())), 1000); };
+  draw();
+  doorClockIO?.disconnect();
+  if (!('IntersectionObserver' in window)) { start(); return; }
+  doorClockIO = new IntersectionObserver(es => { for (const e of es) (e.isIntersecting ? start() : stop()); });
+  doorClockIO.observe(el);
 }
 
 /** A small paper sign, "Next door 9 · 2:14:05": time until the next door opens (18:00 CET). Redraws the calendar when it opens. */
@@ -412,6 +437,9 @@ function door(day, today) {
     }
   } else if (!unlocked) {
     el.append(h('span', { class: 'keyhole', 'aria-hidden': 'true' }));
+    // the next door to open counts down to its 18:00 CET opening
+    const next = store.nextDoor();
+    if (next && next.day === day) doorClock(el, next);
   }
   // faces of family members who already opened this door
   const meId = store.player()?.id;

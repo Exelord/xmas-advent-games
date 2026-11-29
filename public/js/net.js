@@ -3,6 +3,7 @@
 // the calendar still works on this device alone.
 
 import * as store from './store.js';
+import { lang } from './i18n.js';
 import { isPreview } from './preview.js';
 import * as profiles from './profiles.js';
 
@@ -75,6 +76,7 @@ export function inviteLink(code = fam.code) {
   u.search = '';
   u.hash = '';
   u.searchParams.set('family', code);
+  u.searchParams.set('lang', lang()); // the link preview speaks the inviter's language
   return u.toString();
 }
 
