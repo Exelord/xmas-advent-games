@@ -419,6 +419,7 @@ export default {
     }
 
     let prev = at(pos);
+    let fadeT = 0;
     api.loop(dt => {
       const sp = speed();
       pos += sp * dt;
@@ -426,11 +427,15 @@ export default {
       spinStep(skater, dt);
       for (const f of friends) spinStep(f.s, dt);
 
-      // the ice remembers where you skated
-      g.globalCompositeOperation = 'destination-out';
-      g.fillStyle = `rgba(0,0,0,${dt * 0.12})`;
-      g.fillRect(0, 0, api.W, api.H);
-      g.globalCompositeOperation = 'source-over';
+      // the ice remembers where you skated (fading slowly, a little every half second)
+      fadeT += dt;
+      if (fadeT > 0.5) {
+        fadeT = 0;
+        g.globalCompositeOperation = 'destination-out';
+        g.fillStyle = 'rgba(0,0,0,.06)';
+        g.fillRect(0, 0, api.W, api.H);
+        g.globalCompositeOperation = 'source-over';
+      }
       const p = at(pos);
       if (Math.hypot(p.x - prev.x, p.y - prev.y) < 40) {
         g.strokeStyle = 'rgba(255,255,255,.55)';
