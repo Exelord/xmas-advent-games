@@ -1,12 +1,18 @@
-// Day 11: Star Map. A snowy hilltop on a clear Christmas night. One star in
-// the sky pulses; tap it and a golden thread joins it to the last one. Join
-// them all and a picture appears in the sky (a star, a tree, a bell...), then
-// it floats up to join the other constellations. Missed taps send stardust to
-// the waiting star, so even the smallest stargazer always finishes a picture.
-// Shooting stars are a bonus.
+// Day 11: Star Map. Connect the dots in order. A snowy hilltop on a clear
+// Christmas night. One star in the sky pulses; tap it and a golden thread
+// joins it to the last one. Join them all and a picture appears in the sky (a
+// star, a tree, a bell...), then it floats up to join the other
+// constellations. Missed taps send stardust to the waiting star, so even the
+// smallest stargazer always finishes a picture.
+// Rising challenge (after the present): the pulsing hint goes away (first a
+// faint glow and order numbers, then numbers only, no dotted outline), the
+// pictures get bigger (more stars to join), the waiting stars twinkle out if
+// you dawdle (the combo starts again), and shooting stars become bonuses that
+// join the next stars for you. Tapping a wrong star ends the combo.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artHTML } from '../art.js';
+import { challenge } from '../challenge.js';
 
 // Pictures, as points in a 0..1 box, joined in order. `closed` joins the last
 // point back to the first; `extra` lines appear when the picture is finished.
@@ -31,7 +37,21 @@ const STAR_HTML = `<div style="position:relative;width:100%;height:100%">
   <div style="position:absolute;inset:-10%;border-radius:50%;border:3px solid rgba(255,220,130,.9);opacity:0"></div>
   <div style="position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle, rgba(255,250,220,1) 0 10%, rgba(255,214,120,.55) 30%, transparent 68%)"></div>
   <div style="position:absolute;inset:16%;background:#fffbe6;clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)"></div>
+  <div class="sm-num" style="position:absolute;left:62%;top:58%;font:700 22px/1 system-ui,sans-serif;color:#cfe0ff;text-shadow:0 1px 3px #000;display:none"></div>
 </div>`;
+
+// bigger pictures at higher levels: an extra star in the middle of each long edge
+function densify(pts, closed, minLen) {
+  const out = [];
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    out.push(pts[i]);
+    if (i === n - 1 && !closed) break;
+    const a = pts[i], b = pts[(i + 1) % n];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= minLen) out.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  }
+  return out;
+}
 
 export default {
   title: 'Star Map',
@@ -42,6 +62,8 @@ export default {
   background: 'linear-gradient(180deg, #03061a 0%, #0b1440 45%, #1d2f6b 80%, #2c4583 100%)',
   setup(api) {
     const { stage } = api;
+    const ch = challenge(api, { per: 8 });
+    const hard = () => api.goalDone && ch.level >= 2;
     const layer = (style, html = '') => {
       const el = h('div', { html, style: { position: 'absolute', pointerEvents: 'none', zIndex: 0, ...style } });
       stage.append(el);
@@ -126,12 +148,17 @@ export default {
     }
 
     function newShape() {
-      const def = shapeNo < SHAPES.length ? SHAPES[shapeNo] : pick(SHAPES.slice(1));
+      const base = shapeNo < SHAPES.length ? SHAPES[shapeNo] : pick(SHAPES.slice(1));
       shapeNo++;
+      // bigger pictures at the higher levels
+      const minLen = api.goalDone ? ch.pick([9, 9, 0.5, 0.36, 0.26]) : 9;
+      const def = { ...base, pts: densify(base.pts, base.closed, minLen) };
+      const numbers = hard();
+      const showGuide = !api.goalDone || ch.level < 3;
       layout();
       const wrap = h('div', { style: { position: 'absolute', zIndex: 1, pointerEvents: 'none', transition: 'left 1s ease-in-out, top 1s ease-in-out, width 1s ease-in-out, height 1s ease-in-out, opacity .6s', filter: 'drop-shadow(0 0 5px #ffd76a)' } });
       const svg = svgEl('svg', { viewBox: '0 0 100 100', width: '100%', height: '100%', overflow: 'visible' });
-      const guide = svgEl('g', { opacity: shapeNo <= 2 ? 0.22 : 0.12 });
+      const guide = svgEl('g', { opacity: showGuide ? (shapeNo <= 2 ? 0.22 : 0.12) : 0 });
       const n = def.pts.length;
       for (let i = 0; i < n - (def.closed ? 0 : 1); i++) {
         line(guide, def.pts[i], def.pts[(i + 1) % n], { stroke: '#cfe0ff', 'stroke-width': 2, 'stroke-dasharray': '2 7' });
@@ -140,11 +167,12 @@ export default {
       wrap.append(svg);
       stage.append(wrap);
       place(wrap, box);
-      shape = { def, wrap, svg, guide, stars: [], k: 0, assisted: false, flying: false };
+      shape = { def, wrap, svg, guide, stars: [], k: 0, assisted: false, flying: false, hard: numbers, waitFrom: 0 };
       api.sfx.resetChime();
       def.pts.forEach((p, i) => {
         const st = api.sprite({ html: STAR_HTML, size: 84, r: 46, x: box.x + p[0] * box.s, y: box.y + p[1] * box.s, z: 4 });
-        st.data = { p, state: 'pending', born: api.time + i * 0.07, bump: 0, tw: rand(0, 6) };
+        st.data = { p, i, state: 'pending', born: api.time + i * 0.07, bump: 0, tw: rand(0, 6) };
+        if (numbers) { const num = st.el.querySelector('.sm-num'); num.textContent = i + 1; num.style.display = ''; }
         st.scale = 0;
         shape.stars.push(st);
       });
@@ -159,17 +187,22 @@ export default {
       const st = shape.stars[shape.k];
       st.data.state = 'next';
       st.tap = () => connect(true);
+      shape.waitFrom = api.time;
     }
+    // how long the waiting stars stay lit before they twinkle out
+    const patience = () => ch.pick([99, 5, 4, 3.3, 2.7]);
 
     function connect(byTap) {
       if (busy || !shape) return;
       const st = shape.stars[shape.k];
       st.tap = null;
       st.data.state = 'done';
+      const num = st.el.querySelector('.sm-num');
+      if (num) num.style.display = 'none';
       st.data.bump = 1;
       dust = 0;
       api.sfx.chime();
-      if (byTap) api.addPoints(1, st.x, st.y, '#ffe7a3');
+      if (byTap) ch.hit(1, st.x, st.y, '#ffe7a3');
       else { shape.assisted = true; api.sparkle(st.x, st.y, 8); }
       if (shape.k > 0) drawLine(shape.def.pts[shape.k - 1], shape.def.pts[shape.k]);
       shape.k++;
@@ -185,7 +218,8 @@ export default {
         api.goalStep();
         api.sfx.bonus();
         const cx = box.x + box.s / 2, cy = box.y + box.s / 2;
-        api.addPoints(cur.assisted ? 5 : 8, cx, cy - box.s * 0.1, '#ffd84d');
+        if (cur.assisted) api.addPoints(5, cx, cy - box.s * 0.1, '#ffd84d');
+        else ch.hit(Math.max(4, Math.round(cur.stars.length / 1.5)), cx, cy - box.s * 0.1, '#ffd84d');
         cur.guide.remove();
         for (const ex of cur.def.extra || []) line(cur.svg, ex[0], ex[1]);
         for (const p of cur.def.pts) cur.svg.append(svgEl('circle', { cx: p[0] * 100, cy: p[1] * 100, r: 2.4, fill: '#fffbe6' }));
@@ -222,6 +256,8 @@ export default {
       // a tap on a star that isn't next makes it twinkle
       const near = shape.stars.find(s => s.data.state !== 'next' && Math.hypot(s.x - x, s.y - y) < 50);
       if (near) near.data.bump = 1;
+      // after the present a tap on the wrong star (or the empty sky) ends the combo
+      if (api.goalDone) ch.miss();
       api.sfx.tap();
       const m = api.sprite({ emoji: '✨', size: 30, x, y, z: 5 });
       m.data = { fx: x, fy: y, t: 0 };
@@ -247,12 +283,15 @@ export default {
     function catchShooter(s) {
       shooters.splice(shooters.indexOf(s), 1);
       api.sfx.bell();
-      api.addPoints(5, s.x, s.y, '#ffd84d');
+      ch.hit(api.goalDone ? 3 : 5, s.x, s.y, '#ffd84d');
       api.float(s.x, s.y - 40, '🌠');
       api.sparkle(s.x, s.y, 16);
       s.remove();
+      // after the present a shooting star joins the next stars for you
+      const k = api.goalDone ? ch.pick([1, 1, 2, 2, 3]) : 0;
+      for (let i = 0; i < k; i++) api.after(150 + i * 160, () => { if (!busy && shape) connect(true); });
     }
-    api.every(() => rand(5500, 8500), shoot, 7000);
+    api.every(() => (api.goalDone ? rand(4200, 6500) : rand(5500, 8500)), shoot, 7000);
 
     // a cheer from a relative sends a wishing star with their face drifting
     // across the sky; catch it and it joins the waiting star for you
@@ -285,6 +324,17 @@ export default {
 
     newShape();
 
+    // the skilled bot joins the stars in order and catches shooting stars
+    api.bot = () => {
+      const sh = shooters.find(s => s.x > 30 && s.x < api.W - 30);
+      if (sh) return { x: sh.x, y: sh.y, wait: 150 };
+      const w = wishes.find(s => s.x > 30 && s.x < api.W - 30);
+      if (w) return { x: w.x, y: w.y, wait: 150 };
+      if (busy || !shape) return null;
+      const st = shape.stars[shape.k];
+      return st && st.scale > 0.3 ? { x: st.x, y: st.y, wait: 260 } : null;
+    };
+
     api.loop(dt => {
       const t = api.time;
       for (let i = drawing.length - 1; i >= 0; i--) {
@@ -294,6 +344,18 @@ export default {
         d.l.setAttribute('y2', (d.a[1] + (d.b[1] - d.a[1]) * d.t) * 100);
         if (d.t >= 1) drawing.splice(i, 1);
       }
+      // waiting too long on a hard picture: the stars twinkle out; when they
+      // are gone the combo starts again and they shine back
+      let out = 0;
+      if (shape && shape.hard && !busy) {
+        out = Math.max(0, Math.min(1, (t - shape.waitFrom) / patience() * 1.25 - 0.25));
+        if (t - shape.waitFrom > patience()) {
+          shape.waitFrom = t;
+          ch.miss();
+          api.sfx.soft();
+          for (const st of shape.stars) if (st.data.state !== 'done') st.data.bump = 1;
+        }
+      }
       if (shape) {
         for (const st of shape.stars) {
           const d = st.data;
@@ -301,14 +363,18 @@ export default {
           d.bump = Math.max(0, d.bump - dt * 3);
           if (t < d.born) continue;
           let target, op;
-          if (d.state === 'pending') { target = 0.42 + Math.sin(t * 2 + d.tw) * 0.04; op = 0.6; }
-          else if (d.state === 'next') { target = 1 + Math.sin(t * 6) * 0.12 + dust * 0.08; op = 1; }
+          if (d.state === 'pending') { target = 0.42 + Math.sin(t * 2 + d.tw) * 0.04; op = 0.6 * (1 - out * 0.8); }
+          else if (d.state === 'next') {
+            if (!shape.hard) { target = 1 + Math.sin(t * 6) * 0.12 + dust * 0.08; op = 1; }
+            else if (ch.level < 3) { target = 0.56; op = 0.95; } // a faint glow only
+            else { target = 0.44 + Math.sin(t * 2 + d.tw) * 0.04; op = 0.65 * (1 - out * 0.8); } // just like the others
+          }
           else if (d.state === 'done') { target = 0.62 + Math.sin(t * 3 + d.tw) * 0.05; op = 1; }
           else { target = 0; op = 0; }
           st.scale += (target + d.bump * 0.35 - st.scale) * Math.min(1, dt * 10);
           st.opacity += (op - st.opacity) * Math.min(1, dt * 8);
           st.rot = d.state === 'next' ? Math.sin(t * 2) * 0.3 : 0;
-          if (d.state === 'next') {
+          if (d.state === 'next' && !shape.hard) {
             const ph = (t * 1.2) % 1;
             ring.style.opacity = String(1 - ph);
             ring.style.transform = `scale(${0.6 + ph * 1.1})`;

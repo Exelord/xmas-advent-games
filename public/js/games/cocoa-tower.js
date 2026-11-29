@@ -1,15 +1,21 @@
 // Day 18: Cocoa Tower. A big mug of hot cocoa glides back and forth on the
 // kitchen table by the frosty window. A little snow cloud hovers above with a
 // marshmallow: tap anywhere to let it fall. Marshmallows stack into a wobbly
-// tower; at 6 the tower melts into the cocoa with a puff of steam and a bonus.
-// A miss just bounces softly on the table. The mug starts slow and wide so
-// toddlers catch almost every one, then sways faster for grown-ups.
+// tower; when it is tall enough it melts into the cocoa with a puff of steam
+// and a bonus. A miss just bounces softly on the table. The skill is STACKING
+// with timing: drop so the marshmallow lands dead centre on the tower.
+// Before the present opens the mug glides slow and wide and a little magic
+// pulls falling marshmallows onto the tower, so toddlers catch almost all.
+// Rising challenge after the goal: the magic pull fades; the mug sways faster
+// and wider (with a second rhythm in it), the mug gets narrower, and the
+// tower has to grow taller (7, 8, then 9) before it melts. Only a perfect
+// centre drop builds the combo; an off-centre landing or a miss ends it.
 import { h, rand, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artHTML, artURL } from '../art.js';
+import { challenge } from '../challenge.js';
 
 const MALLOW_W = 58, MALLOW_H = 40;
-const MELT_AT = 6;
 
 const MALLOW_HTML = tint => `<div style="position:absolute;left:50%;top:50%;width:${MALLOW_W}px;height:${MALLOW_H}px;transform:translate(-50%,-50%);border-radius:14px / 12px;
   background:linear-gradient(180deg, #ffffff 0 28%, ${tint} 100%);box-shadow:inset 0 -5px 0 rgba(0,0,0,.08), inset 0 5px 0 rgba(255,255,255,.9), 0 3px 4px rgba(0,0,0,.25)"></div>`;
@@ -23,6 +29,8 @@ export default {
   music: 'housetop',
   setup(api) {
     // Cosy kitchen at night: wood wall, frosty window, garland, warm hearth glow.
+    const chg = challenge(api, { per: 5, onLevel: () => layout() });
+    const meltAt = () => api.goalDone ? chg.pick([6, 7, 8, 8, 9]) : 6;
     sc.wood(api.stage, '#5b3a25');
     sc.frostWindow(api.stage, '8%', '14%');
     sc.garland(api.stage);
@@ -41,8 +49,8 @@ export default {
     const tableY = () => api.H * 0.78 + 6;
 
     // The mug (drawn with CSS) and its steam.
-    const mugW = () => clamp(api.W * 0.34, 130, 190);
-    const mugH = () => mugW() * 0.9;
+    const mugW = () => clamp(api.W * 0.34, 130, 190) * chg.pick([1, 0.92, 0.85, 0.78, 0.72]);
+    const mugH = () => clamp(api.W * 0.34, 130, 190) * 0.9;
     const mug = h('div', { style: { position: 'absolute', pointerEvents: 'none', zIndex: 3 } });
     const body = h('div', { style: {
       position: 'absolute', inset: 0, borderRadius: '10px 10px 34% 34% / 10px 10px 22% 22%',
@@ -146,28 +154,33 @@ export default {
       api.goalStep();
       api.sfx.chime();
       api.ripple(s.x, s.y + 10);
+      // only a perfect centre drop keeps the combo going
+      if (perfect) { api.sfx.note(4 + Math.min(5, chg.combo)); api.sparkle(s.x, s.y, 8, ['#ffd84d', '#ffffff']); }
+      else chg.miss();
       if (s.data.star) {
         api.sfx.bonus();
-        api.addPoints(3, s.x, s.y - 30, '#ffd84d');
+        if (perfect) chg.hit(3, s.x, s.y - 30, '#ffd84d'); else api.addPoints(3, s.x, s.y - 30, '#ffd84d');
         api.sparkle(s.x, s.y, 16, ['#ffd84d', '#ffffff']);
         s.remove();
         wobble = Math.max(wobble, 0.4);
         return;
       }
       if (s.data.member) { api.sfx.bonus(); api.float(s.x, s.y - 60, '💖'); }
-      api.addPoints((perfect ? 2 : 1) + (s.data.member ? 3 : 0), s.x, s.y - 30, perfect || s.data.member ? '#ffd84d' : undefined);
+      const base = (perfect ? 2 : 1) + (s.data.member ? 3 : 0);
+      if (perfect) chg.hit(base, s.x, s.y - 30, '#ffd84d');
+      else api.addPoints(base, s.x, s.y - 30, s.data.member ? '#ffd84d' : undefined);
       s.scale = 1;
       s.data.squash = 1;
       tower.push({ s, off: clamp(off, -mugW() * 0.35, mugW() * 0.35) });
       wobble = Math.max(wobble, 0.5);
-      if (tower.length >= MELT_AT && !melting) melt();
+      if (tower.length >= meltAt() && !melting) melt();
     }
 
     function melt() {
       melting = true;
       api.after(350, () => {
         api.sfx.bonus();
-        api.addPoints(5, mugX, stackTop() - 30, '#ffd84d');
+        api.addPoints(tower.length * chg.level, mugX, stackTop() - 30, '#ffd84d');
         api.float(mugX, stackTop() - 70, '💖');
         // marshmallows sink into the cocoa one after another, top first
         const sinking = tower.splice(0).reverse();
@@ -192,10 +205,29 @@ export default {
 
     function miss(s) {
       api.sfx.soft();
+      chg.miss();
       api.ripple(s.x, tableY() + 16);
       s.data.vy = -160; s.data.vx = s.x < mugX ? -60 : 60; s.data.life = 1;
       bouncing.push(s);
     }
+
+    function mugRate() { return api.goalDone ? chg.pick([1.0, 1.3, 1.6, 1.9, 2.2]) : 0.7; }
+    function mugPos(ph) {
+      const amp = api.W * (api.goalDone ? chg.pick([0.2, 0.25, 0.3, 0.33, 0.35]) : 0.1);
+      const wig = api.goalDone ? chg.pick([0, 0.12, 0.2, 0.26, 0.3]) : 0;
+      return api.W / 2 + Math.sin(ph) * amp + Math.sin(ph * 2.3) * amp * wig;
+    }
+
+    // the skilled bot (tests): drop when the marshmallow will land dead centre
+    api.bot = () => {
+      if (!held || melting) return null;
+      const y0 = held.y, yEnd = stackTop() - MALLOW_H / 2;
+      const dist = Math.max(0, yEnd - y0);
+      const tf = (-60 + Math.sqrt(3600 + 2 * 900 * dist)) / 900;
+      const topOff = tower.length ? tower[tower.length - 1].off : 0;
+      const at = mugPos(phase + mugRate() * (tf + 0.05)) + topOff;
+      return Math.abs(at - held.x) < (api.goalDone ? 8 : 30) ? { x: api.W / 2, y: api.H / 2, wait: 120 } : null;
+    };
 
     // first marshmallow waits under the cloud with the hint hand on it
     held = newMallow();
@@ -203,11 +235,10 @@ export default {
 
     api.loop(dt => {
       const t = api.time;
-      // the mug glides back and forth; wider and quicker as the round goes on
-      phase += dt * (0.7 + api.progress * 1.5);
-      const amp = api.W * (0.1 + api.progress * 0.28);
-      const target = api.W / 2 + Math.sin(phase) * amp + Math.sin(phase * 2.3) * amp * 0.15 * api.progress;
-      mugV = (target - mugX) / Math.max(dt, 0.001);
+      // the mug glides back and forth: gentle until the present opens, then quicker and wider each star
+      phase += dt * mugRate();
+      const target = mugPos(phase);
+      mugV = clamp((target - mugX) / Math.max(dt, 0.001), -600, 600);
       mugX = target;
       const w = mugW();
       mug.style.left = mugX - w / 2 + 'px';
@@ -234,11 +265,12 @@ export default {
         s.data.vy += 900 * dt;
         const top = tower.length ? mugX + tower[tower.length - 1].off : mugX;
         const near = Math.abs(s.x - top) < w * 0.75;
-        // a gentle magic pull toward the cocoa, strong at first and fading as the round goes on
-        if (near && s.y > stackTop() - 160) { const d = (top - s.x) * Math.min(1, dt * 4 * (1 - api.progress * 0.8)); s.x += d; s.data.pull += d; }
+        // a gentle magic pull toward the cocoa before the present opens, fading away after
+        const pullK = chg.pick([1, 0.35, 0.15, 0, 0]) * (api.goalDone ? 0.6 : 1);
+        if (near && pullK && s.y > stackTop() - 160) { const d = (top - s.x) * Math.min(1, dt * 4 * pullK); s.x += d; s.data.pull += d; }
         s.y += s.data.vy * dt;
         s.rot += dt * 2;
-        const catchW = Math.max(w * (0.55 - api.progress * 0.2), 50);
+        const catchW = Math.max(w * (api.goalDone ? 0.42 : 0.55), 44);
         if (s.y >= stackTop() - MALLOW_H / 2 && Math.abs(s.x - top) < catchW) {
           falling.splice(i, 1);
           s.rot = 0;

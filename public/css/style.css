@@ -413,6 +413,18 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   transform: translate(-50%, -50%); animation: banner 1.8s ease-out forwards; filter: drop-shadow(0 0 40px rgba(255, 201, 74, .9));
 }
 @keyframes banner { 0% { transform: translate(-50%, -50%) scale(0) rotate(-30deg); } 25% { transform: translate(-50%, -50%) scale(1.2) rotate(8deg); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -120%) scale(.6); } }
+/* rising challenge (challenge.js): level stars + combo under the top bar, level-up banner */
+.ch-pill {
+  position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 40; pointer-events: none;
+  display: flex; gap: 8px; align-items: center; padding: 3px 12px; border-radius: 14px;
+  background: rgba(16, 24, 56, .72); border: 2px solid rgba(255, 216, 77, .45); color: #ffd84d; font-weight: 900; font-size: 15px; letter-spacing: 1px;
+}
+.ch-combo { color: #ffb3c7; font-size: 16px; }
+.ch-banner {
+  position: absolute; left: 50%; top: 32%; z-index: 45; pointer-events: none; color: #ffd84d; font-size: 64px; letter-spacing: 4px; font-weight: 900;
+  text-shadow: 0 3px 0 #a86a00, 0 0 24px rgba(255, 216, 77, .8); white-space: nowrap;
+  transform: translate(-50%, -50%); animation: banner 1.5s ease-out forwards;
+}
 .score-pill { min-width: 96px; justify-content: center; font-size: 22px; height: 52px; }
 .score-pill.bump { animation: bump .25s; }
 @keyframes bump { 50% { transform: scale(1.15); } }

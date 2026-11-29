@@ -5,9 +5,22 @@
 // and bounces back gently. Fill all 12 hooks and the star lights up; the
 // ornaments float off into the sky like lanterns and a new tree is ready.
 // Magic rainbow baubles and family baubles (a relative's face inside the
-// glass) fit on any hook.
+// glass) fit on any hook. The skill is SORTING: deciding where each one goes.
+// Before the present opens, tapping an ornament flies it home by itself (and
+// tapping an empty ghost bauble calls a matching ornament up).
+// Rising challenge after the goal: a golden ring marks the NEXT ornament in
+// the sled and shrinks as its time runs out. Tapping the ornament still
+// flies it home (plain points, for the little ones), but tapping the right
+// tier of the tree yourself sends it there and builds the combo; the wrong
+// tier makes it hop back and ends the combo, as does letting the ring run
+// out (the ornament rolls away). Each star: the ring runs out sooner and
+// ornaments arrive faster; from 3 stars two tiers swap colours now and then
+// (the tree magically repaints, so look again); from 4 stars new trees use
+// look-alike colours (red, coral and pink; blue, indigo and violet...) and
+// you have to read the patterns.
 import { h, rand, pick, shuffle, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
+import { challenge } from '../challenge.js';
 
 // Every colour also has its own pattern, so it can be matched without
 // telling colours apart.
@@ -20,6 +33,12 @@ const PALETTE = [
   { key: 'pink', c: '#ff6fae', pat: 'heart' },
 ];
 const TIERS = [3, 4, 5]; // hooks per tier, top to bottom: 12 in all = the goal
+// look-alike colour families for the higher levels: same family, different pattern
+const LOOK = [
+  [{ key: 'red', c: '#e8343f', pat: 'flake' }, { key: 'coral', c: '#ff6a4a', pat: 'star' }, { key: 'pink', c: '#ff6fae', pat: 'heart' }],
+  [{ key: 'blue', c: '#3d7bf0', pat: 'band' }, { key: 'indigo', c: '#5d5ff2', pat: 'stripes' }, { key: 'purple', c: '#a55cf0', pat: 'dots' }],
+  [{ key: 'green', c: '#22b566', pat: 'stripes' }, { key: 'teal', c: '#17ad9f', pat: 'band' }, { key: 'lime', c: '#8acb2a', pat: 'dots' }],
+];
 
 const CSS = `
 .os-ghost { animation: os-ghost 1.6s ease-in-out infinite; }
@@ -70,6 +89,7 @@ export default {
   background: 'linear-gradient(180deg, #070b26 0%, #15204d 45%, #2d3f78 75%, #4a5d98 100%)',
   setup(api) {
     const { stage } = api;
+    const chg = challenge(api, { per: 8 });
     stage.append(h('style', {}, CSS));
     sc.stars(stage, 50, 55);
     sc.aurora(stage);
@@ -181,7 +201,7 @@ export default {
     // ---------------------------------------------------------- colours
     let treeNo = 0;
     function dressTree(first) {
-      const cols = first ? [PALETTE[0], PALETTE[1], PALETTE[2]] : shuffle(PALETTE).slice(0, 3);
+      const cols = first ? [PALETTE[0], PALETTE[1], PALETTE[2]] : api.goalDone && chg.level >= 4 ? shuffle(pick(LOOK)) : shuffle(PALETTE).slice(0, 3);
       tiers.forEach((t, i) => {
         t.col = cols[i];
         t.full = false;
@@ -235,7 +255,7 @@ export default {
       const needed = cols.filter(c => needs(c) > 0);
       // most new ornaments fit somewhere, and there is always at least one that does
       const placeable = others.some(o => o.data.kind !== 'color' || needs(o.data.col) > 0);
-      if (needed.length && (!placeable || Math.random() < 0.72)) {
+      if (needed.length && (!placeable || Math.random() < (api.goalDone ? 0.9 : 0.72))) {
         // weight by how many hooks are still free
         const bag = [];
         for (const c of needed) for (let i = 0; i < needs(c); i++) bag.push(c);
@@ -275,7 +295,7 @@ export default {
       hook.reserved = true;
       api.sfx.whoosh();
       sledOrns[o.data.slot] = null;
-      api.after(450, () => refill(o.data.slot));
+      api.after(api.goalDone ? chg.pick([450, 380, 320, 270, 230]) : 450, () => refill(o.data.slot));
       Object.assign(o.data, { state: 'fly', hook, fx: o.x, fy: o.y, ft: 0 });
       o.tap = null;
       o.z = 10; o.el.style.zIndex = 10;
@@ -293,18 +313,20 @@ export default {
       placeHung(o, hk);
       o.tap = tapHung;
       api.goalStep();
+      // a tier chosen by the player builds the combo; an ornament that flew home by itself scores plainly
+      const score = (n, col) => o.data.chosen ? chg.hit(n, hk.x, hk.y, col) : api.addPoints(n, hk.x, hk.y, col);
       if (o.data.kind === 'magic') {
         api.sfx.bonus();
-        api.addPoints(5, hk.x, hk.y, '#ffd84d');
+        score(5, '#ffd84d');
       } else if (o.data.kind === 'family') {
         api.sfx.giggle(); api.sfx.chime();
-        api.addPoints(o.data.gift ? 4 : 3, hk.x, hk.y, '#ff8fb1');
+        score(o.data.gift ? 4 : 3, '#ff8fb1');
         api.float(hk.x, hk.y - 40, '❤️');
       } else {
         api.sfx.chime();
         streak = o.data.col.key === lastCol ? streak + 1 : 1;
         lastCol = o.data.col.key;
-        api.addPoints(streak >= 3 ? 2 : 1, hk.x, hk.y, o.data.col.c);
+        score(streak >= 3 && !api.goalDone ? 2 : 1, o.data.col.c);
       }
       const t = tiers.find(tt => tt.hooks.includes(hk));
       if (!t.full && t.hooks.every(x => x.orn)) {
@@ -376,6 +398,7 @@ export default {
     // tapping an empty ghost bauble on the tree calls a matching ornament up.
     api.onTap((x, y) => {
       if (resetting) return false;
+      if (api.goalDone && y <= slotY - S * 0.75) return chooseTier(x, y);
       if (y > slotY - S * 0.75) {
         let best = null, bd = Infinity;
         for (const o of sledOrns) if (o && o.data.state === 'sled' && Math.abs(o.x - x) < bd) { bd = Math.abs(o.x - x); best = o; }
@@ -418,6 +441,92 @@ export default {
     // a relative playing along: a twinkle on the tree where they hung theirs
     api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#ffffff', '#ffd84d']));
 
+    // ---------------------------------------------------------- after the goal: choose the tier
+    const fits = o => o.data.kind !== 'color' || needs(o.data.col) > 0;
+    const roomiest = () => tiers.slice().sort((a, b) => freeHooks(b).length - freeHooks(a).length)[0];
+    let frontOrn = null, frontT = 0, lockUntil = 0;
+    const ringLife = () => chg.pick([7, 5.2, 4.2, 3.4, 2.8]);
+    const ring = api.sprite({ html: '<div style="width:100%;height:100%;border-radius:50%;border:4px solid #ffd84d;box-shadow:0 0 12px #ffd84d, inset 0 0 10px rgba(255,216,77,.6)"></div>', size: 90, x: -200, y: -200, z: 7 });
+    ring.opacity = 0;
+    function pickFront() {
+      return sledOrns.filter(o => o && o.data.state === 'sled' && o.scale > 0.6 && fits(o)).sort((a, b) => a.data.slot - b.data.slot)[0] || null;
+    }
+    function chooseTier(x, y) {
+      // the nearest hook tells which tier the player means
+      let hk = null, bd = Infinity, tier = null;
+      for (const t of tiers) for (const k of t.hooks) { const d = Math.hypot(k.x - x, k.y - y); if (d < bd) { bd = d; hk = k; tier = t; } }
+      if (!hk || bd > HS * 1.7 + 30) return false;
+      const o = frontOrn;
+      if (!o || o.data.state !== 'sled' || api.time < lockUntil) { api.ripple(x, y); api.sfx.tap(); return true; }
+      const ok = o.data.kind === 'color' ? tierOf(o.data.col) === tier : tier === roomiest() || freeHooks(tier).length > 0;
+      const free = freeHooks(tier);
+      if (!ok || !free.length) {
+        // wrong branch: the ornament hops back, the garland shakes
+        o.data.hop = 0.01;
+        api.sfx.soft();
+        tier.garland.classList.remove('nope'); void tier.garland.offsetWidth; tier.garland.classList.add('nope');
+        chg.miss();
+        lockUntil = api.time + 0.8; // the ornament needs a moment to settle before it can go again
+        return true;
+      }
+      const near = free.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      api.hideHint();
+      tapOrn(o, near);
+      if (o.data.state === 'fly') o.data.chosen = true;
+      frontOrn = null;
+      return true;
+    }
+    function rollAway(o) {
+      // the ring ran out: the ornament rolls off the sled and a new one comes
+      api.sfx.soft();
+      api.sparkle(o.x, o.y, 6, ['#ffffff', '#dfe8ff']);
+      chg.miss();
+      sledOrns[o.data.slot] = null;
+      o.tap = null;
+      o.data.state = 'rise';
+      o.data.vx = o.x < api.W / 2 ? -160 : 160; o.data.vy = -40; o.data.st = 0;
+      api.after(300, () => refill(o.data.slot));
+    }
+    // from 3 stars two tiers swap colours now and then: the whole tree repaints
+    function swapTiers() {
+      const [a, b] = shuffle(tiers.slice()).slice(0, 2);
+      [a.col, b.col] = [b.col, a.col];
+      for (const t of [a, b]) {
+        t.garland.style.borderBottomColor = t.col.c;
+        t.garland.style.setProperty('--gc', t.col.c);
+        for (const hk of t.hooks) {
+          hk.ghost.innerHTML = baubleHTML(HS, t.col);
+          const o = hk.orn;
+          if (o && o.data.kind === 'color') { o.data.col = t.col; o.el.innerHTML = baubleHTML(S, t.col); }
+          api.sparkle(hk.x, hk.y, 2, ['#ffffff', t.col.c]);
+        }
+      }
+      for (const s of api.sprites()) {
+        const d = s.data;
+        if (d && d.state === 'fly' && d.kind === 'color' && [a, b].some(t => t.hooks.includes(d.hook))) {
+          const t = [a, b].find(tt => tt.hooks.includes(d.hook));
+          d.col = t.col; s.el.innerHTML = baubleHTML(S, t.col);
+        }
+      }
+      api.sfx.whoosh(); api.sfx.chime();
+      frontOrn = null;
+    }
+    let swapClock = 0;
+
+    // the skilled bot (tests): before the goal tap an ornament that fits; after it, tap the right tier
+    api.bot = () => {
+      if (resetting) return null;
+      if (!api.goalDone) {
+        const o = sledOrns.find(q => q && q.data.state === 'sled' && fits(q));
+        return o ? { x: o.x, y: o.y, wait: 260 } : null;
+      }
+      const o = frontOrn;
+      if (!o || o.data.state !== 'sled' || frontT < 0.35) return null;
+      const t = o.data.kind === 'color' ? tierOf(o.data.col) : roomiest();
+      const hk = t && freeHooks(t)[0];
+      return hk ? { x: hk.x, y: hk.y, wait: 200 } : null;
+    };
+
     // ---------------------------------------------------------- start
     layout();
     dressTree(true);
@@ -431,6 +540,23 @@ export default {
 
     api.loop(dt => {
       star.scale += (1 - star.scale) * Math.min(1, dt * 3);
+      // the golden ring around the next ornament, after the goal
+      if (api.goalDone && !resetting) {
+        if (!frontOrn || frontOrn.data.state !== 'sled' || !frontOrn.alive) { frontOrn = pickFront(); frontT = 0; }
+        if (frontOrn) {
+          frontT += dt;
+          const left = Math.max(0, 1 - frontT / ringLife());
+          ring.x = frontOrn.x; ring.y = frontOrn.y + S * 0.06;
+          ring.size = S * 1.25; ring.el.style.width = ring.el.style.height = S * 1.25 + 'px';
+          ring.scale = 0.55 + 0.6 * left;
+          ring.opacity = 0.35 + 0.65 * left;
+          if (left <= 0) { rollAway(frontOrn); frontOrn = null; }
+        } else ring.opacity = 0;
+        if (chg.level >= 3) {
+          swapClock += dt;
+          if (swapClock > chg.pick([99, 99, 9, 7, 5.5])) { swapClock = 0; swapTiers(); }
+        }
+      } else ring.opacity = 0;
       for (const s of api.sprites()) {
         const d = s.data;
         if (!d || !d.state) continue;

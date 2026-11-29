@@ -6,7 +6,17 @@
 // someone in the family, and that person's face pops up when it scores. A
 // live cheer makes a shiny fish with the cheering relative's face leap out,
 // and relatives playing this door right now skate along the far shore.
+// The skill is LAUNCH TIMING: a slide takes time, so you aim where a fish
+// will be, not where it is.
+// Before the present opens the fish stay put and a tap near a fish slides
+// straight to it. Rising challenge after the goal: fish skitter across the ice
+// (faster every star) and the aim help shrinks, so you have to lead them;
+// from 2 stars whole lines of fish skate past together (one slide through the
+// line scoops them all for a big combo); from 4 stars fish slip under the
+// thin ice for a moment (only a ripple shows) and keep moving. A slide that
+// scoops nothing ends the combo.
 import { h, rand, pick, clamp } from '../fx.js';
+import { challenge } from '../challenge.js';
 import * as sc from '../scenes.js';
 import { randomCharacter, avatar } from '../character.js';
 import { artURL } from '../art.js';
@@ -20,6 +30,11 @@ export default {
   background: 'linear-gradient(180deg, #06102e 0%, #0f2350 30%, #23467a 42%, #a9d4f0 43%, #dff1fc 70%, #c7e4f7 100%)',
   setup(api) {
     const stage = api.stage;
+    const chg = challenge(api, { per: 8 });
+    // after an empty slide the next catch only finds the rhythm again: points, but no climb
+    let recover = 0;
+    const slip = () => { chg.miss(); if (api.goalDone) recover = 1; };
+    const score = (n, x, y, c) => recover > 0 ? (recover--, api.addPoints(n * chg.level, x, y, c)) : chg.hit(n, x, y, c);
     sc.stars(stage, 45, 34);
     sc.aurora(stage);
     // a second, greener aurora ribbon for this lake
@@ -161,12 +176,13 @@ export default {
 
     // ---------------------------------------------------------------- fish
     const fish = [];
-    function spawnFish(first = false, from = null) {
-      if (!from && fish.filter(f => !f.data.gone).length >= (api.progress < 0.3 ? 3 : 5)) return null;
+    function spawnFish(first = false, from = null, at = null) {
+      if (!from && !at && fish.filter(f => !f.data.gone).length >= (api.goalDone ? chg.pick([4, 5, 5, 6, 6]) : 3)) return null;
       const gold = from || (!first && Math.random() < 0.1);
       const L = launch();
       let x, y, tries = 0;
-      do {
+      if (at) ({ x, y } = at);
+      else do {
         x = rand(50, api.W - 50);
         y = first ? horizon() + (api.H - horizon()) * 0.42 : rand(horizon() + 40, api.H - 150 * u());
         tries++;
@@ -179,10 +195,27 @@ export default {
         f.el.style.filter = 'drop-shadow(0 0 14px #ff9cc0) drop-shadow(0 0 4px #fff)';
         const fc = face(from, 32); Object.assign(fc.style, { position: 'absolute', left: '50%', top: '-22px', marginLeft: '-16px' }); f.el.append(fc);
       }
-      f.data = { hole, gold, homeY: y, t: 0, from, life: first ? 99 : from ? 7 : rand(4.5, 6) - api.progress * 1.6, gone: false, dir: Math.random() < 0.5 ? -1 : 1 };
+      const dir = at ? at.dir : Math.random() < 0.5 ? -1 : 1;
+      // after the goal the fish skitter across the ice; from 4 stars they dip under it now and then
+      const vx = at ? at.vx : api.goalDone && !first ? dir * chg.pick([45, 60, 80, 100, 120]) * rand(0.8, 1.2) * u() : 0;
+      f.data = { hole, gold, homeY: y, t: 0, from, life: first ? 99 : from ? 7 : (api.goalDone ? rand(5.5, 7) : rand(4.5, 6)), gone: false, dir, vx, hide: chg.level >= 4 && !from ? rand(1.4, 2.6) : 0 };
       fish.push(f);
       api.sfx.pop();
       return f;
+    }
+    // from 2 stars: a line of fish skating past together, lined up on a ray from the igloo
+    function spawnLine() {
+      const L = launch();
+      const n = chg.pick([1, 3, 3, 4, 4]);
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const vx = dir * chg.pick([45, 50, 65, 80, 95]) * u();
+      const ang = -Math.PI / 2 + rand(-0.7, 0.7);
+      const d0 = 150 * u(), step = Math.min(85 * u(), ((L.y - horizon() - 40) - d0) / Math.max(1, n - 1));
+      for (let k = 0; k < n; k++) {
+        const d = d0 + k * step;
+        const x = clamp(L.x + Math.cos(ang) * d, 50, api.W - 50), y = Math.max(horizon() + 40, L.y + Math.sin(ang) * d);
+        spawnFish(false, null, { x, y, dir, vx });
+      }
     }
 
     function removeFish(f) {
@@ -194,8 +227,8 @@ export default {
     const sliders = [];
     const caughtFish = [];
     function slideTo(tx, ty) {
-      // forgiving aim: a tap near a fish goes straight for it
-      let best = null, bd = 95 * u();
+      // forgiving aim: a tap near a fish goes straight for it (only very near, after the goal)
+      let best = null, bd = chg.pick([95, 50, 40, 30, 26]) * u();
       for (const f of fish) {
         if (f.data.gone || f.data.caught) continue;
         const d = Math.hypot(f.x - tx, f.y - ty);
@@ -212,24 +245,33 @@ export default {
       p.data = { ...p.data, sx: L.x, sy: L.y, ex: tx + (dx / dist) * over, ey: ty + (dy / dist) * over, t: 0, dur: 0.35 + (dist + over) / (900 * u()), angle: Math.atan2(dy, dx), caught: 0, phase: 'slide', last: { x: L.x, y: L.y } };
       p.x = L.x; p.y = L.y;
       p.el.style.zIndex = 6;
+      p.data.caught = 0;
       sliders.push(p);
       api.sfx.whoosh();
     }
 
-    api.onTap((x, y) => { slideTo(x, y); return true; });
+    // after the goal the next penguin needs a moment to waddle up to the start: make each slide count
+    let readyAt = 0;
+    api.onTap((x, y) => {
+      if (api.goalDone && api.time < readyAt) { api.sfx.tick(); waiting[0].scale *= 1.1; return true; }
+      readyAt = api.time + chg.pick([0.75, 0.8, 0.85, 0.9, 0.9]);
+      slideTo(x, y);
+      return true;
+    });
 
     function scoop(p, f) {
       f.data.caught = true;
       f.data.by = p;
+      f.opacity = 1;
       removeFish(f);
       caughtFish.push(f);
       p.data.caught++;
-      if (f.data.from) { api.sfx.bonus(); api.addPoints(3, f.x, f.y, '#ff9cc0'); api.float(f.x, f.y - 50, '❤️'); }
-      else if (f.data.gold) { api.sfx.bonus(); api.addPoints(5, f.x, f.y, '#ffd84d'); }
-      else { api.sfx.chime(); api.addPoints(1, f.x, f.y); }
+      if (f.data.from) { api.sfx.bonus(); score(3, f.x, f.y, '#ff9cc0'); api.float(f.x, f.y - 50, '❤️'); }
+      else if (f.data.gold) { api.sfx.bonus(); score(5, f.x, f.y, '#ffd84d'); }
+      else { api.sfx.chime(); score(f.data.vx ? 2 : 1, f.x, f.y); }
       if (p.data.caught >= 2) {
         api.sfx.bell();
-        api.addPoints(p.data.caught - 1, f.x, f.y - 40, '#9be8ff');
+        api.addPoints((p.data.caught - 1) * chg.level, f.x, f.y - 40, '#9be8ff');
         api.float(f.x, f.y - 70, '×' + p.data.caught, '#9be8ff');
       }
       api.goalStep();
@@ -271,7 +313,38 @@ export default {
     // first fish, with the hand hint
     const first = spawnFish(true);
     api.hint(first);
-    api.every(() => 1500 - api.progress * 600, () => spawnFish(), 900);
+    let spawnNo = 0;
+    api.every(() => api.goalDone ? chg.pick([1300, 1300, 1200, 1100, 1000]) : 1500, () => {
+      if (api.goalDone && chg.level >= 2 && ++spawnNo % 3 === 0 && fish.length < chg.pick([4, 5, 5, 6, 6])) spawnLine();
+      else spawnFish();
+    }, 900);
+
+    // the skilled bot (tests): lead a moving fish so the penguin arrives with it
+    function slideTime(dist) {
+      const over = 40 * u(), dur = 0.35 + (dist + over) / (900 * u());
+      const e = dist / (dist + over);
+      return (1 - Math.cbrt(1 - e)) * dur;
+    }
+    api.bot = () => {
+      if (api.goalDone && api.time < readyAt) return null;
+      const L = launch();
+      let best = null, bs = -Infinity;
+      for (const f of fish) {
+        const d = f.data;
+        if (d.caught || d.gone || d.t < 0.45 || d.t > d.life - 0.6) continue;
+        let px = f.x, py = d.homeY;
+        for (let k = 0; k < 4; k++) { const tt = slideTime(Math.hypot(px - L.x, py - L.y)); px = f.x + d.vx * tt; }
+        if (px < 30 || px > api.W - 30) continue;
+        // prefer fish whose lead line passes other fish too
+        let score = d.gold || d.from ? 3 : 1;
+        for (const o of fish) if (o !== f && !o.data.caught && Math.abs(o.data.vx - d.vx) < 1 && Math.hypot(o.x - f.x, o.y - f.y) < 260) score += 1;
+        score -= Math.hypot(px - L.x, py - L.y) / 600;
+        if (score > bs) { bs = score; best = { x: px, y: py } }
+      }
+      if (!best) return null;
+      // aim a little past the far end of a line
+      return { ...best, wait: 380 };
+    };
 
     // ---------------------------------------------------------------- loop
     api.loop(dt => {
@@ -282,8 +355,19 @@ export default {
         const f = fish[i], d = f.data;
         d.t += dt;
         const s = persp(d.homeY) * u();
-        d.hole.scale = Math.min(s, d.hole.scale + dt * 4);
-        d.hole.x = f.x;
+        if (!d.caught && d.vx && d.t > 0.45 && d.t < d.life) {
+          // skitter across the ice, bouncing off the shores
+          f.x += d.vx * dt;
+          if (f.x < 40 || f.x > api.W - 40) { d.vx = -d.vx; d.dir = -d.dir; f.x = clamp(f.x, 40, api.W - 40); }
+          // dip under the thin ice for a moment (from 4 stars)
+          const hidden = d.hide && (d.t % (d.hide + 0.9)) > d.hide;
+          f.opacity += ((hidden ? 0.08 : 1) - f.opacity) * Math.min(1, dt * 12);
+          if (hidden && Math.random() < dt * 2.5) api.ripple(f.x, f.y + 10);
+        } else if (!d.vx) d.hole.x = f.x;
+        // a moving fish leaves its hole behind and dives through a fresh one wherever it ends up
+        if (d.vx && !d.moved && !d.caught && d.t >= d.life) { d.moved = true; d.hole.x = f.x; d.hole.scale = 0; f.opacity = 1; }
+        if (!d.moved && d.vx && d.t > 0.45) d.hole.scale = Math.max(0, d.hole.scale - dt * 2);
+        else d.hole.scale = Math.min(s, d.hole.scale + dt * 4);
         if (d.caught) continue;
         if (d.t < 0.45) { // leap out of the hole
           const k = d.t / 0.45;
@@ -318,9 +402,9 @@ export default {
           if (Math.random() < dt * 25 * (1 - k)) api.sparkle(p.x, p.y, 2, ['#ffffff', '#bfefff']);
           for (const f of [...fish]) {
             if (f.data.caught || f.data.gone) continue;
-            if (Math.hypot(f.x - p.x, f.y - p.y) < 62 * persp(f.y) * u()) scoop(p, f);
+            if (Math.hypot(f.x - p.x, f.y - p.y) < (api.goalDone ? chg.pick([52, 48, 44, 42, 40]) : 62) * persp(f.y) * u()) scoop(p, f);
           }
-          if (k >= 1) { d.phase = 'happy'; d.t = 0; api.sfx.giggle(); }
+          if (k >= 1) { d.phase = 'happy'; d.t = 0; api.sfx.giggle(); if (!d.caught) slip(); }
         } else if (d.phase === 'happy') {
           d.t += dt;
           p.rot += (0 - p.rot) * Math.min(1, dt * 10);

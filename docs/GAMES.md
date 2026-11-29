@@ -132,6 +132,62 @@ countdown, the family crowd under the stage (they jump when you score and show
 live cheers from relatives), music volume, the result screen, saving and the
 server. Your game only draws and reacts.
 
+## Rising challenge (every game)
+
+The goal must stay reachable for a 2 year old, and the game must still be a
+challenge for teens and grown-ups. Use `public/js/challenge.js`:
+
+```js
+import { challenge } from '../challenge.js';
+const ch = challenge(api, { per: 6, onLevel: lv => { /* add a lane, decoys, a faster tempo... */ } });
+ch.hit(1, x, y);   // instead of api.addPoints for a skilled hit: base × (level + combo bonus)
+ch.miss();         // a slip (missed tap, a target got away): the combo resets, no points lost
+ch.level; ch.speed; ch.pick([lv1, lv2, lv3, lv4, lv5]);
+```
+
+- **Before the goal everything stays at level 1**: big, slow, forgiving. Don't
+  ramp up with `api.progress` before the goal is reached.
+- **After the goal** every `per` skilled hits climbs a level (up to 5) with a
+  ★ banner and a bonus; the game gets faster, adds targets, narrows timing
+  windows, hides hints, brings decoys (never a penalty: they only break the combo).
+- The ★ pill under the top bar shows the level and the combo multiplier.
+- `api.bot = () => ({ x, y, hold, wait })` (optional) tells the play-test bot
+  where a good player would tap now, for games that aren't "tap a sprite".
+
+Check with `node tests/play-bot.cjs <days>` (wrangler dev running): the
+toddler bot (random taps) must reach the goal, the skilled bot should reach ★★★.
+
+## Every day has its own mechanic
+
+No two days play the same way. Keep it like this when changing a game:
+
+| Day | Game | Core mechanic |
+|---|---|---|
+| 1 | Snow Globe | shake the globe and catch drifting stars |
+| 2 | Bauble Pop | pop floating baubles (the one "tap what floats" day) |
+| 3 | Light the Tree | copy the twinkle: repeat the bulbs' sequence (memory, Simon) |
+| 4 | Build a Snowman | hold to roll a snowball, release at the right size |
+| 5 | Feed the Reindeer | pull the carrot: rapid tapping tug |
+| 6 | Present Peek | follow the present: shell game tracking |
+| 7 | Cookie Decorator | copy the card: choose a topping and place it |
+| 8 | Jingle Band | rhythm: tap on the beat |
+| 9 | Elf Peekaboo | whack-a-mole reaction |
+| 10 | Gingerbread House | trace the icing path |
+| 11 | Star Map | connect the dots in order |
+| 12 | Bird Feeder | balance the swinging feeder |
+| 13 | Aurora Painter | free painting sweeps |
+| 14 | Snowflake Catch | move a catcher |
+| 15 | Sleigh Hop | jump runner |
+| 16 | Penguin Slide | launch timing to intercept |
+| 17 | Matching Mittens | memory pairs |
+| 18 | Cocoa Tower | drop and stack |
+| 19 | Ornament Sort | sort by colour |
+| 20 | Snowball Toss | aim and lead moving targets |
+| 21 | Ice Skater | timing on a path |
+| 22 | Toy Workshop | pick the right piece (shape puzzle) |
+| 23 | Chimney Drop | hold to fly: altitude control |
+| 24 | Christmas Eve Flight | finale: light the village, family tree |
+
 ## Look
 
 - Backdrops: `sc.sky`, `sc.stars`, `sc.moon`, `sc.aurora`, `sc.village`,
@@ -200,17 +256,17 @@ Before opening a PR, check that:
 |---|---|---|---|---|
 | 1 | snow-globe.js | Snow Globe | Tap to shake the globe; catch the golden stars in the snow | 8 stars ✅ built |
 | 2 | bauble-pop.js | Bauble Pop | Baubles float up; tap to pop (gold = 5 points) | 15 baubles ✅ built |
-| 3 | light-tree.js | Light the Tree | Tap dark bulbs to light them; they flicker off later | 14 bulbs ✅ built |
-| 4 | snowman.js | Build a Snowman | Each tap adds a piece | 3 snowmen ✅ built |
-| 5 | feed-reindeer.js | Feed the Reindeer | Tap carrots; the reindeer trots over and munches | 10 carrots ✅ built |
-| 6 | present-peek.js | Present Peek | Gifts ride a belt; tap to unwrap a toy (same toy twice = bonus) | 12 gifts ✅ built |
-| 7 | cookie-decorator.js | Cookie Decorator | Pick a topping, tap the cookie; match the card for a bonus | 3 cookies ✅ built |
+| 3 | light-tree.js | Light the Tree | Bulbs twinkle a little tune; tap them in the same order (any dark bulb still lights) | 14 bulbs |
+| 4 | snowman.js | Build a Snowman | Hold to roll a snowball, let go at the dashed size (a quick tap rolls an OK one) | 3 snowmen |
+| 5 | feed-reindeer.js | Feed the Reindeer | Tap fast to tug a carrot out of the snow; the reindeer pulls along and munches | 10 carrots |
+| 6 | present-peek.js | Present Peek | A toy hides in a present, they shuffle; tap the one with the toy | 10 |
+| 7 | cookie-decorator.js | Cookie Decorator | Pick a topping and stamp it where the order card shows | 5 cookies |
 | 8 | jingle-band.js | Jingle Band | Tap the instrument that lights up on the beat; you play Jingle Bells | 15 beats ✅ built |
 | 9 | elf-peekaboo.js | Elf Peekaboo | Elves peek out from behind presents, trees and chimneys; tap them and they giggle | 10 elves |
-| 10 | gingerbread-house.js | Gingerbread House | Candies float by; tap one to stick it on the house | fill the house (12 candies) |
+| 10 | gingerbread-house.js | Gingerbread House | Pipe icing along the dotted line (drag, or tap near the line) | 8 lines |
 | 11 | star-map.js | Star Map | The next star pulses; tap stars in order to draw a tree or bell in the sky | 3 shapes |
-| 12 | bird-feeder.js | Bird Feeder | Tap the feeder to drop seeds; winter birds land and sing (robin is rare, 5 points) | 10 birds |
-| 13 | aurora-painter.js | Aurora Painter | Tap or drag to paint northern-light ribbons through floating sparkles | 25 sparkles |
+| 12 | bird-feeder.js | Bird Feeder | Tap a side to scatter seeds there; keep the swinging feeder level so the birds sing | 18 birds |
+| 13 | aurora-painter.js | Aurora Painter | Tap or drag to paint northern-light ribbons through floating sparkles | 35 sparkles |
 | 14 | snowflake-catch.js | Snowflake Catch | Tap where the mitten should go; missed flakes land softly | 15 flakes |
 | 15 | sleigh-hop.js | Sleigh Hop | Tap to hop the sleigh over soft hills; grab presents mid-air | 10 presents |
 | 16 | penguin-slide.js | Penguin Slide | Tap to send a penguin belly-sliding down the ice to scoop fish | 10 fish |
@@ -219,8 +275,8 @@ Before opening a PR, check that:
 | 19 | ornament-sort.js | Ornament Sort | Tap an ornament; it flies to its colour branch or bounces back gently | 12 ornaments |
 | 20 | snowball-toss.js | Snowball Toss | Tap to throw; wobbly snowmen plop over with a puff | 10 snowmen |
 | 21 | ice-skater.js | Ice Skater | Tap as the skater glides over glowing marks to twirl | 12 twirls |
-| 22 | toy-workshop.js | Toy Workshop | Toys roll along a belt; tap to add the missing wheel or ear | 10 toys |
-| 23 | chimney-drop.js | Chimney Drop | Fly over rooftops; tap to drop gifts, chimneys gently pull them in | 10 gifts |
+| 22 | toy-workshop.js | Toy Workshop | Pick the missing piece from the elf's tray (tapping the toy gets help) | 10 toys |
+| 23 | chimney-drop.js | Chimney Drop | Hold to climb, let go to glide; skim low over chimneys (a tap drops a gift too) | 10 gifts |
 | 24 | christmas-eve-flight.js | Christmas Eve Flight | Santa's flight over the sleeping village: light windows, drop gifts. Ends with the season's family tree | 24 windows |
 
 Goals are suggestions; tune them so a 2 year old gets there.

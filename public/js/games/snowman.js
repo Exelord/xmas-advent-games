@@ -1,19 +1,32 @@
-// Day 4: Build a Snowman. Every tap adds a piece. A finished snowman is worth
-// 10 points and waddles off to make room for the next one.
-import { h, pick } from '../fx.js';
+// Day 4: Build a Snowman: HOLD TO ROLL. On a moonlit village green, press and
+// hold to roll a snowball: it grows while you hold, and letting go stacks it.
+// A dashed outline shows the ideal size of each of the 3 balls (it turns gold
+// while the ball is just right); letting go close to it is a "perfect" (star
+// and bonus). Then three taps add the face, the hat and the scarf, and the
+// finished snowman (a goal step) waddles back into the crowd.
+// Toddlers: a plain quick tap rolls the ball by itself to an OK size and
+// stacks it, so tapping always builds. Watch mode replays only taps, which
+// roll by themselves too.
+// Rising challenge (after the present is open): balls grow faster, the ideal
+// sizes vary from snowman to snowman, the perfect window narrows, and finished
+// snowmen get fancier (twig arms, mittens, a robin on the hat, fairy lights).
+import { h, pick, rand } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artFor, artURL } from '../art.js';
+import { challenge } from '../challenge.js';
 
 const drawnImg = (name, size) => h('img', { src: artURL(name), alt: '', draggable: 'false', style: { width: size + 'px', height: size + 'px', display: 'block' } });
 
 const HATS = ['🎩', '👒', '🧢', '👑', '🎓'];
 const SCARVES = ['#e63946', '#2a9d8f', '#457bf5', '#ff8c42', '#c056e0'];
-const STEPS = 6;
+const STEPS = 6;          // 3 balls, face, hat, scarf
+const BASE = [1.5, 1.12, 0.82];
+const MAX = 1.35;         // a ball can't grow past 1.35 × its ideal size
 
 export default {
   title: 'Build a Snowman',
   icon: '⛄',
-  stars: [20, 60, 120],
+  stars: [30, 150, 450],
   goal: { n: 3, icon: '⛄' },
   music: 'wewish',
   setup(api) {
@@ -26,13 +39,16 @@ export default {
       background: 'linear-gradient(180deg, #ffffff, #dce9f7)', borderRadius: '50% 50% 0 0 / 30% 30% 0 0', pointerEvents: 'none',
     } });
     api.stage.append(ground);
+    const ch = challenge(api, { per: 4 });
 
     let man = null;
     let step = 0;
     let lockUntil = 0;
     let built = 0;
+    let ideals = [], sizes = [], perfects = 0;
 
     function unit() { return Math.min(api.H * 0.2, api.W * 0.32); }
+    const bottomOf = k => sizes.slice(0, k).reduce((a, s) => a + s * 0.8, 0);
 
     function newMan() {
       const u = unit();
@@ -43,6 +59,12 @@ export default {
       man.dataset.u = u;
       api.stage.append(man);
       step = 0;
+      sizes = [];
+      perfects = 0;
+      // the ideal sizes: the classic snowman at first, more varied at higher levels
+      const vary = api.goalDone ? ch.pick([0, 0.08, 0.13, 0.17, 0.2]) : 0;
+      ideals = BASE.map(b => b * u * (1 + rand(-vary, vary)));
+      showOutline();
       // every snowman is built together with a relative, who stands beside it and waves
       helper?.remove();
       const m = api.family?.next();
@@ -58,6 +80,20 @@ export default {
       helper.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-26px) scale(1.1)' }, { transform: 'translateY(0)' }], { duration: 450, easing: 'ease-out' });
     }
 
+    // the dashed outline of the next ball's ideal size
+    let outline = null;
+    function showOutline() {
+      outline?.remove();
+      outline = null;
+      if (step > 2) return;
+      const s = ideals[step];
+      outline = h('div', { style: {
+        position: 'absolute', left: '50%', bottom: bottomOf(step) + 'px', width: s + 'px', height: s + 'px', marginLeft: -s / 2 + 'px',
+        borderRadius: '50%', border: '3px dashed rgba(255,255,255,.75)', boxSizing: 'border-box', background: 'rgba(255,255,255,.08)',
+      } });
+      man.append(outline);
+    }
+
     function ball(size, bottom) {
       return h('div', { style: {
         position: 'absolute', left: '50%', bottom: bottom + 'px', width: size + 'px', height: size + 'px', marginLeft: -size / 2 + 'px',
@@ -66,17 +102,82 @@ export default {
       } });
     }
 
+    // ---- rolling a ball ----
+    // roll = { el, cur, ideal, max, hold (finger still down), auto (rolling by itself to target), target, t, spin }
+    let roll = null;
+    let realDownAt = -1e9;
+    const growRate = ideal => ideal * 0.6 * ch.pick([1, 1.2, 1.4, 1.6, 1.8]);
+    const perfectWin = () => ch.pick([0.12, 0.1, 0.08, 0.065, 0.05]);
+
+    function startRoll(held, helperTarget) {
+      const ideal = ideals[step], max = ideal * MAX;
+      const el = h('div', { style: {
+        position: 'absolute', left: '50%', bottom: bottomOf(step) + 'px', width: max + 'px', height: max + 'px', marginLeft: -max / 2 + 'px',
+        borderRadius: '50%', transformOrigin: '50% 100%', zIndex: 1,
+        background: 'radial-gradient(circle at 35% 30%, #fff 0 40%, #d6e4f5 100%)', boxShadow: 'inset -6px -8px 14px rgba(80,120,170,.25)',
+      } });
+      // a few specks of snow, so you can see it roll
+      const specks = h('div', { style: { position: 'absolute', inset: 0 } });
+      for (const [l, t] of [[22, 30], [64, 24], [40, 66], [72, 60]]) specks.append(h('div', { style: { position: 'absolute', left: l + '%', top: t + '%', width: '7%', height: '7%', borderRadius: '50%', background: 'rgba(120,150,190,.35)' } }));
+      el.append(specks);
+      man.append(el);
+      roll = { el, specks, ideal, max, cur: ideal * 0.35, hold: held, auto: !held, target: helperTarget || ideal * 0.84, helped: !!helperTarget, t: 0, spin: 0, tick: 0 };
+      api.sfx.whoosh();
+      drawRoll();
+    }
+    function drawRoll() {
+      roll.el.style.transform = `scale(${(roll.cur / roll.max).toFixed(4)})`;
+      roll.specks.style.transform = `rotate(${roll.spin.toFixed(1)}deg)`;
+      if (outline) {
+        const good = Math.abs(roll.cur / roll.ideal - 1) <= perfectWin();
+        if (good !== !!outline.dataset.good) {
+          outline.dataset.good = good ? '1' : '';
+          outline.style.borderColor = good ? '#ffd84d' : 'rgba(255,255,255,.75)';
+        }
+      }
+    }
+    function release() {
+      if (!roll || !roll.hold) return;
+      roll.hold = false;
+      // a quick tap: the ball rolls on by itself to an OK size
+      if (roll.t < 0.2) { roll.auto = true; roll.target = Math.max(roll.cur, roll.ideal * 0.84); return; }
+      stack();
+    }
+    function stack() {
+      const r = roll;
+      roll = null;
+      r.el.remove();
+      const size = r.cur, k = step;
+      sizes.push(size);
+      man.append(ball(size, bottomOf(k)));
+      api.sfx.thud();
+      const sr = man.getBoundingClientRect(), st = api.stage.getBoundingClientRect();
+      const x = sr.left - st.left + sr.width / 2, y = sr.bottom - st.top - bottomOf(k) - size / 2;
+      const err = Math.abs(size / r.ideal - 1), win = perfectWin();
+      if (r.helped) { api.sfx.giggle(); api.addPoints(3, x, y, '#ffd84d'); }
+      else if (r.auto) { api.addPoints(1, x, y); if (api.goalDone) ch.miss(); }
+      else if (err <= win) {
+        perfects++;
+        api.sfx.bonus();
+        api.float(x, y - 30, '⭐');
+        api.sparkle(x, y, 14, ['#ffd84d', '#fff']);
+        ch.hit(3, x, y, '#ffd84d');
+      } else if (err <= win * 2.5) { api.sfx.chime(); ch.hit(1, x, y); }
+      else { api.addPoints(1, x, y); ch.miss(); }
+      if (k === 1) { // buttons
+        const u = +man.dataset.u, y2 = bottomOf(1);
+        for (let i = 0; i < 3; i++) man.append(h('div', { style: { position: 'absolute', left: '50%', bottom: y2 + size * (0.25 + i * 0.2) + 'px', width: u * 0.1 + 'px', height: u * 0.1 + 'px', marginLeft: -u * 0.05 + 'px', borderRadius: '50%', background: '#222' } }));
+      }
+      step++;
+      lockUntil = api.time + 0.25;
+      showOutline();
+      helperHop();
+    }
+
     function addPiece(x, y) {
       const u = +man.dataset.u;
-      const b1 = u * 1.5, b2 = u * 1.12, b3 = u * 0.82;
-      const y2 = b1 * 0.8, y3 = y2 + b2 * 0.8;
+      const b3 = sizes[2], y3 = bottomOf(2);
       switch (step) {
-        case 0: man.append(ball(b1, 0)); api.sfx.thud(); break;
-        case 1: man.append(ball(b2, y2)); api.sfx.thud();
-          // buttons
-          for (let i = 0; i < 3; i++) man.append(h('div', { style: { position: 'absolute', left: '50%', bottom: y2 + b2 * (0.25 + i * 0.2) + 'px', width: u * 0.1 + 'px', height: u * 0.1 + 'px', marginLeft: -u * 0.05 + 'px', borderRadius: '50%', background: '#222' } }));
-          break;
-        case 2: man.append(ball(b3, y3)); api.sfx.thud(); break;
         case 3: { // face
           const face = h('div', { style: { position: 'absolute', left: '50%', bottom: y3 + 'px', width: b3 + 'px', height: b3 + 'px', marginLeft: -b3 / 2 + 'px', animation: 'pop .35s cubic-bezier(.2,1.6,.4,1)' } });
           const eye = l => h('div', { style: { position: 'absolute', top: '32%', left: l, width: '13%', height: '13%', borderRadius: '50%', background: '#1a1a1a' } });
@@ -100,17 +201,40 @@ export default {
           break;
         }
       }
+      api.addPoints(1, x, y);
       step++;
       api.sparkle(x, y, 6);
       if (step >= STEPS) finishMan();
     }
 
+    // higher levels: the finished snowman gets fancier
+    function fancy() {
+      const lv = ch.level, u = +man.dataset.u;
+      const b2 = sizes[1], y2 = bottomOf(1), b3 = sizes[2], y3 = bottomOf(2);
+      if (lv >= 2) for (const side of [-1, 1]) {
+        man.append(h('div', { style: { position: 'absolute', left: '50%', bottom: y2 + b2 * 0.55 + 'px', width: u * 0.75 + 'px', height: Math.max(4, u * 0.05) + 'px', marginLeft: (side < 0 ? -b2 / 2 - u * 0.62 : b2 / 2 - u * 0.13) + 'px', background: '#6b4423', borderRadius: '4px', transform: `rotate(${side * -22}deg)`, animation: 'pop .35s' } }));
+        if (lv >= 3) {
+          const m = h('div', { style: { position: 'absolute', left: '50%', bottom: y2 + b2 * 0.55 + u * 0.18 + 'px', marginLeft: (side < 0 ? -b2 / 2 - u * 0.8 : b2 / 2 + u * 0.4) + 'px', animation: 'pop .35s' } }, drawnImg('mitten', u * 0.36));
+          man.append(m);
+        }
+      }
+      if (lv >= 4) man.append(h('div', { style: { position: 'absolute', left: '50%', bottom: y3 + b3 * 1.25 + 'px', marginLeft: b3 * 0.05 + 'px', animation: 'pop .5s' } }, drawnImg('bird', u * 0.34)));
+      if (lv >= 5) for (let i = 0; i < 7; i++) {
+        const a = Math.PI * (0.15 + i * 0.7 / 6), c = ['#ff4d5e', '#ffc94a', '#2fd27a', '#5ab0ff'][i % 4];
+        man.append(h('div', { style: { position: 'absolute', left: '50%', bottom: y2 + b2 * (0.5 + Math.sin(a) * 0.12) + 'px', marginLeft: -Math.cos(a) * b2 * 0.48 - 5 + 'px', width: '10px', height: '12px', borderRadius: '50%', background: c, boxShadow: `0 0 8px 2px ${c}` } }));
+      }
+    }
+
     function finishMan() {
       built++;
+      fancy();
       api.goalStep();
       api.sfx.bonus();
       const r = man.getBoundingClientRect(), s = api.stage.getBoundingClientRect();
-      api.addPoints(10, r.left - s.left + r.width / 2, r.top - s.top + r.height * 0.3, '#ffd84d');
+      const cx = r.left - s.left + r.width / 2, cy = r.top - s.top + r.height * 0.3;
+      api.addPoints(10 * ch.level, cx, cy, '#ffd84d');
+      // all three balls perfect: a golden snowman bonus
+      if (perfects === 3) { api.addPoints(15 * ch.level, cx, cy - 50, '#ffd84d'); api.sparkle(cx, cy, 20, ['#ffd84d', '#fff']); }
       const done = man;
       lockUntil = api.time + 0.9;
       // shrink into the little crowd at the back
@@ -127,32 +251,72 @@ export default {
     }
 
     newMan();
-    api.hint({ x: api.W / 2, y: api.H * 0.6 });
+    api.hint({ x: api.W / 2, y: api.H * 0.72 });
+
+    // a real finger going down (not a replayed tap in watch mode): it may be held
+    const onDown = () => { realDownAt = performance.now(); };
+    const onUp = () => release();
+    addEventListener('pointerdown', onDown, true);
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+    api.onEnd(() => {
+      removeEventListener('pointerdown', onDown, true);
+      removeEventListener('pointerup', onUp);
+      removeEventListener('pointercancel', onUp);
+    });
 
     api.onTap((x, y) => {
-      if (api.time < lockUntil || !man || step >= STEPS) { api.ripple(x, y); return true; }
+      if (api.time < lockUntil || !man || step >= STEPS || roll) { api.ripple(x, y); return true; }
+      if (step < 3) { startRoll(performance.now() - realDownAt < 120); return true; }
       lockUntil = api.time + 0.18;
       addPiece(x, y);
       if (step === STEPS - 1 || step % 2 === 0) helperHop();
       return true;
     });
 
-    // a relative's turn: they add the next piece for you, and the helper beside the snowman becomes them
-    function relativeAddsPiece(m) {
-      if (!man || step >= STEPS || api.time < lockUntil) return;
+    // a relative's turn: they roll the next ball just right, or add the next piece; the helper becomes them
+    function relativeHelps(m) {
+      if (!man || step >= STEPS || roll || api.time < lockUntil) return;
       if (helper && helper.dataset.id !== m.id) {
         helper.replaceChildren(api.family.avatar(m, Math.max(48, unit() * 0.55)));
         helper.dataset.id = m.id;
       }
       helperHop();
+      if (step < 3) { startRoll(false, ideals[step]); return; }
       const r = man.getBoundingClientRect(), s = api.stage.getBoundingClientRect();
       lockUntil = api.time + 0.3;
       addPiece(r.left - s.left + r.width / 2, r.bottom - s.top - r.height * (0.15 + step * 0.12));
       api.sfx.giggle();
     }
-    api.family?.onTurn(relativeAddsPiece);
-    api.family?.onCheer(relativeAddsPiece);
+    api.family?.onTurn(relativeHelps);
+    api.family?.onCheer(relativeHelps);
     // a relative playing along: a snowball puff where they patted the snow
     api.family?.onTap((m, x, y) => api.sparkle(x, y, 8, ['#ffffff', '#dce9f7', m.color]));
+
+    // for the play-test bot: hold just long enough for the ball to reach its outline, tap the decorations
+    api.bot = () => {
+      if (!man || roll || api.time < lockUntil || step >= STEPS) return null;
+      if (step < 3) {
+        const ideal = ideals[step];
+        return { x: api.W / 2, y: api.H * 0.72, hold: Math.round(ideal * 0.65 / growRate(ideal) * 1000), wait: 300 };
+      }
+      return { x: api.W / 2, y: api.H * 0.6, wait: 260 };
+    };
+
+    api.loop(dt => {
+      if (!roll) return;
+      roll.t += dt;
+      if (roll.hold) {
+        roll.cur += growRate(roll.ideal) * dt;
+        if (roll.cur >= roll.max) { roll.cur = roll.max; roll.hold = false; stack(); return; } // too big: it stacks anyway
+      } else if (roll.auto) {
+        roll.cur = Math.min(roll.target, roll.cur + growRate(roll.ideal) * 1.5 * dt);
+        if (roll.cur >= roll.target - 0.01) { drawRoll(); stack(); return; }
+      }
+      roll.spin += dt * 420;
+      roll.tick += dt;
+      if (roll.tick > 0.28) { roll.tick = 0; api.sfx.tick(); }
+      drawRoll();
+    });
   },
 };

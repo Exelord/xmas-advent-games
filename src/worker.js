@@ -17,7 +17,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const DAYS = 24;
-const MAX_POINTS = 1000;
+const MAX_POINTS = 9999; // rising challenge levels (challenge.js) let sharp players go well past 1000
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const FACE_MAX = 16, NAME_MAX = 16;
 

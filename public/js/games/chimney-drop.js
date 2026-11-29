@@ -1,14 +1,23 @@
-// Day 23: Chimney Drop. Santa's sleigh glides over a sleepy snowy town on the
-// night before Christmas Eve. Tap a house and a present arcs down from the
-// sleigh; chimneys gently pull gifts in, and the house wakes up with fairy
-// lights. Some houses belong to the family: their faces pop out of the chimney.
-// A live cheer from a relative sends a golden bauble with their face across the
-// sky (tap it!), and relatives playing this door right now fly alongside.
-// Golden houses are worth 5, and serving every house in a row builds a streak.
-// Every gift fills the goal; only the first gift into each house scores.
+// Day 23: Chimney Drop. Hold to fly. Santa's sleigh flies over a sleepy snowy
+// town on the night before Christmas Eve. Hold anywhere to climb, let go to
+// glide down. Skim low over a chimney and a present drops in by itself: the
+// house wakes up with fairy lights (family houses: their faces pop out of the
+// chimney). Brushing a roof just bumps the sleigh up over it (no present for
+// that house, and the combo starts again). Golden stars twinkle high in the
+// sky: climb to collect them. A quick tap also drops a present, which the
+// nearest chimney pulls in, so little ones deliver every gift by tapping.
+// A live cheer from a relative sends a golden bauble with their face across
+// the sky (fly into it or tap it), and relatives playing this door right now
+// fly alongside.
+// Rising challenge (after the present is open): the sleigh flies faster, the
+// low-pass window over a chimney gets smaller, chimneys grow taller and
+// narrower (2 stars), golden houses need a precise low pass (2 stars), low
+// clouds (3 stars) and swinging bells (4 stars) float between the roofs and
+// the stars; bumping them only breaks the combo.
 import { h, rand, pick, clamp } from '../fx.js';
 import { stars } from '../scenes.js';
 import { artFor, artURL } from '../art.js';
+import { challenge } from '../challenge.js';
 
 // a drawing (art.js) sized like the emoji it replaces, or the emoji itself
 const di = e => { const a = artFor(e); return a ? `<img src="${artURL(a)}" alt="" draggable="false" style="width:1.15em;height:1.15em;display:block">` : e; };
@@ -63,6 +72,7 @@ export default {
     injectCss();
     const stage = api.stage;
     const S = clamp(Math.min(api.W / 400, api.H / 620), 0.85, 1.5);
+    const ch = challenge(api, { per: 6 });
     const groundH = () => api.H * 0.07;
     const groundY = () => api.H - groundH() + 3;
 
@@ -93,7 +103,8 @@ export default {
       size: 60, z: 6, x: api.W * 0.24, y: api.H * 0.15,
     });
     let kick = 0;
-    const sleighHome = () => ({ x: clamp(api.W * 0.24, 118 * S, 280), y: api.H * 0.15 });
+    const sleighX = () => clamp(api.W * 0.3, 128 * S, 320);
+    sleigh.y = api.H * 0.3;
 
     // ---------------------------------------------------------------- houses
     const friends = (api.family?.members || []).slice(0, 8);
@@ -106,15 +117,18 @@ export default {
       houseCount++;
       let kind = 'plain', who = null;
       if (friends.length && houseCount % 4 === 2) { kind = 'family'; who = friends[friendIdx++ % friends.length]; }
-      else if (houseCount > 3 && Math.random() < 0.12) kind = 'gold';
+      else if (api.goalDone && ch.level >= 2 && Math.random() < 0.16) kind = 'gold';
       const w = rand(112, 150) * S;
       const roofH = w * 0.5;
       const wallH = rand(0.15, 0.23) * api.H;
       const roofColor = pick(ROOFS);
       const el = h('div', { style: { position: 'absolute', left: 0, top: 0, width: w + 'px', height: roofH + wallH + 'px', zIndex: 2, pointerEvents: 'none', willChange: 'transform' } });
       if (kind === 'gold') el.style.filter = 'drop-shadow(0 0 14px rgba(255, 210, 90, .7))';
-      // chimney (behind the roof)
-      el.append(h('div', { style: { position: 'absolute', left: w * 0.6 + 'px', top: roofH * 0.06 + 'px', width: w * 0.16 + 'px', height: roofH * 0.62 + 'px', background: 'repeating-linear-gradient(0deg, #8a3b2c 0 7px, #6e2c21 7px 8px)', borderRadius: '2px' } },
+      // chimney (behind the roof): taller and narrower at higher levels
+      const extra = ch.pick([0, 0, 16, 26, 36]) * S;
+      const cw = w * ch.pick([0.16, 0.16, 0.13, 0.115, 0.1]);
+      const cl = w * 0.68 - cw / 2;
+      el.append(h('div', { style: { position: 'absolute', left: cl + 'px', top: roofH * 0.06 - extra + 'px', width: cw + 'px', height: roofH * 0.62 + extra + 'px', background: 'repeating-linear-gradient(0deg, #8a3b2c 0 7px, #6e2c21 7px 8px)', borderRadius: '2px' } },
         h('div', { style: { position: 'absolute', left: '-14%', right: '-14%', top: '-7px', height: '10px', background: '#f4f8ff', borderRadius: '6px', boxShadow: '0 2px 0 rgba(0,0,0,.15)' } })));
       // roof with a thick snow cap
       el.append(h('div', { style: { position: 'absolute', left: -w * 0.07 + 'px', width: w * 1.14 + 'px', top: 0, height: roofH + 'px', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)', background: `linear-gradient(180deg, #f6f9ff 0 52%, #d8e4f6 52% 60%, ${roofColor} 60%)` } }));
@@ -139,7 +153,7 @@ export default {
       el.append(gable);
       stage.append(el);
 
-      const hs = { el, w, roofH, wallH, x, kind, who, wins, gable, served: false, gifts: 0, alive: true };
+      const hs = { el, w, roofH, wallH, x, kind, who, wins, gable, served: false, claimed: false, bumped: false, gifts: 0, alive: true, cl, cw, extra };
       hs.mouth = { alive: true, x: 0, y: 0 };
       place(hs);
       houses.push(hs);
@@ -152,7 +166,22 @@ export default {
       hs.el.style.transform = `translate(${left}px, ${top}px)`;
       hs.top = top;
       hs.mouth.x = left + hs.w * 0.68;
-      hs.mouth.y = top + hs.roofH * 0.06;
+      hs.mouth.y = top + hs.roofH * 0.06 - hs.extra;
+      hs.left = left;
+    }
+
+    /** the top of whatever is under x: a roof slope, a chimney or the snow */
+    function surfaceAt(x) {
+      let y = groundY() - 4, who = null;
+      for (const hs of houses) {
+        const half = hs.w * 0.57;
+        const dx = Math.abs(x - hs.x);
+        if (dx > half) continue;
+        let sy = hs.top + hs.roofH * (dx / half);
+        if (x > hs.left + hs.cl - 3 && x < hs.left + hs.cl + hs.cw + 3) sy = Math.min(sy, hs.mouth.y - 7);
+        if (sy < y) { y = sy; who = hs; }
+      }
+      return { y, who };
     }
 
     function lightUp(hs) {
@@ -194,57 +223,146 @@ export default {
     const flying = [];
     const friendsPopping = [];
     const landed = [];
-    let streak = 0;
     let served = 0;
 
-    function pickHouse(x, y) {
+    // ---------------------------------------------------------------- flying
+    // the sleigh's shape around its centre (s = its drawing's scale)
+    const sk = S * 0.85;
+    const BOTTOM = -4 + 38 * sk;          // runners
+    const DROP_X = -22 - 45 * sk;         // the sack, where presents fall from
+    const FEET = [[-22 - 92 * sk, BOTTOM], [-22 + 4 * sk, BOTTOM], [-22 + 70 * sk, -4 + 17 * sk]];
+    let vy = 0, holding = false, press = null, bumpT = 0;
+    const climb = () => 1150 * Math.sqrt(ch.speed);
+    const grav = () => 560 * Math.sqrt(ch.speed);
+    const maxUp = () => 240 * Math.sqrt(ch.speed);
+    const maxDown = () => 190 * Math.sqrt(ch.speed);
+    // how far above a chimney still counts as a low pass
+    const lowWin = hs => {
+      const w = api.goalDone ? ch.pick([105, 88, 72, 60, 50]) : 125;
+      return (hs.kind === 'gold' ? Math.min(w, 38) : w) * S;
+    };
+
+    // a quick tap drops a present that the nearest chimney pulls in
+    function tapDrop() {
+      api.sfx.whoosh();
+      if (flying.length >= 6) return;
+      const dx = sleigh.x + DROP_X;
       let best = null, bd = Infinity;
       for (const hs of houses) {
-        if (hs.mouth.x < 0 || hs.mouth.x > api.W) continue;
-        const inside = x > hs.x - hs.w / 2 - 20 && x < hs.x + hs.w / 2 + 20 && y > hs.top - 140;
-        const d = Math.abs(hs.mouth.x - x) * (inside ? 0.5 : 1) + (hs.served ? 25 : 0);
+        if (hs.served || hs.claimed || hs.mouth.x < 10 || hs.mouth.x > api.W - 10) continue;
+        const d = Math.abs(hs.mouth.x - dx) + (hs.mouth.x < dx - 40 ? 120 : 0);
         if (d < bd) { bd = d; best = hs; }
       }
-      return bd < 170 * S ? best : null;
+      const size = 44 * S;
+      const g = api.sprite({ emoji: '🎁', size, x: dx, y: sleigh.y + BOTTOM - 10, z: 5 });
+      g.el.style.filter = `hue-rotate(${pick(GIFT_HUES)}deg) drop-shadow(0 3px 4px rgba(0, 0, 0, .45))`;
+      if (best) best.claimed = true;
+      g.data = { t: 0, sx: g.x, sy: g.y, hs: best, skilled: false, tx: dx + 40, ty: groundY() - size * 0.3, spin: rand(-6, 6), T: best ? 0.6 : 0.7 };
+      flying.push(g);
+    }
+    // a low pass over a chimney: the present drops straight in
+    function autoDrop(hs) {
+      hs.claimed = true;
+      const size = 40 * S;
+      const g = api.sprite({ emoji: '🎁', size, x: sleigh.x + DROP_X, y: sleigh.y + BOTTOM - 8, z: 5 });
+      g.el.style.filter = `hue-rotate(${pick(GIFT_HUES)}deg) drop-shadow(0 3px 4px rgba(0, 0, 0, .45))`;
+      g.data = { t: 0, sx: g.x, sy: g.y, hs, skilled: true, spin: rand(-3, 3), T: 0.28 };
+      flying.push(g);
+      api.sfx.sleigh();
+    }
+
+    function bump(hs) {
+      if (hs && !hs.bumped) {
+        hs.bumped = true;
+        api.sfx.thud();
+        api.sparkle(sleigh.x + DROP_X, sleigh.y + BOTTOM, 8, ['#ffffff', '#dfe9ff']);
+        ch.miss();
+      }
+      bumpT = 0.25;
     }
 
     api.onTap((x, y) => {
       if (catchCheer(x, y)) return true;
-      api.sfx.whoosh();
+      // hold to climb; a quick tap (released fast, or a replayed tap) drops a present
+      holding = true;
+      press = { t: api.time, real: false };
       kick = 1;
-      if (flying.length >= 6) { api.ripple(x, y); return true; }
-      const hs = pickHouse(x, y);
-      const size = 44 * S;
-      const g = api.sprite({ emoji: '🎁', size, x: sleigh.x - 30 * S, y: sleigh.y + 10, z: 5 });
-      g.el.style.filter = `hue-rotate(${pick(GIFT_HUES)}deg) drop-shadow(0 3px 4px rgba(0, 0, 0, .45))`;
-      g.data = { t: 0, sx: g.x, sy: g.y, hs, tx: x, ty: Math.max(y, groundY() - size * 0.3), spin: rand(-6, 6), T: hs ? 0.6 : 0.55 };
-      if (!hs) api.ripple(x, y);
-      flying.push(g);
+      api.ripple(x, y);
       return true;
     });
+    const down = () => { if (press && press.t === api.time) press.real = true; };
+    const up = () => {
+      if (!holding) return;
+      holding = false;
+      if (press && api.time - press.t < 0.16) tapDrop();
+      press = null;
+    };
+    api.stage.addEventListener('pointerdown', down);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    api.onEnd(() => {
+      api.stage.removeEventListener('pointerdown', down);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+    });
 
-    function deliver(hs, g) {
-      hs.gifts++;
-      // the first gift into a house scores; extra gifts still fill the goal
-      let pts = 0;
-      let color;
-      if (!hs.served) {
-        pts = 1;
-        hs.served = true;
-        served++;
-        streak++;
-        lightUp(hs);
-        if (streak >= 2) pts += Math.min(streak - 1, 4);
-        if (hs.kind === 'family') { pts += 3; popFriend(hs); }
-        if (hs.kind === 'gold') { pts += 5; color = '#ffd84d'; api.sfx.bonus(); api.sparkle(hs.mouth.x, hs.mouth.y, 16, ['#ffd84d', '#fff6c2', '#ffffff']); }
-        if (streak > 0 && streak % 5 === 0) api.sfx.sleigh();
+    // golden stars high in the sky
+    const skyStars = [];
+    function spawnStar() {
+      const size = 40 * S;
+      const st = api.sprite({ html: di('⭐'), size, x: api.W + size, y: rand(api.H * 0.12, api.H * 0.36), z: 4 });
+      st.el.style.fontSize = size * 0.85 + 'px';
+      st.data = { ph: rand(0, 6) };
+      skyStars.push(st);
+    }
+    // low clouds and swinging bells between the roofs and the stars
+    const obstacles = [];
+    function spawnObstacle() {
+      const bell = ch.level >= 4 && Math.random() < 0.5;
+      const size = (bell ? 52 : 92) * S;
+      const o = api.sprite({ html: di(bell ? '🔔' : '☁️'), size, x: api.W + size, y: rand(api.H * 0.36, api.H * 0.54), z: 5 });
+      o.el.style.fontSize = size * 0.85 + 'px';
+      if (!bell) o.opacity = 0.9;
+      o.data = { bell, r: size * (bell ? 0.4 : 0.36), hit: false, y0: o.y, ph: rand(0, 6) };
+      obstacles.push(o);
+    }
+    api.every(() => rand(1400, 2200) / ch.speed, () => { if (skyStars.length < 4) spawnStar(); }, 1200);
+    api.every(() => rand(1800, 2800) / ch.speed, () => { if (ch.level >= 3) spawnObstacle(); }, 2000);
+
+    // play-test bot: fly low over the next chimney, climb for stars in between
+    api.bot = () => {
+      const dx = sleigh.x + DROP_X;
+      const bottom = sleigh.y + BOTTOM;
+      let target = api.H * 0.3;
+      const next = houses.find(hs => !hs.served && !hs.claimed && hs.left + hs.cl + hs.cw > dx - 4 && hs.left + hs.cl < api.W);
+      const dist = next ? next.left + next.cl - dx : Infinity;
+      if (next && dist < 260 * S) target = next.mouth.y - 7 - lowWin(next) * 0.45;
+      else {
+        const star = skyStars.find(st => st.x > sleigh.x - 60);
+        target = star ? star.y - BOTTOM + 20 : api.H * 0.4;
       }
+      // never cut through a roof on the way
+      for (let k = 0; k < 140; k += 20) target = Math.min(target, surfaceAt(sleigh.x + FEET[2][0] + k).y - 14);
+      const ahead = bottom + vy * 0.18;
+      return ahead > target ? { x: api.W * 0.6, y: api.H * 0.5, hold: 190, wait: 0 } : null;
+    };
+
+    // a present down the chimney: one per house, a low pass scores the most
+    function deliver(hs, skilled) {
+      if (hs.served) return;
+      hs.gifts++;
+      hs.served = true;
+      served++;
+      lightUp(hs);
+      const gold = hs.kind === 'gold';
+      if (hs.kind === 'family') popFriend(hs);
+      if (gold) { api.sfx.bonus(); api.sparkle(hs.mouth.x, hs.mouth.y, 16, ['#ffd84d', '#fff6c2', '#ffffff']); }
+      if (skilled) ch.hit(gold ? 5 : hs.kind === 'family' ? 3 : 2, hs.mouth.x, hs.mouth.y - 24, gold ? '#ffd84d' : undefined);
+      else api.addPoints(hs.kind === 'family' ? 2 : 1, hs.mouth.x, hs.mouth.y - 24);
       api.sfx.chime();
       api.sfx.bell();
       puff(hs, true);
       api.sparkle(hs.mouth.x, hs.mouth.y, 8);
-      if (pts) api.addPoints(pts, hs.mouth.x, hs.mouth.y - 24, color);
-      else api.float(hs.mouth.x, hs.mouth.y - 24, '🎁');
       api.goalStep();
     }
 
@@ -278,7 +396,7 @@ export default {
     function catchCheer(x, y) {
       for (let i = 0; i < cheers.length; i++) {
         const c = cheers[i];
-        if (Math.hypot(c.x - x, c.y - y) > c.size / 2 + 30) continue;
+        if (Math.hypot(c.x - x, c.y - y) > c.size / 2 + (x === sleigh.x ? 0 : 30)) continue;
         cheers.splice(i, 1);
         api.sfx.bonus();
         api.addPoints(3, c.x, c.y, '#ffd84d');
@@ -317,19 +435,75 @@ export default {
     });
 
     api.loop(dt => {
-      const v = Math.max(70, api.W * (0.15 + 0.2 * api.progress));
+      // gentle and steady until the present is open, then faster with every level
+      const v = Math.max(80, api.W * 0.18) * (api.goalDone ? ch.speed * (1 + 0.1 * api.progress) : 1);
       dist += v * dt;
       far.style.backgroundPositionX = -dist * 0.15 + 'px';
       pines.style.backgroundPositionX = -dist * 0.3 + 'px';
       near.style.backgroundPositionX = -dist * 0.5 + 'px';
       ground.style.backgroundPositionX = -dist + 'px, 0';
 
-      // sleigh bobs along
-      const home = sleighHome();
+      // a replayed tap (watch mode) has no finger behind it: it is a quick tap
+      if (press && !press.real && api.time - press.t > 0.05) { holding = false; press = null; tapDrop(); }
+      // hold to climb, let go to glide down
+      vy = holding ? Math.max(-maxUp(), vy - climb() * dt) : Math.min(maxDown(), vy + grav() * dt);
+      sleigh.x = sleighX();
+      sleigh.y += vy * dt;
+      const top = api.H * 0.08 + 40 * S;
+      if (sleigh.y < top) { sleigh.y = top; vy = Math.max(vy, 0); }
+      // roofs, chimneys and the snow: the sleigh bumps up over them
+      let push = 0, hit = null;
+      for (const [fx, fy] of FEET) {
+        const sf = surfaceAt(sleigh.x + fx);
+        const pen = sleigh.y + fy - sf.y;
+        if (pen > push) { push = pen; hit = sf.who; }
+      }
+      if (push > 0) {
+        sleigh.y -= push;
+        vy = Math.min(vy, hit ? -90 : 0);
+        if (hit) bump(hit);
+      }
+      // a low pass over a chimney drops a present in
+      const dx = sleigh.x + DROP_X, bottom = sleigh.y + BOTTOM;
+      for (const hs of houses) {
+        if (hs.served || hs.claimed || hs.bumped) continue;
+        if (dx < hs.left + hs.cl - 6 * S || dx > hs.left + hs.cl + hs.cw + 6 * S) continue;
+        if (bottom > hs.mouth.y - 7 - lowWin(hs) && bottom <= hs.mouth.y) autoDrop(hs);
+      }
+      bumpT = Math.max(0, bumpT - dt);
       kick = Math.max(0, kick - dt * 4);
-      sleigh.x = home.x + Math.sin(api.time * 0.9) * 10;
-      sleigh.y = home.y + Math.sin(api.time * 2.2) * 7 - kick * 6;
-      sleigh.rot = Math.sin(api.time * 2.2 + 1) * 0.04 - kick * 0.08;
+      sleigh.rot = clamp(vy / 700, -0.22, 0.22) + Math.sin(api.time * 2.2 + 1) * 0.03 + (bumpT ? Math.sin(bumpT * 60) * 0.06 : 0);
+
+      // stars in the sky, clouds and bells to weave between
+      const cx = sleigh.x - 30 * sk, cy = sleigh.y + 6;
+      for (let i = skyStars.length - 1; i >= 0; i--) {
+        const st = skyStars[i];
+        st.x -= v * dt;
+        st.data.ph += dt * 3;
+        st.scale = 1 + Math.sin(st.data.ph) * 0.1;
+        if (Math.hypot(st.x - cx, st.y - cy) < 62 * S) {
+          skyStars.splice(i, 1);
+          api.sfx.chime();
+          ch.hit(1, st.x, st.y, '#ffd84d');
+          api.sparkle(st.x, st.y, 12, ['#ffd84d', '#fff6c2', '#ffffff']);
+          st.remove();
+        } else if (st.x < -40) { skyStars.splice(i, 1); st.remove(); }
+      }
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.x -= v * (o.data.bell ? 1 : 0.85) * dt;
+        o.data.ph += dt;
+        if (o.data.bell) { o.rot = Math.sin(o.data.ph * 3) * 0.4; o.y = o.data.y0 + Math.sin(o.data.ph * 1.6) * 26 * S; }
+        if (!o.data.hit && Math.hypot(o.x - cx, (o.y - cy) * 1.3) < o.data.r + 44 * S) {
+          o.data.hit = true;
+          ch.miss();
+          bumpT = 0.25;
+          if (o.data.bell) { api.sfx.bell(); o.scale = 1.3; } else { api.sfx.soft(); o.opacity = 0.45; }
+          api.sparkle(o.x, o.y, 8, ['#ffffff', '#dfe9ff']);
+        }
+        o.scale += (1 - o.scale) * Math.min(1, dt * 5);
+        if (o.x < -o.size) { obstacles.splice(i, 1); o.remove(); }
+      }
 
       riders.forEach((r, i) => {
         r.x = sleigh.x - (95 + i * 46) * S;
@@ -343,6 +517,8 @@ export default {
         c.rot = Math.sin(c.data.age * 2) * 0.15;
         if (c.x < -c.size) { c.remove(); cheers.splice(i, 1); }
       }
+      // flying into a cheer's golden bauble catches it too
+      if (cheers.length) catchCheer(sleigh.x, sleigh.y);
 
       // houses roll by
       for (let i = houses.length - 1; i >= 0; i--) {
@@ -350,7 +526,6 @@ export default {
         hs.x -= v * dt;
         place(hs);
         if (hs.x + hs.w / 2 < -30) {
-          if (!hs.served) streak = 0;
           hs.alive = hs.mouth.alive = false;
           hs.el.remove();
           houses.splice(i, 1);
@@ -364,7 +539,7 @@ export default {
         place(hs);
       }
 
-      // gifts in flight: a soft arc that homes in on the chosen chimney
+      // presents in flight: a quick drop from a low pass, or a soft arc from a tap
       for (let i = flying.length - 1; i >= 0; i--) {
         const g = flying[i];
         const d = g.data;
@@ -374,14 +549,14 @@ export default {
         const ey = d.hs ? d.hs.mouth.y - 6 : d.ty;
         const t = Math.min(1, d.t);
         const e = t * t * (3 - 2 * t) * 0.35 + t * 0.65;
-        const cx = (d.sx + ex) / 2, cy = Math.min(d.sy, ey) - 70 * S;
-        g.x = (1 - e) * (1 - e) * d.sx + 2 * (1 - e) * e * cx + e * e * ex;
-        g.y = (1 - e) * (1 - e) * d.sy + 2 * (1 - e) * e * cy + e * e * ey;
+        const ax = (d.sx + ex) / 2, ay = Math.min(d.sy, ey) - (d.skilled ? 0 : 70 * S);
+        g.x = (1 - e) * (1 - e) * d.sx + 2 * (1 - e) * e * ax + e * e * ex;
+        g.y = (1 - e) * (1 - e) * d.sy + 2 * (1 - e) * e * ay + e * e * ey;
         g.rot += d.spin * dt;
         if (d.hs) g.scale = 1 - Math.max(0, t - 0.8) * 3;
         if (t >= 1) {
           flying.splice(i, 1);
-          if (d.hs) { g.remove(); deliver(d.hs, g); }
+          if (d.hs) { g.remove(); deliver(d.hs, d.skilled); }
           else {
             // landed softly in the snow; it rolls away with the street
             api.sfx.soft();
