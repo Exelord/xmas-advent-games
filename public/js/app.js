@@ -122,7 +122,7 @@ function snowTrail(today) {
   svg.setAttribute('class', 'trail-path');
   svg.setAttribute('aria-hidden', 'true');
   trail.append(svg);
-  trail.append(village(), storyCard(story.INTRO, story.INTRO.scene, 'intro'));
+  trail.append(village(), storyCard(story.INTRO, story.INTRO.scene, 'intro', 'intro'));
   for (const day of DOOR_ORDER) {
     const open = store.isUnlocked(day);
     const ch = story.CHAPTERS[day - 1];
@@ -154,7 +154,7 @@ function snowTrail(today) {
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
     h('div', { class: 'big-tree' }, bigTree(eve)),
-    eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending') : null));
+    eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending', 'ending') : null));
   return trail;
 }
 
@@ -191,7 +191,7 @@ function storyCard(part, scene, extra = '', day = 0) {
     return p;
   };
   const card = h('div', { class: 'story ' + extra },
-    // a few of the best moments get a little storybook picture instead of the row of friends
+    // every chapter gets a little storybook picture (the row of friends is the fallback)
     vignette(day) || h('div', { class: 'scene' }, ...scene.map(pic)),
     // a little rhyme: one line of the verse per line
     h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))),

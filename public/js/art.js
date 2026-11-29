@@ -17,7 +17,7 @@ const st = (fill, extra = '') => `fill="${fill}" stroke="${INK}" stroke-width="$
 const line = (w = SW) => `fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
 
 /** a little happy face: shiny eyes, rosy cheeks, a smile */
-function face(x, y, k = 1, { mouth = 'smile', blush = true, sleepy = false } = {}) {
+export function face(x, y, k = 1, { mouth = 'smile', blush = true, sleepy = false } = {}) {
   const ex = 7.5 * k, er = 3.6 * k;
   let s = '';
   if (sleepy) {
