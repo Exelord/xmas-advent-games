@@ -65,9 +65,11 @@ async function ownsPlayer(env, p, token) {
   return !!t;
 }
 
+/** The player, if this token is theirs. Comes with fam_created (when their
+ *  family started) so callers don't need a second query for it. */
 async function authPlayer(env, id, token) {
   if (!id || !token) return null;
-  const p = await env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first();
+  const p = await env.DB.prepare('SELECT p.*, f.created AS fam_created FROM players p LEFT JOIN families f ON f.code = p.family WHERE p.id = ?').bind(id).first();
   if (!p) return null;
   return (await ownsPlayer(env, p, token)) ? p : null;
 }
@@ -257,20 +259,25 @@ async function handleApi(req, env, url) {
     // only during the door's own 24 hours, before the next door opens.
     // Catching up: doors that opened before the family was started count
     // fully whenever they are played.
-    const famRow = await env.DB.prepare('SELECT created FROM families WHERE code = ?').bind(p.family).first();
     const counted = nowUtc >= opens;
-    const onTime = counted && (nowUtc < opens + DAY_MS + ROUND_GRACE_MS || opens < (famRow?.created || 0));
+    const onTime = counted && (nowUtc < opens + DAY_MS + ROUND_GRACE_MS || opens < (p.fam_created || 0));
     const done = body.done && onTime ? 1 : 0;
     let best = null, isDone = false;
+    // one round trip: save the round (and read back the best) plus "last seen"
+    const seen = env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(nowUtc, p.id);
     if (counted) {
-      await env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, done, plays, updated) VALUES (?, ?, ?, ?, ?, 1, ?)
-        ON CONFLICT (player_id, season, day) DO UPDATE SET best = MAX(best, excluded.best), done = MAX(done, excluded.done), plays = plays + 1, updated = excluded.updated`)
-        .bind(p.id, season, day, points, done, Date.now()).run();
-      const row = await env.DB.prepare('SELECT best, done FROM scores WHERE player_id = ? AND season = ? AND day = ?').bind(p.id, season, day).first();
+      const [saved] = await env.DB.batch([
+        env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, done, plays, updated) VALUES (?, ?, ?, ?, ?, 1, ?)
+          ON CONFLICT (player_id, season, day) DO UPDATE SET best = MAX(best, excluded.best), done = MAX(done, excluded.done), plays = plays + 1, updated = excluded.updated
+          RETURNING best, done`).bind(p.id, season, day, points, done, nowUtc),
+        seen,
+      ]);
+      const row = saved.results?.[0];
       best = row?.best ?? points;
       isDone = !!row?.done;
+    } else {
+      await seen.run();
     }
-    await env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(Date.now(), p.id).run();
     await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!body.done, counted, onTime, best, isDone });
     return json({ counted, onTime, best, done: isDone, season });
   }
@@ -304,8 +311,7 @@ async function handleApi(req, env, url) {
     const fwd = new URL('https://room/connect');
     fwd.searchParams.set('player', p.id);
     // when the family was started (doors before it count fully, see the jar)
-    const famRow = await env.DB.prepare('SELECT created FROM families WHERE code = ?').bind(code).first();
-    fwd.searchParams.set('start', String(famRow?.created || 0));
+    fwd.searchParams.set('start', String(p.fam_created || 0));
     return room(env, code).fetch(fwd, req);
   }
 
@@ -376,7 +382,9 @@ async function localizedPage(req, env, url) {
  *       goal = goal steps so far, t = seconds into the round, watch = id of the player being watched
  *   { type: 'cheer', to, emoji }
  *   { type: 'live', day, k: 'tap', x, y }   a tap in a running round (x, y as 0..1 of the stage)
- *   { type: 'jar', day }                   one goal step into the family jar of `day`
+ *   { type: 'jar', day, n }                n goal steps (default 1) into the family jar of `day`
+ *   {"type":"ping"}                        answered with {"type":"pong"} by the runtime itself
+ *                                          (auto-response: the room stays asleep, nothing is billed)
  * Messages to clients:
  *   { type: 'presence', online: [{ id, state, day, score, goal, t, watch }] }
  *   { type: 'live', from, day, k, x, y }   relayed to everyone else, so they can mirror it
@@ -389,7 +397,9 @@ async function localizedPage(req, env, url) {
  */
 // a socket that sent nothing (not even its 25 s ping) for this long is gone
 const STALE_MS = 70 * 1000;
-const SWEEP_MS = 30 * 1000;
+// jar steps are saved to storage at most this often (broadcast right away)
+const JAR_SAVE_MS = 3000;
+const PING = '{"type":"ping"}', PONG = '{"type":"pong"}';
 
 export class FamilyRoom extends DurableObject {
   constructor(ctx, env) {
@@ -397,6 +407,36 @@ export class FamilyRoom extends DurableObject {
     this.lastSent = new Map();
     this.lastLive = new Map();
     this.jars = null; // { season, jars: { day: n } }, loaded lazily from storage
+    this.jarTimer = null;
+    // Pings are answered by the runtime without waking this object, so an open
+    // tab costs nothing between real messages. Their time still counts as
+    // "seen" (see lastSeen).
+    try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG)); } catch { /* older runtime: webSocketMessage answers */ }
+  }
+
+  /** Last time this socket said anything: a real message or an auto-answered ping. */
+  lastSeen(ws, a) {
+    let t = a.seen || a.since || 0;
+    try {
+      const auto = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+      if (auto && +auto > t) t = +auto;
+    } catch { /* not available */ }
+    return t;
+  }
+
+  /** Save the jar soon (a burst of goal steps becomes one storage write). */
+  saveJarSoon() {
+    if (this.jarTimer) return;
+    this.jarTimer = setTimeout(() => this.saveJarNow(), JAR_SAVE_MS);
+  }
+
+  async saveJarNow() {
+    clearTimeout(this.jarTimer);
+    this.jarTimer = null;
+    if (this.jarDirty && this.jars) {
+      this.jarDirty = false;
+      await this.ctx.storage.put('jars:' + this.jars.season, this.jars.jars);
+    }
   }
 
   async loadJars() {
@@ -410,6 +450,9 @@ export class FamilyRoom extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/reset') {
+      clearTimeout(this.jarTimer);
+      this.jarTimer = null;
+      this.jarDirty = false;
       await this.ctx.storage.deleteAll();
       this.jars = null;
       this.famStart = undefined;
@@ -439,7 +482,7 @@ export class FamilyRoom extends DurableObject {
    *  visible and hangs up when hidden, so silence means the phone went to sleep,
    *  lost signal or the tab was killed without saying goodbye. */
   alive(ws, a, now = Date.now()) {
-    return ws.readyState === WebSocket.OPEN && now - (a.seen || a.since || 0) < STALE_MS;
+    return ws.readyState === WebSocket.OPEN && now - this.lastSeen(ws, a) < STALE_MS;
   }
 
   /** Hang up sockets that went quiet; true if anyone was dropped. */
@@ -455,15 +498,22 @@ export class FamilyRoom extends DurableObject {
     return dropped;
   }
 
+  /** Wake up exactly when the quietest socket would go stale, not on a fixed
+   *  beat: with everyone pinging, that is about once a minute, and never
+   *  when nobody is connected. */
   async keepSweeping() {
-    if (this.ctx.getWebSockets().length && !(await this.ctx.storage.getAlarm())) {
-      await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS);
-    }
+    if (!this.ctx.getWebSockets().length) return;
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + STALE_MS + 1000);
   }
 
   async alarm() {
     if (this.sweep()) this.sendPresence();
-    await this.keepSweeping();
+    let next = Infinity;
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (a && ws.readyState === WebSocket.OPEN) next = Math.min(next, this.lastSeen(ws, a) + STALE_MS);
+    }
+    if (next < Infinity) await this.ctx.storage.setAlarm(Math.max(next, Date.now()) + 1000);
   }
 
   online() {
@@ -498,7 +548,7 @@ export class FamilyRoom extends DurableObject {
     if (!a) return;
     const wasStale = !this.alive(ws, a);
     a.seen = Date.now();
-    if (msg.type === 'ping') {
+    if (msg.type === 'ping') {   // only when auto-response is unavailable
       ws.serializeAttachment(a);
       ws.send('{"type":"pong"}');
       if (wasStale) this.sendPresence();
@@ -546,12 +596,16 @@ export class FamilyRoom extends DurableObject {
       const opens = doorOpens(seasonOf(new Date(now)), day);
       this.famStart ??= (await this.ctx.storage.get('famStart')) || 0;
       if (now < opens || (now >= opens + DAY_MS + ROUND_GRACE_MS && opens >= this.famStart)) return;
+      // the page sends its steps in small bundles; at most ~5 steps a second count
       const key = a.id + ':jar';
-      if (now - (this.lastSent.get(key) || 0) < 200) return;
+      const last = this.lastSent.get(key) || 0;
+      const n = Math.min(Math.max(1, Math.floor(Number(msg.n) || 1)), 20, Math.max(1, Math.floor((now - last) / 200)));
+      if (now - last < 200) return;
       this.lastSent.set(key, now);
       const j = await this.loadJars();
-      j.jars[day] = Math.min(100000, (j.jars[day] || 0) + 1);
-      await this.ctx.storage.put('jars:' + j.season, j.jars);
+      j.jars[day] = Math.min(100000, (j.jars[day] || 0) + n);
+      this.jarDirty = true;
+      this.saveJarSoon();
       this.broadcast(JSON.stringify({ type: 'jars', ...j }));
     }
   }
@@ -559,10 +613,12 @@ export class FamilyRoom extends DurableObject {
   async webSocketClose(ws) {
     try { ws.close(); } catch { /* already closed */ }
     this.sendPresence();
+    await this.saveJarNow();
   }
 
   async webSocketError(ws) {
     try { ws.close(); } catch { /* already closed */ }
     this.sendPresence();
+    await this.saveJarNow();
   }
 }
