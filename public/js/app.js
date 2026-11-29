@@ -552,11 +552,33 @@ function familyStrip() {
       const g = gameFor(st.day);
       b.append(h('span', { class: 'fam-badge emoji' }, g?.icon || '🎮'), h('span', { class: 'fam-score' }, '👀 ⭐' + st.score));
     }
+    // a little heart on every face says "tap me to send something nice"
+    else b.append(h('span', { class: 'fam-react emoji' + (reactedYet() ? '' : ' wiggle'), 'aria-hidden': 'true' }, '❤️'));
     b.append(h('span', { class: 'fam-name' }, displayName(m)));
     strip.append(b);
   }
   strip.append(h('button', { class: 'fam-invite round-btn', 'aria-label': t('inviteFamily'), onclick: () => inviteCard(net.familyCode()) }, '+'));
-  return strip;
+  if (!others.length || reactedYet()) return strip;
+  // until I have sent my first hug, a small paper sign shows the way
+  return h('div', { class: 'family-strip-wrap' }, strip,
+    h('div', { class: 'react-hint' }, h('span', { class: 'emoji' }, '👆'), h('span', {}, t('reactHint')), h('span', { class: 'emoji' }, '❤️')));
+}
+
+const REACTED_KEY = 'xmas-advent:reacted';
+function reactedYet() {
+  try { return localStorage.getItem(REACTED_KEY) === '1'; } catch { return false; }
+}
+function markReacted() {
+  if (reactedYet()) return;
+  try { localStorage.setItem(REACTED_KEY, '1'); } catch { /* ignore */ }
+  document.querySelector('.react-hint')?.remove();
+  document.querySelectorAll('.fam-react.wiggle').forEach(e => e.classList.remove('wiggle'));
+}
+
+/** Send a hug/cheer to a relative (live or saved for later). */
+function sendCheer(m, emoji) {
+  markReacted();
+  return net.cheer(m.id, emoji);
 }
 
 function memberCard(m) {
@@ -573,7 +595,7 @@ function memberCard(m) {
   const off = net.on('presence', paint);
   const pic = h('div', { class: 'member-pic' }, avatar(m, 120));
   const buttons = h('div', { class: 'cheer-row' }, ...CHEER_EMOJI.map(e => h('button', { class: 'cheer-btn emoji', onclick: ev => {
-    const how = net.cheer(m.id, e);
+    const how = sendCheer(m, e);
     sfx.chime();
     flyEmoji(e, ev.clientX, ev.clientY, pic);
     if (how === 'saved') live.replaceChildren(h('span', { class: 'emoji' }, '📮'), h('span', { class: 'emoji' }, e));
@@ -585,6 +607,7 @@ function memberCard(m) {
       h('h2', {}, displayName(m)),
       totalsLine(net.memberTotal(m.id)),
       live,
+      h('p', { class: 'cheer-label' }, t('sendHug')),
       buttons,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍'))));
   document.body.append(overlay);
@@ -1108,7 +1131,7 @@ net.on('presence', list => {
   const sig = list.map(o => o.id + ':' + o.state + ':' + (o.day || '')).sort().join('|');
   if (sig !== presenceSig) { presenceSig = sig; refreshCalendar(); return; }
   if (view !== 'calendar' || document.querySelector('.overlay')) return;
-  const strip = document.querySelector('.trail-head .family-strip');
+  const strip = document.querySelector('.trail-head .family-strip-wrap') || document.querySelector('.trail-head .family-strip');
   if (strip) strip.replaceWith(familyStrip());
 });
 let presenceSig = '';
@@ -1138,7 +1161,13 @@ net.on('cheer', msg => {
       toast(from, h('span', { class: 'emoji big' }, NUDGE), h('span', { class: 'emoji big' }, gameFor(day)?.icon || '🎄'), () => { if (gameFor(day)) playDay(day); });
       sfx.bell();
     } else {
-      toast(from, h('span', { class: 'emoji big' }, msg.emoji));
+      // one tap on the toast sends the same back
+      toast(from, h('span', { class: 'emoji big' }, msg.emoji), h('span', { class: 'toast-back emoji', 'aria-label': t('sendBack') }, '↩️'), () => {
+        sendCheer(from, msg.emoji);
+        sfx.chime();
+        const el = document.querySelector(`.fam-member[data-id="${from.id}"]`);
+        if (el) flyEmoji(msg.emoji, innerWidth / 2, innerHeight - 60, el);
+      });
       sfx.bonus();
     }
   } else if (view === 'calendar') {
@@ -1151,6 +1180,17 @@ net.on('cheer', msg => {
     }
   }
 });
+
+/** The same hug from the same person, sent again and again, shows once with a count. */
+function groupHugs(list) {
+  const map = new Map();
+  for (const x of list) {
+    const k = x.from_id + '|' + x.emoji;
+    const g = map.get(k);
+    if (g) { g.count++; g.created = Math.max(g.created, x.created); } else map.set(k, { from: x.from_id, emoji: x.emoji, count: 1, created: x.created });
+  }
+  return [...map.values()].sort((a, b) => b.created - a.created);
+}
 
 /** Hugs left while I was away. */
 function showHugs() {
@@ -1165,10 +1205,23 @@ function showHugs() {
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'card' },
       h('div', { class: 'big-icon emoji' }, '📮'),
-      h('div', { class: 'hug-list' }, ...fresh.slice(0, 12).map(x => {
-        const m = net.member(x.from_id);
-        return h('div', { class: 'hug' }, m ? avatar(m, 56) : null, h('span', { class: 'emoji' }, x.emoji));
+      h('div', { class: 'hug-list' }, ...groupHugs(fresh).slice(0, 12).map(g => {
+        const m = net.member(g.from);
+        if (!m) return null;
+        // tap a hug to send the same one back
+        const btn = h('button', { class: 'hug', 'aria-label': t('sendBack') + ': ' + displayName(m), onclick: ev => {
+          if (btn.classList.contains('sent')) return;
+          sendCheer(m, g.emoji);
+          sfx.chime();
+          btn.classList.add('sent');
+          btn.querySelector('.hug-back').textContent = '✅';
+          flyEmoji(g.emoji, ev.clientX, ev.clientY, btn.querySelector('.avatar') || btn);
+        } }, avatar(m, 56), h('span', { class: 'emoji' }, g.emoji),
+          g.count > 1 ? h('b', { class: 'hug-count' }, '×' + g.count) : null,
+          h('span', { class: 'hug-back emoji' }, '↩️'));
+        return btn;
       })),
+      h('p', { class: 'hug-hint' }, t('tapToSendBack')),
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('thanks'), onclick: close }, '🥰'))));
   document.body.append(overlay);
   sfx.win();
