@@ -362,7 +362,7 @@ export default {
           // dip under the thin ice for a moment (from 4 stars)
           const hidden = d.hide && (d.t % (d.hide + 0.9)) > d.hide;
           f.opacity += ((hidden ? 0.08 : 1) - f.opacity) * Math.min(1, dt * 12);
-          if (hidden && Math.random() < dt * 8) api.ripple(f.x, f.y + 10);
+          if (hidden && Math.random() < dt * 2.5) api.ripple(f.x, f.y + 10);
         } else if (!d.vx) d.hole.x = f.x;
         // a moving fish leaves its hole behind and dives through a fresh one wherever it ends up
         if (d.vx && !d.moved && !d.caught && d.t >= d.life) { d.moved = true; d.hole.x = f.x; d.hole.scale = 0; f.opacity = 1; }
