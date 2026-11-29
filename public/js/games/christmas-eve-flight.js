@@ -6,11 +6,20 @@
 // Santa's sleigh crosses the sky now and then: tap it for a shower of presents.
 // A live cheer from a relative sends a shooting star with their face: tap it.
 // In the last seconds every window wakes up and the sleigh flies past the moon.
+// Rising challenge (after the present is open), a medley of the season:
+// windows fall back asleep sooner and sooner, and a street goes dark with a
+// little star over its first window: light that street in order, following the
+// star, for a combo (a wrong window just wobbles); streets grow longer with the
+// level and snake across rows. Santa passes faster and more often and drops
+// more presents, which you can catch as they tumble (a nod to the catching
+// days). At 5 stars, or in the last seconds, the crescendo: no window sleeps
+// any more, and lighting every window in the village wins a big bonus.
 import { h, rand, pick, clamp, shuffle } from '../fx.js';
 import { stars } from '../scenes.js';
 import * as store from '../store.js';
 import * as net from '../net.js';
 import { artFor, artURL } from '../art.js';
+import { challenge } from '../challenge.js';
 
 // a drawing (art.js) sized like the emoji it replaces, or the emoji itself
 const di = e => { const a = artFor(e); return a ? `<img src="${artURL(a)}" alt="" draggable="false" style="width:1.15em;height:1.15em;display:block">` : e; };
@@ -92,6 +101,7 @@ export default {
     const W = api.W, H = api.H;
     const S = clamp(Math.min(W / 400, H / 640), 0.85, 1.45);
     const layer = (style, ...kids) => { const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', zIndex: 0, ...style } }, ...kids); stage.append(el); return el; };
+    const ch = challenge(api, { per: 8, onLevel: lv => { if (lv >= 5) startCrescendo(); } });
 
     // ---------------------------------------------------------------- night sky
     stars(stage, 70, 55);
@@ -230,12 +240,31 @@ export default {
         api.sparkle(s.x, s.y, 5, ['#ffe08a', '#ffffff']);
         return;
       }
+      const pts = s.data.who ? 2 : 1;
+      const si = street ? street.list.indexOf(s) : -1;
+      if (si >= 0 && si !== street.i) {
+        // not this one yet: follow the star along the street
+        ch.miss();
+        api.sfx.soft();
+        s.el.animate([{ rotate: '0deg' }, { rotate: '-8deg' }, { rotate: '7deg' }, { rotate: '0deg' }], { duration: 320 });
+        return;
+      }
       setWindow(s, true);
       lit++;
       const color = GLOW[lit % GLOW.length];
-      const pts = s.data.who ? 2 : 1;
       api.sfx.chime();
-      api.addPoints(pts, s.x, s.y - 20, s.data.who ? s.data.who.color : undefined);
+      const tint = s.data.who ? s.data.who.color : undefined;
+      if (si >= 0) {
+        s.data.until = 999;
+        const st = street;
+        st.i++;
+        api.sfx.note(st.i);
+        ch.hit(pts + 1, s.x, s.y - 20, tint);
+        // (a level up may have started the crescendo and cleared the street)
+        if (street === st) { if (st.i >= st.list.length) streetDone(); else placeMarks(); }
+      } else if (!api.goalDone || crescendo) ch.hit(pts, s.x, s.y - 20, tint);
+      else api.addPoints(pts, s.x, s.y - 20, tint);
+      if (crescendo && !crescendo.done && windows.every(w => w.data.on)) crescendoDone();
       if (s.data.who) { api.sfx.giggle(); api.after(250, () => api.float(s.x + 20, s.y - 50, '❤️')); }
       api.goalStep();
       // a little light flies over to the tree
@@ -245,12 +274,25 @@ export default {
       sparks.push(sp);
     }
 
+    // little hands: before the present is open, a tap near a dark window lights it
+    api.onMiss((x, y) => {
+      api.ripple(x, y);
+      if (api.goalDone) { api.sfx.tap(); return; }
+      let best = null, bd = 95 * S;
+      for (const w of windows) {
+        const d = Math.hypot(w.x - x, w.y - y);
+        if (!w.data.on && d < bd) { bd = d; best = w; }
+      }
+      if (best) tapWindow(best); else api.sfx.tap();
+    });
+
     function setWindow(s, on) {
       s.data.on = on;
       const box = s.el.firstChild;
       const inner = box.firstChild;
       if (on) {
-        s.data.until = api.time + rand(3.5, 6) - api.progress * 1.5;
+        // gentle until the present is open; then windows fall asleep sooner each level
+        s.data.until = crescendo ? 999 : api.time + rand(3.5, 6) / (api.goalDone ? ch.speed : 1);
         inner.replaceChildren();
         if (s.data.who) inner.append(avatar(s.data.who, s.size * 0.62));
         else inner.innerHTML = di(pick(INSIDE));
@@ -262,6 +304,124 @@ export default {
         s.tap = tapWindow;
       }
     }
+
+    // ---------------------------------------------------------------- streets
+    // After the present: a street of windows falls asleep and a star shows
+    // which one to light next. Light them all in order for a combo.
+    let street = null;
+    let streetWait = 1.2;
+    const marks = [];
+    function rowsOfWindows() {
+      const rows = [];
+      for (const w of [...windows].sort((a, b) => a.y - b.y)) {
+        const r = rows.find(q => Math.abs(q[0].y - w.y) < 10);
+        if (r) r.push(w); else rows.push([w]);
+      }
+      return rows.map(r => r.sort((a, b) => a.x - b.x));
+    }
+    function startStreet() {
+      const rows = shuffle(rowsOfWindows());
+      const n = ch.pick([3, 3, 4, 5, 6]);
+      let list = [];
+      let dir = Math.random() < 0.5;
+      // a row, snaking into the next row the other way round when it is short
+      for (const r of rows) {
+        if (list.length >= n) break;
+        list = list.concat(dir ? r : [...r].reverse());
+        dir = !dir;
+      }
+      list = list.slice(0, n);
+      if (list.length < 2) return;
+      street = { list, i: 0 };
+      // the street goes to sleep...
+      list.forEach(w => {
+        if (w.data.on) {
+          setWindow(w, false);
+          const z = h('div', { class: 'ce24-zz', style: { left: w.x + 'px', top: w.y + 'px' } }, '💤');
+          stage.append(z);
+          setTimeout(() => z.remove(), 1700);
+        }
+      });
+      // ...and little stars show the way
+      list.forEach(() => {
+        const m = api.sprite({ html: di('⭐'), size: 30 * S, z: 10 });
+        m.el.style.fontSize = 26 * S + 'px';
+        marks.push(m);
+      });
+      api.sfx.bell();
+      placeMarks();
+    }
+    function placeMarks() {
+      marks.forEach((m, k) => {
+        const w = street?.list[k];
+        if (!w || k < street.i) { m.opacity = 0; return; }
+        const next = k === street.i;
+        m.x = w.x; m.y = w.y - w.size * 0.62;
+        m.opacity = next ? 1 : 0.45;
+        m.scale = next ? 1.15 : 0.6;
+      });
+    }
+    function clearStreet() {
+      marks.forEach(m => m.remove());
+      marks.length = 0;
+      street = null;
+    }
+    function streetDone() {
+      const list = street.list;
+      clearStreet();
+      ch.hit(5, W / 2, H * 0.3, '#ffd84d');
+      api.sfx.bonus();
+      // a garland of sparkles runs along the street
+      list.forEach((w, k) => api.after(k * 90, () => { api.sparkle(w.x, w.y, 10, GLOW); api.sfx.note(k + 2); }));
+      api.after(1500, () => list.forEach(w => { if (w.data.on && !crescendo && !finale) w.data.until = api.time + rand(2, 4) / ch.speed; }));
+      streetWait = 1.6;
+    }
+
+    // the crescendo: no window sleeps any more; light every window in the village
+    let crescendo = null;
+    function startCrescendo() {
+      if (crescendo || finale || !api.goalDone) return;
+      crescendo = { done: false };
+      clearStreet();
+      windows.forEach(w => { if (w.data.on) w.data.until = 999; });
+      warm.style.opacity = 0.5;
+      star.scale = 1.6;
+      api.sfx.sleigh();
+      api.sparkle(star.x, star.y, 20, ['#ffd84d', '#ffffff']);
+      if (sleigh.data.t < 0) launchSleigh();
+    }
+    function crescendoDone() {
+      crescendo.done = true;
+      api.sfx.win();
+      ch.hit(10, W / 2, H * 0.35, '#ffd84d');
+      api.addPoints(20, W / 2, H * 0.25, '#ff9de0');
+      for (let i = 0; i < 6; i++) api.after(i * 150, () => {
+        api.sparkle(rand(0, W), rand(H * 0.1, H * 0.5), 14, GLOW);
+        const sh = h('i', { class: 'ce24-shoot', style: { left: rand(-10, 60) + '%', top: rand(2, 30) + '%' } });
+        stage.append(sh);
+        setTimeout(() => sh.remove(), 1200);
+      });
+      // a little later the village may doze off again (unless the night is ending)
+      api.after(3000, () => {
+        if (finale || api.timeLeft < 6) return;
+        crescendo = null;
+        warm.style.opacity = 0;
+        windows.forEach(w => { if (w.data.on) w.data.until = api.time + rand(1, 4); });
+      });
+    }
+
+    // play-test bot: follow the street's star, catch Santa and his presents
+    api.bot = () => {
+      const at = s => ({ x: s.x, y: s.y, wait: 220 });
+      if (street) return at(street.list[street.i]);
+      if (sleigh.data.t >= 0 && !sleigh.data.tapped && sleigh.x > 30 && sleigh.x < W - 30) return at(sleigh);
+      const g = gifts.find(q => q.tap && q.y < groundY - 60);
+      if (g) return { x: g.x, y: g.y, wait: 150 };
+      const c = comets.find(q => q.x > 20 && q.x < W - 20);
+      if (c) return at(c);
+      const w = windows.find(q => !q.data.on);
+      return w ? at(w) : null;
+    };
 
     // ---------------------------------------------------------------- Santa's sleigh
     const sleigh = api.sprite({
@@ -275,13 +435,13 @@ export default {
     function launchSleigh(finale = false) {
       const d = sleigh.data;
       d.t = 0; d.finale = finale;
-      d.dur = finale ? 3.2 : 6.5 - api.progress * 2;
+      d.dur = finale ? 3.2 : 6.5 / (api.goalDone ? ch.speed : 1);
       d.y0 = finale ? moonY : rand(H * 0.12, H * 0.3);
       d.tapped = false;
       api.sfx.sleigh();
     }
     api.after(2200, () => launchSleigh());
-    api.every(() => rand(7000, 9000) - api.progress * 2000, () => { if (sleigh.data.t < 0 && api.timeLeft > 7) launchSleigh(); }, 9000);
+    api.every(() => rand(7000, 9000) / (api.goalDone ? ch.speed : 1), () => { if (sleigh.data.t < 0 && api.timeLeft > 7) launchSleigh(); }, 9000);
 
     function tapSleigh(s) {
       if (s.data.t < 0) return;
@@ -289,14 +449,33 @@ export default {
       s.data.tapped = true; // one shower of presents per flight
       api.sfx.bonus();
       api.sfx.sleigh();
-      api.addPoints(5, s.x, s.y - 30, '#ffd84d');
+      ch.hit(5, s.x, s.y - 30, '#ffd84d');
       api.sparkle(s.x, s.y, 16, ['#ffd84d', '#fff6c2', '#ff6b7a']);
       s.scale = 1.25;
-      for (let i = 0; i < 3; i++) {
-        const g = api.sprite({ emoji: pick(['🎁', '🎁', '🧸', '🎀']), size: 34 * S, x: s.x + rand(-30, 30), y: s.y + 10, z: 7 });
+      // more presents at every level; after the present is open you can catch them
+      const n = api.goalDone ? ch.pick([3, 4, 5, 6, 7]) : 3;
+      for (let i = 0; i < n; i++) {
+        const g = api.sprite({ emoji: pick(['🎁', '🎁', '🧸', '🎀']), size: (api.goalDone ? 44 : 34) * S, r: 34 * S, x: s.x + rand(-30, 30), y: s.y + 10, z: 7, tap: api.goalDone ? catchGift : null });
         g.data = { vx: (W / 2 + rand(-treeW * 0.35, treeW * 0.35) - s.x) / 1.1, vy: -120 - rand(0, 80), spin: rand(-5, 5) };
         gifts.push(g);
       }
+    }
+
+    function catchGift(g) {
+      gifts.splice(gifts.indexOf(g), 1);
+      g.tap = null;
+      api.sfx.pop();
+      ch.hit(2, g.x, g.y - 20);
+      api.sparkle(g.x, g.y, 10, ['#ffd84d', '#ff6b7a', '#ffffff']);
+      // it hops straight onto the pile under the tree
+      if (pile.length < 18) {
+        g.x = W / 2 + ((pile.length % 6) - 2.5) * 22 * S + rand(-4, 4);
+        g.y = groundY - 12 - Math.floor(pile.length / 6) * 14;
+        g.rot = rand(-0.2, 0.2);
+        g.size = 34 * S;
+        g.data = {};
+        pile.push(g);
+      } else g.remove();
     }
 
     // a cheer from a relative: a shooting star carrying their face
@@ -368,6 +547,7 @@ export default {
     let finale = false;
     function startFinale() {
       finale = true;
+      clearStreet();
       warm.style.opacity = 1;
       windows.forEach((s, i) => api.after(i * 60, () => { if (!s.data.on) { setWindow(s, true); s.data.until = 999; } else s.data.until = 999; }));
       sleigh.data.t = -1;
@@ -446,6 +626,7 @@ export default {
         const floor = groundY - 12 - Math.floor(pile.length / 6) * 14;
         if (g.y >= floor) {
           gifts.splice(i, 1);
+          g.tap = null;
           api.sfx.thud();
           if (pile.length < 18) {
             g.y = floor; g.rot = rand(-0.2, 0.2);
@@ -458,6 +639,12 @@ export default {
       }
       for (const f of friends) { f.data.pop = Math.min(1, f.data.pop + dt * 3); f.scale = f.data.pop; }
       if (!finale && api.timeLeft < 3.6) startFinale();
+      // streets after the present is open, the crescendo near the end
+      if (api.goalDone && !finale) {
+        if (api.timeLeft < 12) startCrescendo();
+        if (!street && !crescendo) { streetWait -= dt; if (streetWait <= 0) startStreet(); }
+        if (street) marks.forEach((m, k) => { if (k === street.i) m.y = street.list[k].y - street.list[k].size * 0.62 + Math.sin(api.time * 6) * 4; });
+      }
     });
   },
 };
