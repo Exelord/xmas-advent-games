@@ -1,11 +1,17 @@
 // Day 17: Matching Mittens. Knitted mittens hang back-to-front on washing
 // lines in a snowy garden at dusk. Tap one to turn it round; find its twin and
-// the pair hugs and flies into the basket by the cottage door. Boards grow from
-// 2 to 4 pairs. Nothing is ever lost: a wrong pair just turns back, and after a
-// couple of tries the twin starts to wiggle so little ones always get there.
+// the pair hugs and flies into the basket by the cottage door. The skill is
+// MEMORY. Boards grow from 2 to 4 pairs. Nothing is ever lost: a wrong pair
+// just turns back, and before the present opens the twin starts to wiggle
+// after a miss or two so little ones always get there.
+// Rising challenge after the goal: no more wiggle hints; boards grow to 4, 5,
+// 6, 7 and 8 pairs (more washing lines); the opening peek gets shorter every
+// star and is gone at 5 stars. Matches in a row build the combo (a wrong pair
+// ends it), and a board cleared without a single miss earns a big bonus.
 import { h, rand, shuffle } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artFor, artURL } from '../art.js';
+import { challenge } from '../challenge.js';
 
 // Each pair has its own wool colour and knitted picture, so toddlers can match
 // by colour and grown-ups by both.
@@ -43,6 +49,7 @@ export default {
   music: 'ships',
   setup(api) {
     // Dusky garden: violet sky, moon, the village and a snowy lawn.
+    const chg = challenge(api, { per: 4 });
     sc.sky(api.stage, '#1a1440', '#5a4a8a');
     sc.stars(api.stage, 36, 40);
     sc.moon(api.stage, '8%', '6%', 56);
@@ -88,7 +95,7 @@ export default {
       // choose rows/cols that give the biggest mittens
       const top = api.H * 0.1, bottom = api.H * 0.7;
       let best = null;
-      for (let rows = 1; rows <= 3; rows++) {
+      for (let rows = 1; rows <= (n > 8 ? 4 : 3); rows++) {
         const cols = Math.ceil(n / rows);
         const size = Math.min((api.W * 0.94) / cols - 10, (bottom - top) / rows - 26, 150);
         if (!best || size > best.size) best = { rows, cols, size };
@@ -145,11 +152,12 @@ export default {
 
     function turn(c, up) {
       c.data.up = up;
+      if (up) c.data.seen = true;
       c.flipEl.style.transform = up ? 'rotateY(180deg)' : 'rotateY(0deg)';
     }
 
     function newBoard() {
-      const pairs = BOARDS[Math.min(board, BOARDS.length - 1)];
+      const pairs = api.goalDone ? chg.pick([4, 5, 6, 7, 8]) : BOARDS[Math.min(board, BOARDS.length - 1)];
       board++;
       misses = 0;
       open = [];
@@ -189,8 +197,8 @@ export default {
       });
       // a quick peek: all mittens turn round in a wave and back again
       const inDone = first ? 300 : cards.length * 70 + 500;
-      const peek = board <= 2 ? 1200 : 900;
-      api.after(inDone, () => cards.forEach((c, i) => api.after(i * 40, () => turn(c, true))));
+      const peek = api.goalDone ? chg.pick([900, 700, 500, 350, 0]) : board <= 2 ? 1200 : 900;
+      if (peek) api.after(inDone, () => cards.forEach((c, i) => api.after(i * 40, () => turn(c, true))));
       api.after(inDone + peek, () => {
         cards.forEach((c, i) => api.after(i * 40, () => turn(c, false)));
         api.after(cards.length * 40 + 250, () => {
@@ -218,7 +226,7 @@ export default {
       open.push(c);
       if (open.length === 1) {
         // after a few tries on this board, the twin wiggles to help
-        if (misses >= (cards.length <= 6 ? 1 : 2)) {
+        if (!api.goalDone && misses >= (cards.length <= 6 ? 1 : 2)) {
           const twin = cards.find(o => o !== c && !o.data.done && o.data.wool === c.data.wool);
           if (twin) { twin.data.wiggle = 99; twin.data.helped = true; c.data.helped = true; }
         }
@@ -228,6 +236,7 @@ export default {
       if (a.data.wool === b.data.wool) match(a, b);
       else {
         misses++;
+        chg.miss();
         api.sfx.soft();
         a.data.wiggle = b.data.wiggle = 0.5;
         // the wrong pair turns back on its own (or as soon as the next mitten is tapped)
@@ -243,7 +252,7 @@ export default {
       const helped = a.data.helped || b.data.helped;
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 20;
       api.sfx.bonus();
-      api.addPoints(helped ? 2 : 3, mx, my, helped ? undefined : '#ffd84d');
+      if (helped) api.addPoints(2, mx, my); else chg.hit(3, mx, my, '#ffd84d');
       if (a.data.member) api.float(mx, my - 70, '🤗');
       api.goalStep();
       // the two mittens fly together, hug with a little heart, then hop into the basket
@@ -281,8 +290,14 @@ export default {
       });
       if (cards.every(c => c.data.done)) {
         busy = true;
+        const perfect = misses === 0 && api.goalDone;
         api.after(1000, () => {
-          api.addPoints(5, api.W / 2, api.H * 0.35, '#ffd84d');
+          if (perfect) {
+            // a board without a single miss: a big bonus and a ring of stars
+            api.addPoints(cards.length * 2 * chg.level, api.W / 2, api.H * 0.35, '#ffd84d');
+            api.float(api.W / 2, api.H * 0.35 - 50, '🧤✨', '#ffd84d');
+            api.sfx.bell();
+          } else api.addPoints(5, api.W / 2, api.H * 0.35, '#ffd84d');
           api.sfx.win();
           api.sparkle(api.W / 2, api.H * 0.35, 20);
           cards = [];
@@ -295,7 +310,20 @@ export default {
     addEventListener('resize', layout);
     api.onEnd(() => { removeEventListener('resize', layout); clearTimeout(backTimer); });
 
-    api.onMiss((x, y) => { api.ripple(x, y); api.sfx.tap(); api.sparkle(x, y, 4, ['#ffffff', '#dfe8ff']); });
+    api.onMiss((x, y) => {
+      api.ripple(x, y); api.sparkle(x, y, 4, ['#ffffff', '#dfe8ff']);
+      // before the present opens, a tap beside the mittens turns the nearest one (little fingers miss a lot)
+      if (!api.goalDone && !busy) {
+        let best = null, bd = Infinity;
+        for (const c of cards) {
+          if (c.data.done || c.data.flying || c.data.up) continue;
+          const d = Math.hypot(c.x - x, c.y - y);
+          if (d < bd) { bd = d; best = c; }
+        }
+        if (best) { flip(best); return; }
+      }
+      api.sfx.tap();
+    });
 
     // A cheer from a relative sends a golden mitten with their face drifting
     // across the sky. Tap it and it finds a pair for you (+3 and a goal step).
@@ -336,6 +364,26 @@ export default {
         api.goalStep();
       }
     }
+
+    // the skilled bot (tests): plays like a sharp grown-up who remembers every mitten seen
+    api.bot = () => {
+      if (busy) return null;
+      const live = cards.filter(c => !c.data.done && !c.data.flying);
+      if (!live.length) return null;
+      const openOne = open.length === 1 ? open[0] : null;
+      const at = c => ({ x: c.x, y: c.y, wait: 260 });
+      if (openOne) {
+        const twin = live.find(c => c !== openOne && c.data.seen && c.data.wool === openOne.data.wool);
+        if (twin) return at(twin);
+        const fresh = live.find(c => !c.data.seen && c !== openOne);
+        return at(fresh || live.find(c => c !== openOne));
+      }
+      for (const a of live) {
+        if (!a.data.seen) continue;
+        if (live.some(b => b !== a && b.data.seen && b.data.wool === a.data.wool)) return at(a);
+      }
+      return at(live.find(c => !c.data.seen) || live[0]);
+    };
 
     // Build the first board right away so it's on the line before the countdown.
     newBoard();
