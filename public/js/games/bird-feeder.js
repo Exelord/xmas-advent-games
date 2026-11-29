@@ -1,9 +1,18 @@
-// Day 12: Bird Feeder. A snowy garden in the pink winter dusk, with a little
-// wooden feeder hanging from a branch. Tap the feeder (or anywhere in the snow)
-// to scatter seeds, and winter birds flutter in to peck. Tap a bird and it
-// sings for you. Quick taps make a little choir; the rare robin is worth 5.
+// Day 12: Bird Feeder. Balance the feeder. A snowy garden in the pink winter
+// dusk; a little wooden feeder hangs from a branch and tilts like a see-saw
+// as birds land on its left or right perches. Tap a side to scatter seeds
+// there: the next bird lands on that side, so you can bring the feeder back
+// level. Every bird that lands is fed (the goal). A level feeder with a few
+// birds on it keeps them singing, and that builds the combo; if it tips too
+// steep for a moment the birds on the low end slide off with a startled
+// flutter (nothing is ever lost but the combo). Little hands: any tap
+// scatters seeds on the nearest side, and birds also come by themselves.
+// Rising challenge (after the present): birds come faster and stay shorter,
+// heavy pigeons and light wrens join the robins and tits, wind gusts rock the
+// feeder, and a second feeder is hung on the branch.
 import { h, rand, pick, clamp } from '../fx.js';
 import * as sc from '../scenes.js';
+import { challenge } from '../challenge.js';
 
 const SPECIES = {
   robin:     { back: '#8a6440', head: '#8a6440', face: '#e4572e', breast: '#e4572e', wing: '#6f4c2c', beak: '#3a2a1a' },
@@ -43,10 +52,16 @@ const FEEDER_HTML = `<div style="position:absolute;inset:0;transform-origin:50% 
   <div style="position:absolute;left:38%;top:-2%;width:24%;height:18%;font-size:0;background:radial-gradient(circle at 30% 60%,#d62828 0 18%,transparent 20%),radial-gradient(circle at 60% 50%,#d62828 0 18%,transparent 20%),radial-gradient(ellipse 50% 30% at 20% 40%,#2e8b57 0 70%,transparent 72%),radial-gradient(ellipse 50% 30% at 80% 40%,#2e8b57 0 70%,transparent 72%)"></div>
 </div>`;
 
+
+// how heavy each bird is on the feeder, and how big it is drawn
+const WEIGHT = { robin: 1, bluetit: 0.8, sparrow: 1, bullfinch: 1.1, goldfinch: 0.9, chickadee: 0.8, pigeon: 2.2, wren: 0.5 };
+const SCALE = { pigeon: 1.35, wren: 0.78 };
+const SLOTS = [0.64, 0.44, 0.24]; // perch spots from the middle of the tray, as a fraction of the feeder width
+
 export default {
   title: 'Bird Feeder',
   icon: '🐦',
-  goal: { n: 10, icon: '🐦' },
+  goal: { n: 18, icon: '🐦' },
   stars: [12, 40, 80],
   music: 'angels',
   background: 'linear-gradient(180deg, #48649f 0%, #8c86bf 38%, #e7aebb 66%, #fbd9c3 100%)',
@@ -99,237 +114,283 @@ export default {
       flakes.push({ el, x: rand(0, 1), y: rand(0, 1), v: rand(0.04, 0.09), w: rand(0, 6) });
     }
 
+    const ch = challenge(api, { per: 10, onLevel: lv => { if (lv === 4) addFeeder(); } });
+
     // ---- geometry ----
     const G = {};
     function measure() {
       const m = Math.min(api.W, api.H);
-      G.B = clamp(m * 0.2, 66, 104);
+      G.B = clamp(m * 0.17, 58, 92);
       G.branchY = api.H * 0.13;
-      G.S = clamp(m * 0.4, 130, 200);
-      G.fx = api.W * 0.5;
-      G.fy0 = api.H * 0.22;
       G.groundTop = api.H * 0.77;
       branch.style.top = G.branchY - 8 + 'px';
     }
     measure();
 
-    const feeder = api.sprite({ html: FEEDER_HTML, size: G.S, r: G.S * 0.5, z: 3, tap: tapFeeder });
-    const swingEl = feeder.el.firstChild;
-    const stringEl = feeder.el.querySelector('.bf-string');
-    let swing = 0, swingV = 0;
-
-    const perches = [
-      { x: () => G.fx - G.S * 0.33, y: () => G.fy0 + G.S * 0.75 - G.B * 0.4, feeder: true },
-      { x: () => G.fx + G.S * 0.33, y: () => G.fy0 + G.S * 0.75 - G.B * 0.4, feeder: true },
-      { x: () => G.fx, y: () => G.fy0 + G.S * 0.04 - G.B * 0.32, feeder: true },
-      ...[0.1, 0.24, 0.76, 0.88].map(f => ({ x: () => api.W * f, y: () => G.branchY - G.B * 0.36 })),
-    ];
-    perches.forEach(p => { p.bird = null; });
-
+    // ---- feeders: each one tilts like a see-saw on its hook ----
+    const feeders = [];
+    function addFeeder() {
+      const S0 = 10;
+      const s = api.sprite({ html: FEEDER_HTML, size: S0, z: 3 });
+      const swingEl = s.el.firstChild;
+      const stringEl = s.el.querySelector('.bf-string');
+      s.el.insertBefore(stringEl, swingEl); // the string stays straight, the feeder tilts under it
+      // a long perch dowel through the tray, so birds can sit out on both ends
+      swingEl.prepend(h('div', { style: { position: 'absolute', left: '-24%', right: '-24%', top: '80%', height: '4%', borderRadius: '6px', background: 'linear-gradient(180deg,#a8743f,#6e4520)', boxShadow: '0 2px 2px rgba(0,0,0,.25)' } }));
+      for (const l of ['-26%', '120%']) swingEl.append(h('div', { style: { position: 'absolute', left: l, top: '78.5%', width: '6%', height: '7%', borderRadius: '50%', background: '#fff' } }));
+      // seeds lying on each end of the tray
+      const seedEls = [[], []];
+      for (const side of [0, 1]) {
+        for (let i = 0; i < 6; i++) {
+          const el = h('div', { style: { position: 'absolute', top: 72 + (i % 2) * 2 + '%', left: (side ? 58 + i * 5.5 : 14 + i * 5.5) + '%', width: '5%', height: '3.5%', borderRadius: '50%', background: pick(['#b07a3c', '#d8a956', '#6e4a26', '#f0d58c']), display: 'none' } });
+          swingEl.append(el);
+          seedEls[side].push(el);
+        }
+      }
+      const f = { s, swingEl, stringEl, seedEls, seeds: [2, 2], slots: [[null, null, null], [null, null, null]], tilt: 0, tiltV: 0, tipT: 0, songT: 0, lastLevel: 0, idx: feeders.length };
+      feeders.push(f);
+      if (feeders.length > 1) { api.sfx.bonus(); s.scale = 0; }
+      layout();
+      showSeeds(f);
+      return f;
+    }
     function layout() {
       measure();
-      feeder.size = G.S; feeder.r = G.S * 0.5;
-      feeder.el.style.width = feeder.el.style.height = G.S + 'px';
-      feeder.x = G.fx; feeder.y = G.fy0 + G.S / 2;
-      stringEl.style.height = Math.max(0, G.fy0 - G.branchY + G.S * 0.06) + 'px';
-      swingEl.style.transformOrigin = `50% ${-(G.fy0 - G.branchY)}px`;
-      for (const b of birds) if (b.data.perch && b.data.state === 'perch') { b.x = b.data.perch.x(); b.y = b.data.perch.y(); }
+      const n = feeders.length;
+      feeders.forEach((f, i) => {
+        const S = clamp(Math.min(api.W, api.H) * (n > 1 ? 0.26 : 0.4), 96, 200);
+        f.S = S;
+        f.hx = n > 1 ? api.W * (i ? 0.73 : 0.27) : api.W * 0.5;
+        f.hy = api.H * 0.24; // the hook at the top of the feeder
+        f.s.size = S; f.s.r = S * 0.5;
+        f.s.el.style.width = f.s.el.style.height = S + 'px';
+        f.s.x = f.hx; f.s.y = f.hy + S / 2;
+        f.stringEl.style.height = Math.max(0, f.hy - G.branchY + S * 0.06) + 'px';
+        f.swingEl.style.transformOrigin = '50% 4%';
+      });
     }
-    const birds = [];
-    layout();
     addEventListener('resize', layout);
     api.onEnd(() => removeEventListener('resize', layout));
+    addFeeder();
 
-    // ---- seeds ----
-    const seeds = [];
-    const piles = [];
-    function dropSeeds(x, y, tx, ty, n) {
-      const pile = { x: tx, y: ty, seeds: [], bird: null, age: 0 };
-      for (let i = 0; i < n; i++) {
-        const el = h('div', { style: { position: 'absolute', left: 0, top: 0, width: '8px', height: '6px', borderRadius: '50%', background: pick(['#b07a3c', '#d8a956', '#6e4a26', '#f0d58c']), zIndex: 2, pointerEvents: 'none' } });
-        stage.append(el);
-        const s = { el, x: x + rand(-8, 8), y, vx: rand(-60, 60), vy: rand(-140, -40), rest: ty + rand(-10, 10), restX: tx + rand(-30, 30), landed: false, pile };
-        seeds.push(s);
-        pile.seeds.push(s);
-      }
-      piles.push(pile);
-      return pile;
+    function showSeeds(f) {
+      for (const side of [0, 1]) f.seedEls[side].forEach((el, i) => { el.style.display = i < f.seeds[side] ? '' : 'none'; });
     }
-    function eatSeed(pile) {
-      const s = pile && pile.seeds.find(q => q.landed && !q.eaten);
-      if (!s) return;
-      s.eaten = true;
-      s.el.style.transition = 'opacity .3s';
-      s.el.style.opacity = '0';
+    // where a perch spot is in the stage right now (it tilts with the feeder)
+    function slotPos(f, side, i) {
+      const dx = (side ? 1 : -1) * SLOTS[i] * f.S, dy = f.S * 0.78 - G.B * 0.36;
+      const c = Math.cos(f.tilt), s = Math.sin(f.tilt);
+      return { x: f.hx + dx * c - dy * s, y: f.hy + f.S * 0.04 + dx * s + dy * c };
     }
+    function weight(f, side, incoming = false) {
+      let w = 0;
+      f.slots[side].forEach((b, i) => { if (b && (b.data.state === 'perch' || incoming)) w += b.data.w * SLOTS[i] / SLOTS[0]; });
+      return w;
+    }
+    const torque = f => weight(f, 1) - weight(f, 0);
+    const LEVEL = 0.11; // a level feeder (radians)
+    const TIP = 0.36;    // steeper than this for a moment and birds slide off
 
     // ---- birds ----
-    let sungCount = 0;
+    const birds = [];
     let robinSeen = false;
+    let birdNo = 0;
     function nextSpecies() {
-      if (sungCount === 0 && birds.length === 0) return 'bluetit';
-      if (!robinSeen && (api.time > 18 || (sungCount > 0 && Math.random() < 0.13))) return 'robin';
+      if (birdNo === 0) return 'bluetit';
+      if (!robinSeen && (api.time > 16 || Math.random() < 0.1)) return 'robin';
+      if (api.goalDone && ch.level >= 2) {
+        const r = Math.random();
+        if (r < ch.pick([0, 0.2, 0.24, 0.26, 0.3])) return 'pigeon';
+        if (r > 1 - ch.pick([0, 0.18, 0.2, 0.22, 0.24])) return 'wren';
+      }
       return pick(COMMON);
     }
-    function cap() { return 3 + Math.round(api.progress * 4); }
-    function active() { return birds.filter(b => b.data.state !== 'leave').length; }
-
     function makeBird(kind, x, y, member) {
       const robin = kind === 'robin';
       if (robin) robinSeen = true;
-      const b = api.sprite({ html: birdHTML(SPECIES[kind], robin || Math.random() < 0.25), size: G.B, r: G.B * 0.62, x, y, z: 5, tap: sing });
-      b.data = { kind, robin, state: 'fly', t: 0, life: rand(4.5, 6) - api.progress * 1.8, sung: false, peck: rand(0.4, 1.2), face: 1, puff: 0, bob: 0 };
+      const sz = G.B * (SCALE[kind] || 1);
+      const col = kind === 'pigeon' ? { back: '#8e95a6', head: '#7d8496', face: '#7d8496', breast: '#b4a3c4', wing: '#6c7384', beak: '#e7c9a0' }
+        : kind === 'wren' ? { back: '#9a6a3c', head: '#8a5c32', face: '#e8d6b4', breast: '#d9b98a', wing: '#7a4e28', beak: '#4a3a2a' } : SPECIES[kind];
+      const b = api.sprite({ html: birdHTML(col, robin || Math.random() < 0.25), size: sz, x, y, z: 5 });
+      b.data = { kind, robin, w: WEIGHT[kind] || 1, state: 'fly', t: 0, puff: 0, bob: 0, peck: rand(0.4, 1.2), face: 1 };
       b.data.flip = b.el.firstChild;
       b.data.body = b.data.flip.firstElementChild;
       b.data.wing = b.el.querySelector('.bf-wing');
       if (robin) b.el.style.filter = 'drop-shadow(0 0 8px rgba(255,210,120,.9))';
       if (member) {
-        // a cheer: the bird brings a little letter with the relative's face
         b.data.member = member;
         const face = api.family.avatar(member, Math.round(G.B * 0.42));
         Object.assign(face.style, { position: 'absolute', left: -G.B * 0.12 + 'px', top: -G.B * 0.05 + 'px' });
         b.el.append(face);
         b.el.style.filter = 'drop-shadow(0 0 10px rgba(255,190,230,.95))';
-      }
+      } else if (!robin && ++birdNo % 3 === 0) api.family?.wear(b, undefined, { size: Math.round(G.B * 0.4), dx: -G.B * 0.32, dy: -G.B * 0.3 });
       birds.push(b);
       return b;
     }
-
-    /** Send a bird to a perch or a pile of seeds. Returns the bird, or null when the garden is full. */
-    let birdNo = 0;
-    function callBird(spot) {
-      if (active() >= cap() && !spot?.force) return null;
-      if (!spot) {
-        const pile = piles.find(p => !p.bird && p.seeds.some(s => !s.eaten));
-        if (pile) spot = { pile };
-        else {
-          const free = perches.filter(p => !p.bird);
-          if (!free.length) return null;
-          spot = { perch: pick(free) };
-        }
-      }
-      const left = Math.random() < 0.5;
-      const b = makeBird(nextSpecies(), left ? -G.B : api.W + G.B, rand(api.H * 0.05, api.H * 0.4));
-      // about every third bird brings a relative's face along (worth 3)
-      if (!b.data.robin && ++birdNo % 3 === 0) api.family?.wear(b, undefined, { size: Math.round(G.B * 0.4), dx: -G.B * 0.32, dy: -G.B * 0.3 });
-      if (spot.perch) { b.data.perch = spot.perch; spot.perch.bird = b; }
-      else { b.data.pile = spot.pile; spot.pile.bird = b; b.data.spot = { x: spot.pile.x + rand(-20, 20), y: spot.pile.y - G.B * 0.3 }; }
+    /** Send a bird to a side of a feeder (the other side if that one is full). */
+    function callBird(f, side, { kind, member, life } = {}) {
+      let sd = side, i = f.slots[sd].indexOf(null);
+      if (i < 0) { sd = 1 - side; i = f.slots[sd].indexOf(null); }
+      if (i < 0) return null;
+      // the outer spots fill first, so the seed side really tips
+      const free = f.slots[sd].map((b, k) => (b ? -1 : k)).filter(k => k >= 0);
+      i = free[0];
+      const fromLeft = sd === 0 ? Math.random() < 0.8 : Math.random() < 0.2;
+      const b = makeBird(kind || nextSpecies(), fromLeft ? -G.B : api.W + G.B, rand(api.H * 0.03, api.H * 0.35), member);
+      b.data.f = f; b.data.side = sd; b.data.slot = i;
       b.data.from = { x: b.x, y: b.y };
-      b.data.dur = rand(0.9, 1.2);
+      b.data.dur = rand(0.85, 1.15);
+      b.data.life = life || rand(6, 8.5) / (api.goalDone ? ch.speed : 1);
+      f.slots[sd][i] = b;
       return b;
     }
-    function target(b) {
-      return b.data.perch ? { x: b.data.perch.x(), y: b.data.perch.y() } : b.data.spot;
+    function unslot(b) {
+      const d = b.data;
+      if (d.f && d.f.slots[d.side][d.slot] === b) d.f.slots[d.side][d.slot] = null;
     }
-    function leave(b) {
-      if (b.data.state === 'leave') return;
-      b.data.state = 'leave';
-      b.tap = null;
-      b.data.t = 0;
-      b.data.from = { x: b.x, y: b.y };
-      const right = b.x > api.W / 2;
-      b.data.to = { x: right ? api.W + G.B * 1.5 : -G.B * 1.5, y: rand(-G.B, api.H * 0.25) };
-      if (b.data.perch) b.data.perch.bird = null;
-      if (b.data.pile) b.data.pile.bird = null;
-    }
-
-    let lastSing = -9, combo = 0, choir = 0;
-    function sing(b) {
-      if (b.data.sung) return;
-      b.data.sung = true;
-      b.tap = null;
-      b.data.puff = 1;
-      sungCount++;
-      combo = api.time - lastSing < 1.6 ? combo + 1 : 0;
-      lastSing = api.time;
-      if (combo === 0) choir = 0;
-      api.sfx.giggle();
-      api.sfx.note(choir++);
-      const pts = (b.data.robin ? 5 : b.data.member ? 3 : 1) + Math.min(combo, 2);
-      if (b.data.member) api.sfx.bell();
-      if (b.data.robin) api.sfx.bonus();
-      api.addPoints(pts, b.x, b.y - G.B * 0.4, b.data.robin ? '#ff8a65' : '#fff3c4');
-      api.float(b.x + G.B * 0.35, b.y - G.B * 0.7, combo >= 2 ? '🎶' : '🎵');
-      api.goalStep();
-      b.data.life = Math.min(b.data.life, b.data.state === 'perch' ? 1.4 : 99);
-      b.data.after = 1.4;
+    function leave(b, tipped) {
+      const d = b.data;
+      if (d.state === 'leave') return;
+      unslot(b);
+      d.state = 'leave';
+      d.tipped = tipped;
+      d.t = 0;
+      d.from = { x: b.x, y: b.y };
+      const right = d.side === 1;
+      d.to = { x: right ? api.W + G.B * 1.5 : -G.B * 1.5, y: rand(-G.B, api.H * 0.25) };
+      if (tipped) {
+        // tipped off a steep feeder: a startled flutter, nothing lost but the combo
+        d.puff = 1;
+        api.sfx.whoosh();
+        api.float(b.x, b.y - G.B * 0.5, '💨');
+        if (api.goalDone) ch.miss();
+      }
     }
 
-    function tapFeeder(f, x, y) {
-      swingV += (x < G.fx ? 1 : -1) * 2.6;
-      api.sfx.sleigh();
+    // a bird touches down: it's fed (a goal step) and the feeder tips its way
+    function landed(b) {
+      const d = b.data, f = d.f;
+      d.state = 'perch';
+      api.sfx.tick();
+      if (f.seeds[d.side] > 0) { f.seeds[d.side]--; showSeeds(f); }
+      const before = Math.abs(f.lastTorque ?? 0);
+      const after = Math.abs(torque(f));
+      api.goalStep(d.member ? 2 : 1);
+      const base = d.member ? 3 : d.robin ? 3 : 1;
+      // a landing that keeps the feeder level (or brings it back) is skilled
+      if (after < before - 0.01 || after < 0.12) ch.hit(base, b.x, b.y - G.B * 0.5, d.robin ? '#ff8a65' : '#fff3c4');
+      else { if (api.goalDone) ch.miss(); api.addPoints(base, b.x, b.y - G.B * 0.5); }
+      d.puff = 0.6;
+      api.sfx.note(birdNo % 5);
+    }
+
+    // ---- taps: scatter seeds on a side of the feeder ----
+    let lastCall = -9;
+    function scatter(x, y) {
+      let f = feeders[0];
+      for (const q of feeders) if (Math.abs(q.hx - x) < Math.abs(f.hx - x)) f = q;
+      const side = x < f.hx ? 0 : 1;
+      f.seeds[side] = Math.min(6, f.seeds[side] + 2);
+      showSeeds(f);
       api.sfx.tap();
-      feeder.scale = 1.06;
-      const ty = G.fy0 + G.S * 0.8;
-      dropSeeds(G.fx + rand(-G.S * 0.3, G.S * 0.3), ty, G.fx + rand(-G.S * 0.6, G.S * 0.6), rand(G.groundTop + 10, api.H - 40), 6);
-      const free = perches.filter(p => p.feeder && !p.bird);
-      if (free.length) callBird({ perch: pick(free) });
-      if (Math.random() < 0.5) callBird();
+      api.sfx.sleigh();
+      const p = slotPos(f, side, 1);
+      api.sparkle(p.x, p.y + G.B * 0.3, 6, ['#d9a066', '#f3d39b', '#b07a3c']);
+      f.tiltV += (side ? 1 : -1) * 0.15; // a little nudge from the seeds
+      // a bird comes for the seeds (not too many at once)
+      if (api.time - lastCall > 0.6) { lastCall = api.time; callBird(f, side); }
     }
+    api.onMiss((x, y) => { api.ripple(x, y); scatter(x, y); });
 
-    api.onMiss((x, y) => {
-      api.ripple(x, y);
-      api.sfx.soft();
-      const ty = y > G.groundTop ? Math.min(y, api.H - 30) : rand(G.groundTop + 10, api.H - 40);
-      const pile = dropSeeds(x, y, clamp(x, 40, api.W - 40), ty, 4);
-      callBird({ pile });
-    });
-
-    // a cheer from a relative sends a bird carrying their face, worth 3
+    // ---- the family ----
+    // a cheer or a relative's turn: a bird with their face flies to the lighter side (it balances the feeder)
     const familyBird = m => {
-      const free = perches.filter(p => !p.bird);
-      if (!free.length) return;
-      const perch = pick(free);
-      const left = Math.random() < 0.5;
-      const b = makeBird(pick(COMMON), left ? -G.B : api.W + G.B, rand(api.H * 0.05, api.H * 0.3), m);
-      b.data.perch = perch; perch.bird = b;
-      b.data.from = { x: b.x, y: b.y };
-      b.data.dur = 1.3;
-      b.data.life = 7;
+      const f = pick(feeders);
+      const side = torque(f) > 0 ? 0 : 1;
+      callBird(f, side, { kind: pick(COMMON), member: m, life: 7 });
     };
     api.family?.onCheer(familyBird);
-    // a relative's turn: a bird with their face flies in to the feeder
     api.family?.onTurn(familyBird);
     // a relative playing along: a few seeds scatter where they tapped
     api.family?.onTap((m, x, y) => { api.sparkle(x, y, 6, [m.color, '#d9a066', '#f3d39b']); });
 
-    // one friendly blue tit is already waiting on the feeder
+    // one friendly blue tit is already waiting on the right, so the feeder leans: tap the left!
     const first = makeBird('bluetit', 0, 0);
-    first.data.perch = perches[1];
-    perches[1].bird = first;
-    first.data.state = 'perch';
-    first.data.life = 999;
-    first.x = perches[1].x(); first.y = perches[1].y();
+    birdNo = 1;
+    Object.assign(first.data, { f: feeders[0], side: 1, slot: 0, state: 'perch', life: 9 });
+    feeders[0].slots[1][0] = first;
     first.data.face = -1;
-    api.hint(first);
+    api.hint({ get x() { return feeders[0].hx - feeders[0].S * 0.33; }, get y() { return feeders[0].hy + feeders[0].S * 0.7; } });
 
-    api.every(() => 1900 - api.progress * 700, () => { if (active() < 2 || piles.some(p => !p.bird && p.seeds.some(s => s.landed && !s.eaten))) callBird(); }, 2200);
+    // birds also come by themselves, to the side with more seeds
+    api.every(() => (api.goalDone ? ch.pick([2600, 2200, 1900, 1650, 1450]) : 2400), () => {
+      const f = pick(feeders);
+      const side = f.seeds[0] === f.seeds[1] ? (Math.random() < 0.5 ? 0 : 1) : f.seeds[0] > f.seeds[1] ? 0 : 1;
+      callBird(f, side);
+    }, 2000);
+
+    // wind gusts from level 3
+    let wind = 0, gustAt = 0;
+    api.every(() => rand(3800, 6500), () => {
+      if (!api.goalDone || ch.level < 3) return;
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      wind = dir * ch.pick([0, 0, 1, 1.25, 1.5]);
+      gustAt = api.time;
+      api.sfx.whoosh();
+    }, 4000);
+
+    // the skilled bot counts the birds already flying in and sprinkles seeds on
+    // the side that will be lighter; when the feeder will be level it waits
+    let botTurn = 0;
+    api.bot = () => {
+      const f = feeders[botTurn++ % feeders.length];
+      const t = weight(f, 1, true) - weight(f, 0, true);
+      const birdsOn = f.slots[0].concat(f.slots[1]).filter(Boolean).length;
+      if (Math.abs(t) < 0.3 && birdsOn >= 2 && api.time - lastCall < 2.5) return null;
+      const side = Math.abs(t) < 0.3 ? (Math.random() < 0.5 ? 0 : 1) : t > 0 ? 0 : 1;
+      const p = slotPos(f, side, 1);
+      return { x: p.x, y: p.y, wait: 650 };
+    };
 
     api.loop(dt => {
       const t = api.time;
-      // feeder swing (a damped pendulum)
-      swingV += -swing * 30 * dt;
-      swingV *= Math.pow(0.12, dt);
-      swing += swingV * dt;
-      swingEl.style.transform = `rotate(${swing * 0.35}rad)`;
-      feeder.scale += (1 - feeder.scale) * Math.min(1, dt * 8);
+      if (t - gustAt > 1.2) wind *= Math.pow(0.2, dt);
 
-      for (const s of seeds) {
-        if (s.landed) continue;
-        s.vy += 700 * dt;
-        s.x += (s.restX - s.x) * Math.min(1, dt * 3) + s.vx * dt * 0.3;
-        s.y += s.vy * dt;
-        if (s.y >= s.rest) { s.y = s.rest; s.landed = true; }
-        s.el.style.transform = `translate(${s.x - 4}px, ${s.y - 3}px)`;
-      }
-      for (let i = piles.length - 1; i >= 0; i--) {
-        const p = piles[i];
-        p.age += dt;
-        const empty = p.seeds.every(s => s.eaten);
-        if ((empty || p.age > 7) && !p.bird) {
-          piles.splice(i, 1);
-          for (const s of p.seeds) { s.el.remove(); seeds.splice(seeds.indexOf(s), 1); }
-        }
+      for (const f of feeders) {
+        f.s.scale += (1 - f.s.scale) * Math.min(1, dt * 6);
+        // the see-saw: lean toward the heavier side, a spring back to level, damping, wind
+        const tq = torque(f);
+        f.lastTorque = tq;
+        const target = clamp(tq * (api.goalDone ? 0.42 : 0.34), -0.6, 0.6);
+        f.tiltV += ((target - f.tilt) * 14 - f.tiltV * 4.5 + wind * 2.2) * dt;
+        f.tilt += f.tiltV * dt;
+        f.tilt = clamp(f.tilt, -0.65, 0.65);
+        f.swingEl.style.transform = `rotate(${f.tilt}rad)`;
+
+        // too steep for a moment: the birds on the low end slide off with a flutter
+        if (Math.abs(f.tilt) > TIP) {
+          f.tipT += dt;
+          if (f.tipT > 0.7) {
+            f.tipT = 0.2;
+            const low = f.tilt < 0 ? 0 : 1;
+            const b = f.slots[low].find(q => q && q.data.state === 'perch');
+            if (b) leave(b, true);
+          }
+        } else f.tipT = Math.max(0, f.tipT - dt);
+
+        // a level feeder keeps the birds singing (combo!)
+        const perched = [...f.slots[0], ...f.slots[1]].filter(b => b && b.data.state === 'perch');
+        if (Math.abs(f.tilt) < LEVEL && perched.length >= 2) {
+          f.songT += dt;
+          if (f.songT > 1.25) {
+            f.songT = 0;
+            perched.forEach((b, i) => { b.data.puff = 1; api.after(i * 90, () => api.sfx.note(i + 2)); });
+            const top = perched[0];
+            ch.hit(Math.min(4, perched.length), f.hx, f.hy - G.B * 0.2, '#fff3c4');
+            api.float(top.x + G.B * 0.35, top.y - G.B * 0.7, '🎶');
+            api.sparkle(f.hx, f.hy + f.S * 0.6, 6, ['#ffe9a8', '#ffffff']);
+          }
+        } else f.songT = Math.max(0, f.songT - dt * 0.5);
       }
 
       for (let i = birds.length - 1; i >= 0; i--) {
@@ -339,41 +400,36 @@ export default {
         let flapping = false;
         if (d.state === 'fly') {
           d.t = Math.min(1, d.t + dt / d.dur);
-          const to = target(b);
+          const to = slotPos(d.f, d.side, d.slot);
           const k = 1 - (1 - d.t) * (1 - d.t);
           const nx = d.from.x + (to.x - d.from.x) * k;
           const ny = d.from.y + (to.y - d.from.y) * k - Math.sin(d.t * Math.PI) * 60;
           d.face = nx >= b.x ? 1 : -1;
           b.x = nx; b.y = ny;
+          b.rot = 0;
           flapping = true;
-          if (d.t >= 1) {
-            d.state = 'perch';
-            api.sfx.tick();
-            if (d.sung) d.life = d.after;
-          }
+          if (d.t >= 1) landed(b);
         } else if (d.state === 'perch') {
-          const to = target(b);
+          const to = slotPos(d.f, d.side, d.slot);
           b.x = to.x; b.y = to.y;
+          b.rot = d.f.tilt;
+          d.face = d.side ? -1 : 1;
           d.life -= dt;
           d.peck -= dt;
-          if (d.peck <= 0) {
-            d.bob = 1;
-            d.peck = rand(0.6, 1.4);
-            if (d.pile) eatSeed(d.pile);
-            if (Math.random() < 0.3) d.face = -d.face;
-          }
-          if (d.life <= 0) leave(b);
+          if (d.peck <= 0) { d.bob = 1; d.peck = rand(0.6, 1.4); }
+          if (d.life <= 0) leave(b, false);
         } else {
-          d.t = Math.min(1, d.t + dt / 0.9);
+          d.t = Math.min(1, d.t + dt / (d.tipped ? 1.2 : 0.9));
           const k = d.t * d.t;
           d.face = d.to.x > d.from.x ? 1 : -1;
           b.x = d.from.x + (d.to.x - d.from.x) * k;
-          b.y = d.from.y + (d.to.y - d.from.y) * k - Math.sin(d.t * Math.PI) * 30;
+          b.y = d.from.y + (d.to.y - d.from.y) * k - Math.sin(d.t * Math.PI) * 30 + (d.tipped ? Math.sin(d.t * 30) * 6 : 0);
+          b.rot *= 0.9;
           flapping = true;
           if (d.t >= 1) { birds.splice(i, 1); b.remove(); continue; }
         }
         d.bob = Math.max(0, d.bob - dt * 4);
-        b.scale = 1 + d.puff * 0.3;
+        b.scale = 1 + d.puff * 0.25;
         d.flip.style.transform = d.face < 0 ? 'scaleX(-1)' : '';
         const singing = d.puff > 0;
         d.body.style.transform = `rotate(${singing ? -Math.sin(d.puff * Math.PI) * 18 : d.bob * 28}deg) translateY(${flapping ? Math.sin(t * 20) * 2 : 0}px)`;
@@ -382,7 +438,9 @@ export default {
 
       for (const f of flakes) {
         f.y += f.v * dt;
+        f.x += wind * 0.12 * dt;
         if (f.y > 1.02) { f.y = -0.02; f.x = rand(0, 1); }
+        if (f.x > 1.05) f.x -= 1.1; else if (f.x < -0.05) f.x += 1.1;
         f.el.style.transform = `translate(${f.x * api.W + Math.sin(t + f.w) * 14}px, ${f.y * api.H}px)`;
       }
     });
