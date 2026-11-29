@@ -148,6 +148,8 @@
 .welcome .welcome-lang { margin: 0; gap: 4px; }
 .welcome .welcome-lang .lang-opt { padding: 5px 10px; font-size: 13px; color: var(--cream-dim, rgba(246,236,214,.68)); border-color: rgba(246,236,214,.18); background: rgba(255,255,255,.06); }
 .welcome .welcome-lang .lang-opt.on { color: var(--cream); border-color: var(--gold); }
+/* five languages on one row of a phone */
+@media (max-width: 440px) { .welcome .welcome-lang { gap: 3px; } .welcome .welcome-lang .lang-opt { padding: 4px 7px; font-size: 12.5px; letter-spacing: 0; } }
 /* the village is 800x240 and sliced to fit: keep the box at least 30% of its width
    tall, so a wide screen does not cut off the moon, roofs and chimney smoke */
 .welcome .scene { height: min(max(190px, 30vw), 460px); }
