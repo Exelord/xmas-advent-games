@@ -1,10 +1,18 @@
-// Day 13: Aurora Painter. A frozen lake under the northern sky. Tap or drag
-// anywhere to paint shimmering curtains of aurora light; every star-sparkle
-// the light touches is gathered into the sky. One long stroke through many
-// sparkles is worth more, so grown-ups can chase big sweeps.
+// Day 13: Aurora Painter. Free painting. A frozen lake under the northern
+// sky. Tap or drag anywhere to paint shimmering curtains of aurora light;
+// every star-sparkle the light touches is gathered into the sky. One long
+// stroke through many sparkles multiplies (x2 from the 3rd sparkle, x3 from
+// the 6th...), so grown-ups chase big sweeps.
+// Rising challenge (after the present): sparkles drift across the sky and
+// fade sooner, constellations appear (violet sparkles joined by a faint line
+// and numbered: sweep through them in order for a big bonus; out of order
+// and they turn into ordinary sparkles), and the stroke multiplier can climb
+// higher. A sparkle that fades away, or a stroke that gathers nothing, ends
+// the combo.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artHTML } from '../art.js';
+import { challenge } from '../challenge.js';
 
 // Aurora colours: greens and teals with violet and rose at the edges.
 const AURORA = ['#5dffb0', '#3dffd0', '#4be8ff', '#6fd3ff', '#9b8cff', '#c77dff', '#ff8ad8', '#7dffa0'];
@@ -13,11 +21,12 @@ const SPARK_COLS = ['#ffffff', '#bff8ff', '#d9c8ff', '#c8ffe0', '#fff2b8'];
 export default {
   title: 'Aurora Painter',
   icon: '🌌',
-  goal: { n: 25, icon: '✨' },
+  goal: { n: 35, icon: '✨' },
   stars: [30, 75, 140],
   music: 'hark',
   setup(api) {
     const stage = api.stage;
+    const ch = challenge(api, { per: 15 });
     sc.sky(stage, '#01040f', '#0c2a3f');
     sc.stars(stage, 70, 75);
     sc.aurora(stage);
@@ -109,9 +118,9 @@ export default {
     // ---- sparkles to gather
     const sparks = [];
     const skyBottom = () => api.H * HORIZON - 70;
-    function spawnSpark({ x, y, gold = false, life, member = null } = {}) {
-      const size = member ? 84 : gold ? 64 : rand(50, 60);
-      const col = gold ? '#ffd76b' : pick(SPARK_COLS);
+    function spawnSpark({ x, y, gold = false, life, member = null, chain = null, idx = 0 } = {}) {
+      const size = member ? 84 : gold ? 64 : chain ? 62 : rand(50, 60);
+      const col = gold ? '#ffd76b' : chain ? '#c9a6ff' : pick(SPARK_COLS);
       const html = member
         ? `<div style="position:relative;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle,rgba(255,240,180,.55),rgba(255,200,120,.18) 60%,transparent 72%);box-shadow:0 0 26px 8px rgba(255,215,120,.45)"></div>`
         : gold
@@ -120,6 +129,7 @@ export default {
              <div style="position:absolute;inset:22%;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,${col} 45%,transparent 72%);box-shadow:0 0 18px 6px ${col}88"></div>
              <div style="position:absolute;left:48%;top:4%;bottom:4%;width:4%;background:linear-gradient(180deg,transparent,#fff,transparent)"></div>
              <div style="position:absolute;top:48%;left:4%;right:4%;height:4%;background:linear-gradient(90deg,transparent,#fff,transparent)"></div>
+             ${chain ? `<div style="position:absolute;left:64%;top:60%;font:700 17px/1 system-ui,sans-serif;color:#efe4ff;text-shadow:0 1px 3px #000">${idx + 1}</div>` : ''}
            </div>`;
       const s = api.sprite({
         html, size, z: 4, r: size * 0.55,
@@ -131,7 +141,10 @@ export default {
         s.el.firstElementChild.append(face);
       }
       s.scale = 0;
-      s.data = { age: 0, life: life ?? rand(6, 9), gold, member, bx: s.x, by: s.y, ph: rand(0, 6), spin: member ? 0 : rand(-1, 1) };
+      // after the present sparkles drift across the sky and fade sooner
+      const [l0, l1] = api.goalDone ? ch.pick([[6, 9], [5, 7], [4.2, 5.8], [3.6, 4.8], [3, 4.2]]) : [6, 9];
+      const drift = api.goalDone ? ch.pick([0, 14, 24, 34, 44]) : 0;
+      s.data = { age: 0, life: life ?? rand(l0, l1), gold, member, chain, idx, bx: s.x, by: s.y, vx: rand(-1, 1) * drift, vy: rand(-0.4, 0.4) * drift, ph: rand(0, 6), spin: member || chain ? 0 : rand(-1, 1) };
       sparks.push(s);
       return s;
     }
@@ -141,10 +154,14 @@ export default {
       sparks.splice(sparks.indexOf(s), 1);
       strokeCount++;
       const special = s.data.gold || s.data.member;
-      const bonus = s.data.gold ? 5 : s.data.member ? 3 : 1 + Math.min(3, Math.floor((strokeCount - 1) / 3));
+      // a long stroke multiplies: x2 from the 3rd sparkle, x3 from the 6th... (higher caps at higher levels)
+      const mult = 1 + Math.min(ch.pick([3, 4, 5, 6, 7]), Math.floor((strokeCount - 1) / 3));
+      const bonus = s.data.gold ? 5 : s.data.member ? 3 : mult;
+      if (!special && strokeCount > 1 && (strokeCount - 1) % 3 === 0) api.float(s.x, s.y - 50, '×' + mult, '#b4ffe6');
       api.sfx.chime();
       if (special) api.sfx.bonus();
-      api.addPoints(bonus, s.x, s.y, special ? '#ffd76b' : '#bff8ff');
+      ch.hit(bonus, s.x, s.y, special ? '#ffd76b' : '#bff8ff');
+      if (s.data.chain) chainStep(s);
       api.goalStep(s.data.member ? 2 : 1);
       api.sparkle(s.x, s.y, 8, AURORA);
       // the sparkle flies up and becomes a new star in the sky
@@ -158,6 +175,47 @@ export default {
       s.remove();
     }
 
+    // ---- constellations: numbered sparkles to sweep in order ----
+    const chains = [];
+    function spawnChain() {
+      const n = ch.pick([3, 3, 4, 5, 5]);
+      const chain = { n, next: 0, members: [], broken: false };
+      const x0 = rand(70, api.W - 70), y0 = rand(api.H * 0.14, Math.max(api.H * 0.2, skyBottom() - 40));
+      let a = rand(0, Math.PI * 2);
+      let x = x0, y = y0;
+      const life = ch.pick([10, 10, 9, 8, 7]);
+      for (let i = 0; i < n; i++) {
+        const sp = spawnSpark({ x, y, chain, idx: i, life });
+        sp.data.vx *= 0.3; sp.data.vy *= 0.3;
+        chain.members.push(sp);
+        a += rand(-1, 1);
+        x = Math.max(50, Math.min(api.W - 50, x + Math.cos(a) * 95));
+        y = Math.max(api.H * 0.1, Math.min(skyBottom(), y + Math.sin(a) * 75));
+      }
+      chains.push(chain);
+      api.sfx.note(6);
+    }
+    function chainStep(s) {
+      const c = s.data.chain;
+      if (c.broken) return;
+      if (s.data.idx !== c.next) { breakChain(c); return; }
+      c.next++;
+      if (c.next >= c.n) {
+        chains.splice(chains.indexOf(c), 1);
+        api.sfx.bonus();
+        api.after(150, () => api.sfx.bell());
+        ch.hit(4 * c.n, s.x, s.y - 30, '#d9b8ff');
+        api.float(s.x, s.y - 80, '✨');
+        api.sparkle(s.x, s.y, 20, ['#d9b8ff', '#ffffff', '#ffd76b']);
+      }
+    }
+    function breakChain(c) {
+      c.broken = true;
+      chains.splice(chains.indexOf(c), 1);
+      for (const m of c.members) m.data.chain = null;
+    }
+    api.every(() => rand(5000, 7500), () => { if (api.goalDone && ch.level >= 2 && chains.length < 1) spawnChain(); }, 3000);
+
     function addPoint(x, y, collect = true) {
       if (y > api.H * HORIZON - 4) y = api.H * HORIZON - 4; // light lives in the sky
       colorT += 0.035;
@@ -167,13 +225,18 @@ export default {
       else pts.push({ x, y, born: api.time, k: Math.floor(colorT) % AURORA.length, w: rand(0.8, 1.25) });
       if (pts.length > 1400) pts.splice(0, pts.length - 1400);
       if (!collect) return;
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        const s = sparks[i];
+      const got = [];
+      for (const s of sparks) {
         if (s.scale < 0.5) continue;
         // the curtain glows upward from the brush, so it reaches a little higher
         const dx = s.x - x, dy = s.y - (y - 30);
-        if (Math.abs(dx) < BRUSH * 0.6 + s.r && Math.abs(dy) < BRUSH + 30 + s.r) gather(s);
+        // the brush gets finer at the higher levels
+        const k = api.goalDone ? ch.pick([0.85, 0.7, 0.58, 0.5, 0.45]) : 1;
+        if (Math.abs(dx) < (BRUSH * 0.6 + s.r) * k && Math.abs(dy) < (BRUSH + 30 + s.r) * k) got.push(s);
       }
+      // constellation sparkles touched together count in their own order
+      got.sort((a, b) => (a.data.chain ? a.data.idx : -1) - (b.data.chain ? b.data.idx : -1));
+      for (const s of got) if (sparks.includes(s)) gather(s);
     }
 
     // a tap paints a short arching ribbon; dragging paints wherever you go
@@ -191,7 +254,8 @@ export default {
       api.sfx.whoosh();
       api.sparkle(x, y, 6, AURORA);
       const span = 34;
-      for (let i = -span; i <= span; i += 5) addPoint(x + i, y + Math.cos((i / span) * 1.4) * -10);
+      // after the present only the middle of a tap's ribbon gathers: aim, or sweep
+      for (let i = -span; i <= span; i += 5) addPoint(x + i, y + Math.cos((i / span) * 1.4) * -10, !api.goalDone || Math.abs(i) <= 10);
       last = { x, y };
       return true;
     });
@@ -204,7 +268,11 @@ export default {
       // a soft twinkle while painting
       if (api.time > shimmerAt) { shimmerAt = api.time + 0.18; if (Math.random() < 0.4) api.sparkle(x, y - 20, 3, AURORA); }
     }
-    function up() { drawing = false; last = null; }
+    function up() {
+      // a stroke that gathered nothing: the combo starts again
+      if (drawing && strokeCount === 0 && api.goalDone) ch.miss();
+      drawing = false; last = null;
+    }
     stage.addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
@@ -268,9 +336,17 @@ export default {
 
     // keep the sky full; a few more as the round goes on
     api.every(450, () => {
-      const want = 6 + Math.round(api.progress * 4);
+      const want = api.goalDone ? ch.pick([7, 7, 6, 6, 6]) : 7;
       if (sparks.length < want) spawnSpark();
     }, 300);
+
+    // the skilled bot taps the next constellation sparkle, else the sparkle closest to fading
+    api.bot = () => {
+      for (const c of chains) { const m = c.members[c.next]; if (m && m.scale > 0.5) return { x: m.x, y: m.y - 10, wait: 200 }; }
+      let best = null;
+      for (const s of sparks) if (s.scale > 0.5 && !s.data.chain && (!best || s.data.life - s.data.age < best.data.life - best.data.age)) best = s;
+      return best ? { x: best.x, y: best.y - 10, wait: 220 } : null;
+    };
 
     let goalGlow = false;
     api.loop(dt => {
@@ -283,12 +359,19 @@ export default {
         const d = s.data;
         d.age += dt;
         s.scale = Math.min(1, s.scale + dt * 2.5) * (1 + Math.sin(d.age * 4 + d.ph) * 0.06);
+        d.bx += d.vx * dt; d.by += d.vy * dt;
+        if (d.bx < 30 || d.bx > api.W - 30) d.vx = -d.vx;
+        if (d.by < 50 || d.by > skyBottom()) d.vy = -d.vy;
         s.x = d.bx + Math.sin(d.age * 0.7 + d.ph) * 16;
         s.y = d.by + Math.sin(d.age * 1.1 + d.ph) * 10;
         s.rot += d.spin * dt;
         const left = d.life - d.age;
         s.opacity = left < 1.2 ? Math.max(0, left / 1.2) : 1;
-        if (left <= 0) { sparks.splice(i, 1); s.remove(); }
+        if (left <= 0) {
+          sparks.splice(i, 1); s.remove();
+          if (d.chain && !d.chain.broken) breakChain(d.chain);
+          if (api.goalDone && !d.member) ch.miss();
+        }
       }
 
       // relatives gliding across the sky leave a ribbon of light behind them
@@ -318,6 +401,19 @@ export default {
       if (drop) pts.splice(0, drop);
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
+      // faint lines joining the constellation sparkles still to sweep
+      if (chains.length) {
+        g.strokeStyle = 'rgba(210,185,255,.55)';
+        g.lineWidth = 2;
+        g.setLineDash([3, 7]);
+        for (const c of chains) {
+          g.beginPath();
+          const rest = c.members.slice(c.next).filter(m => m.alive !== false);
+          rest.forEach((m, k) => (k ? g.lineTo(m.x, m.y) : g.moveTo(m.x, m.y)));
+          g.stroke();
+        }
+        g.setLineDash([]);
+      }
 
       // mirror the sky into the frozen lake
       reflTick = !reflTick; // the blurry lake mirror can update at half rate

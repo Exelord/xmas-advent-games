@@ -1,13 +1,18 @@
-// Day 9: Elf Peekaboo. A moonlit garden at the North Pole, full of hiding
-// places: fir trees, a snowman, presents, a snowdrift and a cottage chimney.
-// Cheeky elves peek out; tap one and it giggles and leaps out of hiding.
-// Santa peeks out now and then (5 points), and so do the family: a
-// relative in an elf hat is worth 2, and a live cheer makes the cheering
-// relative pop out, glowing, worth 3. Catch five in a row before any
-// elf slips away for a little bonus.
+// Day 9: Elf Peekaboo. Whack-a-mole reaction game in a moonlit garden at the
+// North Pole, full of hiding places: fir trees, a snowman, presents, a
+// snowdrift and a cottage chimney. Cheeky elves peek out; tap one before it
+// ducks back and it giggles and leaps out of hiding. Santa peeks out now and
+// then (5 points), and so do the family: a relative in an elf hat is worth 2,
+// and a live cheer makes the cheering relative pop out, glowing, worth 3.
+// Rising challenge (after the present): peeks get shorter, several elves pop
+// out at once, sleepy decoys peek too (a dozy owl or a little snowman in a
+// nightcap: tapping one scores nothing and ends the combo, never costs), and
+// quick elves do a double-peek: duck, then pop up somewhere else for a blink.
+// An elf that slips away uncaught ends the combo.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artURL } from '../art.js';
+import { challenge } from '../challenge.js';
 
 const ELVES = ['🧝', '🧝‍♀️', '🧝‍♂️', '🧝🏽', '🧝🏻‍♀️', '🧝🏾‍♂️', '🧝🏼‍♂️', '🧝🏿‍♀️'];
 
@@ -66,6 +71,7 @@ export default {
   background: 'linear-gradient(180deg, #120d33 0%, #23306b 45%, #4a5d9c 70%, #8aa0cf 100%)',
   setup(api) {
     const stage = api.stage;
+    const ch = challenge(api, { per: 6 });
     sc.stars(stage, 50, 45);
     sc.aurora(stage);
     sc.moon(stage, '6%', '5%', 58);
@@ -99,7 +105,7 @@ export default {
 
     // hiding places
     const spots = SPOTS.map(def => {
-      const s = api.sprite({ html: hiderHtml(def), size: 100, z: 4, tap: () => tapSpot(spot) });
+      const s = api.sprite({ html: hiderHtml(def), size: 100, z: 4, tap: (_, x, y) => tapSpot(spot, x, y) });
       s.el.style.overflow = 'visible';
       const spot = { ...def, s, elf: null, wob: 0 };
       return spot;
@@ -147,12 +153,20 @@ export default {
       return { x: sp.x + dir * sp.pw * 0.4 * t, y: sp.y - sp.ph * 0.12, rot: dir * 0.38 * t };
     }
 
-    let streak = 0;
-
-    function peek(sp, { santa = false, stay = 3, member = null, cheer = false } = {}) {
+    function peek(sp, { santa = false, stay = 3, member = null, cheer = false, decoy = null, double = false } = {}) {
       const size = santa ? elfSize() * 1.08 : elfSize();
-      const elf = api.sprite({ emoji: santa || member ? '' : pick(ELVES), size, z: 3, tap: () => catchElf(sp) });
+      const elf = api.sprite({ emoji: santa || member || decoy ? '' : pick(ELVES), size, z: 3, tap: () => catchElf(sp) });
       if (santa) elf.set('🎅');
+      if (decoy === 'owl') elf.set('🦉');
+      if (decoy === 'snowman') {
+        // a sleepy little snowman in a nightcap
+        elf.el.innerHTML = `<img src="${artURL('snowman')}" alt="" draggable="false" style="width:100%;height:100%;display:block;filter:saturate(.7)">`;
+      }
+      if (decoy) {
+        const z = h('div', { style: { position: 'absolute', right: '-18%', top: '-22%', fontSize: size * 0.32 + 'px', color: '#dfe9ff', fontWeight: 700, pointerEvents: 'none' } }, 'z');
+        elf.el.append(z);
+        elf.el.style.opacity = '.92';
+      }
       elf.r = size * 0.6;
       if (member && api.family) {
         // a relative playing hide-and-seek, wearing an elf hat
@@ -164,17 +178,18 @@ export default {
         if (cheer) elf.el.style.filter = 'drop-shadow(0 0 12px #ffd84d) drop-shadow(0 0 4px #fff)';
       }
       if (santa) elf.el.style.filter = 'drop-shadow(0 0 14px #ffd84d) drop-shadow(0 0 4px #fff)';
-      elf.data = { t: 0, stay, age: 0, santa, member, cheer, phase: 'in', blink: rand(0, 6) };
+      elf.data = { t: 0, stay, age: 0, santa, member, cheer, decoy, double, phase: 'in', blink: rand(0, 6) };
       sp.elf = elf;
       const p = elfPose(sp, elf, 0);
       elf.x = p.x; elf.y = p.y;
-      api.sfx.note(santa ? 7 : Math.floor(rand(2, 6)));
+      if (decoy) api.sfx.soft(); else api.sfx.note(santa ? 7 : Math.floor(rand(2, 6)));
       return elf;
     }
 
     function catchElf(sp) {
       const elf = sp.elf;
       if (!elf || elf.data.phase === 'caught') return;
+      if (elf.data.decoy) return tapDecoy(sp, elf);
       sp.elf = null;
       elf.tap = null;
       elf.data.phase = 'caught';
@@ -183,39 +198,64 @@ export default {
       elf.data.vx = (sp.x < api.W / 2 ? 1 : -1) * rand(60, 140);
       elf.el.style.zIndex = 9;
       sp.wob = 1;
-      streak++;
       api.sfx.giggle();
       api.sparkle(sp.x, sp.y - sp.ph * 0.4, 10, ['#ffffff', '#dff1ff', '#ffe27a']);
+      // a quick double-peek caught on its second pop is worth a little more
+      const quick = elf.data.second ? 1 : 0;
       if (elf.data.cheer) {
         api.sfx.bonus();
-        api.addPoints(3, elf.x, elf.y - 30, '#ffd84d');
+        ch.hit(3, elf.x, elf.y - 30, '#ffd84d');
         api.float(elf.x, elf.y - 70, '💛');
       } else if (elf.data.member) {
         api.sfx.chime();
-        api.addPoints(2, elf.x, elf.y - 30, '#ff9ecb');
+        ch.hit(2 + quick, elf.x, elf.y - 30, '#ff9ecb');
       } else if (elf.data.santa) {
         api.sfx.bell();
-        api.addPoints(5, elf.x, elf.y - 30, '#ffd84d');
+        ch.hit(5, elf.x, elf.y - 30, '#ffd84d');
         api.float(elf.x, elf.y - 70, '🎅');
       } else {
         api.sfx.chime();
-        api.addPoints(1, elf.x, elf.y - 30);
-      }
-      if (streak % 5 === 0) {
-        api.after(250, () => { api.sfx.bonus(); api.addPoints(3, api.W / 2, api.H * 0.18, '#7bed9f'); api.float(api.W / 2, api.H * 0.18 - 40, '🧝🧝🧝'); });
+        ch.hit(1 + quick, elf.x, elf.y - 30);
       }
       api.goalStep();
     }
 
-    function tapSpot(sp) {
-      if (sp.elf && sp.elf.data.phase !== 'caught') return catchElf(sp);
+    // a sleepy decoy: it yawns and ducks away; no points, and the combo starts again
+    function tapDecoy(sp, d) {
+      if (d.data.phase === 'away') return;
+      d.data.phase = 'away';
+      d.tap = null;
+      sp.wob = 1;
+      ch.miss();
+      api.sfx.soft();
+      api.float(d.x, d.y - d.size * 0.6, '💤');
+    }
+
+    function tapSpot(sp, x, y) {
+      const e = sp.elf;
+      // before the present a tap anywhere on the hiding place finds the elf;
+      // after it, you have to tap the elf itself
+      if (e && e.data.phase !== 'caught' && (!api.goalDone || Math.hypot(e.x - x, e.y - y) < e.size * 0.85)) return catchElf(sp);
+      if (api.goalDone && e && !e.data.decoy && e.data.phase !== 'caught') ch.miss();
       // nobody home: the hider wiggles and shakes off a little snow
       sp.wob = 1;
       api.sfx.tap();
       api.sparkle(sp.x, sp.y - sp.ph * 0.45, 6, ['#ffffff', '#e8f2ff']);
     }
 
-    api.onMiss((x, y) => { api.ripple(x, y); api.sfx.tap(); });
+    // a tap that just misses an elf still finds it (little fingers are not precise)
+    api.onMiss((x, y) => {
+      api.ripple(x, y); api.sfx.tap();
+      if (api.goalDone) return;
+      let best = null, bd = elfSize() * 1.4;
+      for (const sp of spots) {
+        const e = sp.elf;
+        if (!e || e.data.decoy || e.data.phase === 'caught' || e.data.phase === 'away') continue;
+        const d = Math.hypot(e.x - x, e.y - y);
+        if (d < bd) { bd = d; best = sp; }
+      }
+      if (best) catchElf(best);
+    });
 
     // the first elf waits under the hint hand until it is found
     const startSpot = spots.find(sp => sp.id === 'giftA');
@@ -225,17 +265,32 @@ export default {
     api.hint(firstElf);
 
     function spawn() {
-      const out = spots.filter(sp => sp.elf).length;
-      const maxOut = 1 + Math.floor(api.progress * 3); // 1 at the start, up to 3 near the end
+      const out = spots.filter(sp => sp.elf && !sp.elf.data.decoy).length;
+      // gentle before the present (two at most, long peeks); then levels take over
+      const maxOut = api.goalDone ? ch.pick([2, 3, 3, 4, 4]) : 2;
       if (out >= maxOut) return;
       const free = spots.filter(sp => !sp.elf);
       if (!free.length) return;
       const sp = pick(free);
+      const stay = api.goalDone ? ch.pick([2.6, 2.0, 1.6, 1.3, 1.05]) : 3.0;
+      // sleepy decoys peek out too once the levels start
+      if (api.goalDone && Math.random() < ch.pick([0, 0.22, 0.28, 0.32, 0.36])) {
+        peek(sp, { decoy: pick(['owl', 'snowman']), stay: stay * 1.3 });
+        return;
+      }
       const santa = api.time > 5 && Math.random() < 0.08;
-      // now and then a relative hides among the elves (worth 2)
       // often a relative hides among the elves (worth 2)
       const member = !santa && Math.random() < 0.35 ? api.family?.next() : null;
-      peek(sp, { santa, member, stay: 3.2 - api.progress * 1.6 });
+      const double = api.goalDone && !santa && Math.random() < ch.pick([0, 0, 0.25, 0.32, 0.4]);
+      peek(sp, { santa, member, stay: double ? 0.45 : stay, double });
+    }
+    // a double-peek: the elf ducks, then pops up somewhere else for a blink
+    function secondPeek(member, fromSp) {
+      const free = spots.filter(sp => !sp.elf && sp !== fromSp);
+      if (!free.length || !api.running) return;
+      const e = peek(pick(free), { member, stay: ch.pick([1.4, 1.2, 1.0, 0.85, 0.75]) });
+      e.data.second = true;
+      e.data.t = 0.4;
     }
     // a cheer from a relative: they pop out of a hiding place, glowing, for a while (3 points)
     // a relative's turn works the same way: it's their go to hide, and yours to find them
@@ -257,7 +312,18 @@ export default {
       api.sparkle(best.x, best.y - best.ph * 0.45, 6, [m.color, '#ffffff']);
     });
 
-    api.every(() => 1300 - api.progress * 600, spawn, 900);
+    api.every(() => (api.goalDone ? ch.pick([1100, 900, 780, 680, 600]) : 1250), spawn, 900);
+
+    // the skilled bot taps the elf that has been out longest (never a decoy)
+    api.bot = () => {
+      let best = null;
+      for (const sp of spots) {
+        const e = sp.elf;
+        if (!e || e.data.decoy || e.data.phase === 'caught' || e.data.phase === 'away' || e.data.age < 0.25) continue;
+        if (!best || e.data.age > best.data.age) best = e;
+      }
+      return best ? { x: best.x, y: best.y, wait: 160 } : null;
+    };
 
     api.loop(dt => {
       layout();
@@ -279,7 +345,12 @@ export default {
           if (d.age > d.stay) d.phase = 'away';
         } else if (d.phase === 'away') {
           d.t -= dt * 3;
-          if (d.t <= 0) { elf.remove(); sp.elf = null; streak = 0; continue; }
+          if (d.t <= 0) {
+            elf.remove(); sp.elf = null;
+            if (d.double && !d.decoy) api.after(220, () => secondPeek(d.member, sp));
+            else if (!d.decoy && api.goalDone) ch.miss();
+            continue;
+          }
         }
         // ease out-back for a springy peek
         const t = d.t, c = 1.7;
