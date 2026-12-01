@@ -1135,8 +1135,10 @@ function finaleTree() {
   const data = net.familyData();
   const members = data?.members?.length ? data.members : [store.player()];
   const meId = store.player()?.id;
-  const gifts = members.reduce((a, m) => a + (m.id === meId ? store.presents() : net.memberTotal(m.id).presents), 0);
-  return faceTree(members.map(m => ({ m, me: m.id === meId })), { allLit: true, gifts });
+  const list = members.map(m => ({ m, me: m.id === meId, ...(m.id === meId ? { presents: store.presents(), points: store.total() } : net.memberTotal(m.id)) }));
+  // the leader hangs at the top
+  list.sort((a, b) => b.presents - a.presents || b.points - a.points);
+  return faceTree(list, { allLit: true, gifts: list.reduce((a, x) => a + x.presents, 0) });
 }
 
 function showFinale() {
