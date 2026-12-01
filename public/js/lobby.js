@@ -29,7 +29,8 @@ const COUNT = 10;
 
 /**
  * Show the lobby of door `day` inside `host`.
- * onPlay(together): start the round (together: started by the family countdown).
+ * onPlay(together, ids): start the round (together: started by the family countdown;
+ *   ids: the others who start it with me).
  * onWatch(member): I came only to watch, and `member` just started playing.
  * onHome(): back to the trail.
  * Returns { close }.
@@ -210,7 +211,7 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
   function start(together) {
     if (closed) return;
     close();
-    onPlay(together);
+    onPlay(together, together ? [...seen] : []);
   }
 
   const offs = [net.on('presence', render), net.on('family', render)];
