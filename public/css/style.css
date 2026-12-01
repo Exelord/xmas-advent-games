@@ -4,24 +4,24 @@
   --night: #0c1433;
   --night-2: #16285a;
   --sky-low: #2a4a8c;
-  /* cards: a deep Christmas-tree green page on a silent night, candle-cream
+  /* cards: a Christmas night-blue page a shade lighter than the sky, candle-cream
      words, a thin gold-thread frame. (--ink is the words, --paper the page.)
      The whole card palette lives here: swap these lines to recolour every card.
-     Night-blue version (Dec 1): paper #15214d, paper-2 #1e2d62, edge #34457f,
-     lift #26387a, deep #0f1940, ink-soft #b9c2e0, glow rgba(150,180,255,.16). */
+     Tree-green version (Dec 1): paper #10301f, paper-2 #173d29, edge #2c5a40,
+     lift #1e4a33, deep #0a2216, ink-soft #c2d3c4, glow rgba(190,230,200,.10). */
   --ink: #f4ead4;
-  --ink-soft: #c2d3c4;
-  --paper: #10301f;
-  --paper-2: #173d29;
-  --paper-edge: #2c5a40;
+  --ink-soft: #b9c2e0;
+  --paper: #15214d;
+  --paper-2: #1e2d62;
+  --paper-edge: #34457f;
   --paper-gold: rgba(242, 193, 78, .45);
-  --paper-lift: #1e4a33;
-  --paper-deep: #0a2216;
-  --paper-glow: rgba(190, 230, 200, .10);
-  --paper-fade: rgba(16, 48, 31, 0);
+  --paper-lift: #26387a;
+  --paper-deep: #0f1940;
+  --paper-glow: rgba(150, 180, 255, .16);
+  --paper-fade: rgba(21, 33, 77, 0);
   --paper-on: rgba(242, 193, 78, .16);
   /* the cards that sit on the page itself (countdown sign, story pages on the
-     trail, small tags) stay Christmas night blue; pop-up cards are green */
+     trail, small tags): Christmas night blue, same as pop-ups for now */
   --page-paper: #15214d; --page-paper-2: #1e2d62; --page-paper-edge: #34457f;
   --page-paper-lift: #26387a; --page-ink-soft: #b9c2e0;
   /* Christmas texture on the cards: faint drawn snowflakes, a soft felt grain
@@ -1037,7 +1037,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* the next door's countdown: a cream paper tag tied on below the number */
 .door .door-clock { position: absolute; z-index: 3; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px;
-  background: var(--paper, #10301f); color: var(--ink, #f4ead4); font: 800 clamp(12px, 3.4vw, 15px)/1.1 var(--sans, Nunito, sans-serif);
+  background: var(--paper, #15214d); color: var(--ink, #f4ead4); font: 800 clamp(12px, 3.4vw, 15px)/1.1 var(--sans, Nunito, sans-serif);
   font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: .02em;
   box-shadow: 0 0 0 2px var(--paper-gold, rgba(242, 193, 78, .42)), 0 2px 0 rgba(5, 10, 30, .35); pointer-events: none; }
 .door.counting .num { margin-bottom: 30%; }
@@ -1068,7 +1068,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .fam-mail { position: relative; width: 54px; height: 54px; font-size: 28px; background: #1c2c60; border: 2px solid rgba(242, 193, 78, .5); }
 .fam-mail-count { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; font-size: 13px; line-height: 22px; font-weight: 900; background: var(--gold); color: #3a2a00; }
 
-/* on-page cards in Christmas night blue (pop-up cards stay tree green) */
+/* on-page cards in Christmas night blue (story tints in .story.tint-* win) */
 .countdown.sign, .story, .party-wait, .door .door-clock, .today-tree, .pawn.more b {
   --paper: var(--page-paper); --paper-2: var(--page-paper-2); --paper-edge: var(--page-paper-edge);
   --paper-lift: var(--page-paper-lift); --ink-soft: var(--page-ink-soft);
