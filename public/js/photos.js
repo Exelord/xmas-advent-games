@@ -216,12 +216,14 @@ export function winnersLine() {
     const m = memberOf(p.id);
     const img = h('img', { class: 'ix-img', alt: m ? displayName(m) : '', draggable: 'false', decoding: 'async' });
     const pic = h('button', {
-      class: 'pl-photo wl-photo', style: { '--tilt': ((i % 2 ? 1 : -1) * (2 + (p.day + i) % 3)) + 'deg' },
+      class: 'pl-photo wl-photo',
       'aria-label': t('showPlay', { n: p.day }) + (m ? ': ' + displayName(m) : ''),
       onclick: () => { unlock(); sfx.tap(); playSlideshow([p.day], { start: p.id }); },
     }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
       instax(img, p, { cap: dateOf(p.day, 'short') }),
       h('span', { class: 'wl-crown emoji', 'aria-hidden': 'true' }, '👑'));
+    // (a CSS variable can't go through h()'s style object)
+    pic.style.setProperty('--tilt', ((i % 2 ? 1 : -1) * (2 + (p.day + i) % 3)) + 'deg');
     strip.append(pic);
     whenSeen(pic, () => fillImg(img, p, true));
   });
