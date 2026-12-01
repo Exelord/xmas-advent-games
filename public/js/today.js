@@ -144,9 +144,9 @@ function faceSpots(n) {
 
 /** The family's Christmas tree with everyone's face hanging on it: bright once
  *  they've played today's door, asleep until then. The star lights when everyone has. */
-export function faceTree(list, { allLit = false } = {}) {
+export function faceTree(list, { allLit = false, gifts = null } = {}) {
   const everyone = allLit || (list.length > 1 && list.every(x => x.played));
-  const box = h('div', { class: 'ft-tree' + (everyone ? ' all' : '') }, bigTree(everyone, { bare: true }));
+  const box = h('div', { class: 'ft-tree' + (everyone ? ' all' : '') }, bigTree(everyone, { bare: true, gifts }));
   const { spots, size } = faceSpots(list.length);
   list.forEach((x, i) => {
     const [u, v] = spots[i];
@@ -219,7 +219,7 @@ export function familyCard({ onPlay }) {
     h('div', { class: 'card tt-card' },
       h('h2', {}, t(goal ? 'treeTitle' : 'presentsTree')),
       goal ? h('p', { class: 'tt-sub' }, (g ? g.icon + ' ' + gameTitle(day, g) + ' · ' : ''), h('b', {}, played), '/' + list.length) : null,
-      faceTree(list),
+      faceTree(list, { gifts: sum }),
       h('div', { class: 'ft-total', title: t('presentsTree') }, h('span', { class: 'emoji' }, '🎁'), String(sum)),
       h('div', { class: 'tt-list' }, ...rows),
       h('div', { class: 'ft-mine' }, avatar(store.player(), 36), h('span', { class: 'emoji' }, '🎁'), h('b', {}, String(store.presents())), '/' + store.DAYS),
