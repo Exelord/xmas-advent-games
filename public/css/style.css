@@ -638,7 +638,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ft-mine b { color: var(--gold-ink); font-size: 22px; }
 .tt-sub b { color: var(--gold-ink); font-size: 20px; }
 @media (prefers-reduced-motion: reduce) { .ft-face, .ft-tree.all .big-tree-art .tstar { animation: none; } }
-.tt-green::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 26%, rgba(238,243,251,.95) 26% 30%, transparent 30% 53%, rgba(238,243,251,.95) 53% 57%, transparent 57%); }
 .gift-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
 .gift-slot { aspect-ratio: 1; border-radius: 12px; background: var(--glass-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--cream-dim); font-family: var(--serif); }
 .gift-slot .emoji { font-size: 24px; display: inline-block; }
@@ -942,13 +941,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- today's family tree (the shared goal of the day) ---------- */
 .today-tree { display: flex; align-items: center; gap: 14px; margin: 4px auto 12px; padding: 10px 16px 10px 10px; border-radius: 24px; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px var(--paper-gold), 0 4px 0 rgba(0,0,0,.25), 0 12px 24px rgba(0,0,0,.3); font: inherit; cursor: pointer; max-width: 360px; width: calc(100% - 24px); }
-.tt-tree { position: relative; width: 128px; height: 136px; flex: 0 0 auto; }
-.tt-green { position: absolute; inset: 14px 0 0; background: linear-gradient(180deg, #2f7d64, #22604d 60%, #1a4a3e); clip-path: polygon(50% 0, 64% 28%, 57% 28%, 78% 55%, 69% 55%, 100% 100%, 0 100%, 31% 55%, 22% 55%, 43% 28%, 36% 28%); }
-.tt-star { position: absolute; left: 0; right: 0; top: -6px; text-align: center; font-size: 30px; opacity: .35; transition: opacity .6s; }
+.tt-tree { position: relative; width: 122px; height: 151px; flex: 0 0 auto; }
+/* the family tree card's own tree at full size, scaled down so it looks exactly the same */
+.tt-tree .ft-tree { position: absolute; left: 0; top: 0; width: 270px; margin: 0; transform: scale(.452); transform-origin: 0 0; }
+.tt-tree .ft-face { animation: none; }
 /* centred without transform, so the pulse (a scale) keeps it on the treetop instead of jumping sideways */
-.tt-tree.all .tt-star { opacity: 1; text-shadow: 0 0 14px #ffd84d; animation: pulse 1.2s infinite; }
-.tt-bulb { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; opacity: .4; transition: opacity .5s; }
-.tt-bulb.on { opacity: 1; box-shadow: 0 0 0 2px #d9a632, 0 0 10px 3px rgba(255, 176, 72, .5); }
 @keyframes twinkle-on { 50% { box-shadow: 0 0 0 3px var(--c), 0 0 24px 8px var(--c); } }
 .tt-info { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tt-count { font-size: 22px; font-weight: 800; color: var(--ink-soft); }

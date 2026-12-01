@@ -32,9 +32,6 @@ export function todayStatus(day = store.todayDoor()) {
   });
 }
 
-// bulb spots on the tree, top to bottom (x, y as fractions of the tree box)
-const SPOTS = [[.5, .3], [.36, .46], [.64, .46], [.28, .62], [.5, .6], [.72, .62], [.2, .8], [.4, .78], [.6, .78], [.8, .8], [.5, .9], [.3, .92], [.7, .92]];
-
 /** The tree element for the calendar, or null. onPlay(day) starts today's game. */
 export function todayTree({ onPlay }) {
   const day = store.todayDoor();
@@ -43,17 +40,9 @@ export function todayTree({ onPlay }) {
   const played = list.filter(x => x.played).length;
   const all = played === list.length;
 
-  const tree = h('div', { class: 'tt-tree' + (all ? ' all' : '') },
-    h('div', { class: 'tt-green' }),
-    h('div', { class: 'tt-star emoji' }, '⭐'));
-  const shown = list.slice(0, SPOTS.length);
-  shown.forEach((x, i) => {
-    // spread the bulbs over the whole tree, top to bottom
-    const [u, v] = SPOTS[shown.length < 2 ? 4 : Math.round(i * (SPOTS.length - 1) / (shown.length - 1))];
-    const b = h('div', { class: 'tt-bulb' + (x.played ? ' on' : ''), style: { left: u * 100 + '%', top: v * 100 + '%' } }, avatar(x.m, 28));
-    b.style.setProperty('--c', x.m.color);
-    tree.append(b);
-  });
+  // the very same tree as in the family tree card, just smaller
+  const fam = familyList(day).sort(byRank);
+  const tree = h('div', { class: 'tt-tree' }, faceTree(fam, { gifts: fam.reduce((n, x) => n + x.presents, 0) }));
 
   const jar = net.jarOf(day);
   const el = h('button', { class: 'today-tree', 'aria-label': t('treeTitle'), onclick: () => { sfx.tap(); familyCard({ onPlay }); } },
@@ -87,6 +76,9 @@ function nudgeText(m, day) {
 
 /** Everyone in the family, with today's door and their presents so far:
  *  [{ m, played, opened, me, presents, points }]. played is null without a door today. */
+/** leaderboard order: presents, then points */
+const byRank = (a, b) => b.presents - a.presents || b.points - a.points;
+
 function familyList(day) {
   const data = net.familyData();
   const meId = store.player()?.id;
@@ -191,7 +183,7 @@ export function familyCard({ onPlay }) {
   const sum = list.reduce((a, x) => a + x.presents, 0);
   const g = day ? gameFor(day) : null;
 
-  const ranked = [...list].sort((a, b) => b.presents - a.presents || b.points - a.points);
+  const ranked = [...list].sort(byRank);
   const medals = ['🥇', '🥈', '🥉'];
   const rows = ranked.map((x, i) => {
     // the top three wear a medal on their face
