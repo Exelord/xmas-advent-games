@@ -15,6 +15,7 @@ import * as story from './story.js';
 import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
 import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
+import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
 
@@ -186,6 +187,9 @@ function snowTrail(today) {
   // Pip, Moss and Spark have walked the trail this far, and wait on the road for the next door
   // (before December the friends wait at the start of the trail for door 1)
   trail.append(trailParty(here));
+  // and every day Filip hides a little surprise in the snow along the walked trail
+  const surprise = trailSurprise(here);
+  if (surprise) trail.append(surprise);
   trail.append(pawnLayer(pawns));
   if (!here) trail.classList.add('prestart');
   // the big tree waiting at the end of the trail
@@ -539,6 +543,8 @@ function drawTrail(trail) {
       party.style.top = (p.y - (hereIdx < 0 ? 4 : 22)) + 'px';
       party.classList.add('placed');
     }
+    // Filip's surprise of the day, in the snow clear of all of the above
+    placeSurprise(trail, box, road);
   };
   requestAnimationFrame(() => { paint(); if (trail.isConnected) hopPawns(trail); });
   // one observer for the trail on screen (the calendar is redrawn often)
