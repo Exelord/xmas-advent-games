@@ -1409,7 +1409,7 @@ net.on('presence', list => {
   // someone is waiting in a door's lobby: offer to join them
   for (const o of list) {
     const inLobby = o.state === 'lobby' && o.day;
-    if (inLobby && !wasInLobby.has(o.id) && o.id !== me && view === 'calendar') lobbyToast(o);
+    if (inLobby && !wasInLobby.has(o.id) && o.id !== me && view === 'calendar') lobbyToast(o, true);
   }
   wasInLobby.clear();
   for (const o of list) if (o.state === 'lobby' && o.day) wasInLobby.add(o.id);
@@ -1424,11 +1424,15 @@ net.on('presence', list => {
 });
 let presenceSig = '';
 const wasInLobby = new Set();
+const lobbyToasted = new Map(); // "id:day" -> when I last showed it (presence can flicker as others join)
 
 /** A relative waits in the lobby of a door I can play: their face, the game, a wave; tap to join. */
-function lobbyToast(o) {
+function lobbyToast(o, once = false) {
   const m = net.member(o.id);
   if (!m || !store.isUnlocked(o.day) || !gameFor(o.day)) return;
+  const key = o.id + ':' + o.day;
+  if (once && Date.now() - (lobbyToasted.get(key) || 0) < 3 * 60e3) return;
+  lobbyToasted.set(key, Date.now());
   toast(m, h('span', { class: 'emoji' }, gameFor(o.day).icon), h('span', { class: 'toast-text' }, t('lobbyJoin')), h('span', { class: 'emoji big' }, '👋'), () => enterLobby(o.day));
   sfx.bell();
 }
