@@ -9,7 +9,7 @@ import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
-import { t, gameTitle, langPicker, onLangChange } from './i18n.js';
+import { t, gameTitle, langPicker, onLangChange, daysToChristmas } from './i18n.js';
 import * as story from './story.js';
 import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
@@ -71,7 +71,7 @@ function renderCalendar({ toToday = true } = {}) {
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
-    h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), t('calendarTitle'), h('span', { class: 'flake' }, '❄')),
+    h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), daysToChristmas(sleepsToChristmas()), h('span', { class: 'flake' }, '❄')),
     h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: playDay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
   );
@@ -104,6 +104,13 @@ function renderCalendar({ toToday = true } = {}) {
   checkMyName();
   // start where the story is today
   if (toToday) requestAnimationFrame(() => scrollToToday(wrap));
+}
+
+/** Days left until Christmas Day by the calendar: 24 on Dec 1, 1 on Dec 24, 0 from Christmas on. */
+function sleepsToChristmas() {
+  const d = store.now();
+  const today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.max(0, Math.round((Date.UTC(store.seasonYear(d), 11, 25) - today) / 86400000));
 }
 
 /** The countdown sign is also the way to today's door: tap it and the trail
