@@ -957,9 +957,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-row .tt-gifts { display: flex; align-items: center; gap: 3px; }
 .tt-row .tt-act { display: flex; gap: 6px; margin-left: auto; }
 .tt-row .tt-name { flex: 1; min-width: 60px; text-align: left; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-row.waiting .tt-pic > .avatar { opacity: .6; }
 .tt-row .cheer-btn { width: 46px; height: 46px; font-size: 24px; display: grid; place-items: center; text-decoration: none; }
-.tt-row .tt-done { font-size: 30px; }
 .tt-row .tt-play { width: 54px; min-width: 0; height: 54px; padding: 0; font-size: 26px; }
 
 /* ---------- language picker on the paper cards (see .lang-picker in the languages change) ---------- */
