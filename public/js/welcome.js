@@ -21,7 +21,7 @@ const FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,
 function loadStyles() {
   if (document.getElementById('welcome-css')) return;
   document.head.append(
-    h('link', { id: 'welcome-css', rel: 'stylesheet', href: 'css/welcome.css' }),
+    h('link', { id: 'welcome-css', rel: 'stylesheet', href: new URL('../css/welcome.css', import.meta.url).href }),
     h('link', { rel: 'stylesheet', href: FONTS }));
 }
 

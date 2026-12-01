@@ -218,6 +218,33 @@ function pawnLayer(squares) {
   return layer;
 }
 
+/** The trail's road measured in plain JS: the same curves drawTrail() draws
+ *  (one cubic from each stop to the next), sampled every couple of pixels.
+ *  SVG getPointAtLength() re-measures the whole path on every call, which on
+ *  a long trail and a slow phone took most of a minute. */
+function roadMeasure(pts) {
+  const xs = [pts[0][0]], ys = [pts[0][1]], ls = [0];
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], my = (y0 + y1) / 2;
+    const n = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+      const x = a * x0 + b * x0 + c * x1 + d * x1, y = a * y0 + b * my + c * my + d * y1;
+      ls.push(ls[ls.length - 1] + Math.hypot(x - xs[xs.length - 1], y - ys[ys.length - 1]));
+      xs.push(x); ys.push(y);
+    }
+  }
+  const total = ls[ls.length - 1];
+  const point = l => {
+    l = Math.max(0, Math.min(total, l));
+    let lo = 0, hi = ls.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ls[m] <= l) lo = m; else hi = m; }
+    const f = ls[hi] > ls[lo] ? (l - ls[lo]) / (ls[hi] - ls[lo]) : 0;
+    return { x: xs[lo] + (xs[hi] - xs[lo]) * f, y: ys[lo] + (ys[hi] - ys[lo]) * f };
+  };
+  return { total, point };
+}
+
 /** Stand the pawns on the road, out in front of the door they last passed
  *  (they have already walked past it): a loose little crowd, up to four side
  *  by side across the road, each row a step further on, every pawn a bit off
@@ -230,9 +257,15 @@ function placePawns(trail, box, road) {
   const hereSq = Number(trail.querySelector('.stop.here')?.dataset.day) || 0;
   let reach = 0;
   const rel = r => ({ l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top });
+  // read every size and place before the first move: a read after a write
+  // makes the browser lay out the whole trail again, once per try
+  const size = new Map(pawns.map(p => [p, { w: p.offsetWidth || 32, h: p.offsetHeight || 40 }]));
+  const stopBox = new Map([...trail.querySelectorAll('.stop[data-day]')].map(e => [+e.dataset.day, rel(e.getBoundingClientRect())]));
+  const intro = trail.querySelector('.story.intro');
+  if (intro) stopBox.set(0, rel(intro.getBoundingClientRect()));
   const blocks = [...trail.querySelectorAll('.story, .door-spot, .big-tree')].map(e => rel(e.getBoundingClientRect()));
-  const total = road.getTotalLength(), samples = [];
-  for (let l = 0; l <= total; l += 4) { const p = road.getPointAtLength(l); samples.push([l, p.x, p.y]); }
+  const total = road.total, samples = [];
+  for (let l = 0; l <= total; l += 4) { const p = road.point(l); samples.push([l, p.x, p.y]); }
   const at = l => samples[Math.max(0, Math.min(samples.length - 1, Math.round(l / 4)))];
   const taken = [];
   const hits = (a, list, pad) => list.some(o => a.l < o.r + pad && a.r > o.l - pad && a.t < o.b + pad && a.b > o.t - pad);
@@ -241,15 +274,15 @@ function placePawns(trail, box, road) {
   const bySquare = new Map();
   for (const p of pawns) { const sq = +p.dataset.square; if (!bySquare.has(sq)) bySquare.set(sq, []); bySquare.get(sq).push(p); }
   for (const [sq, list] of bySquare) {
-    const from = sq === 0 ? trail.querySelector('.story.intro') : trail.querySelector(`.stop[data-day="${sq}"]`);
+    const from = stopBox.get(sq);
     if (!from) continue;
     // past the door, out in the open snow on the way to the next one (right
     // after today's door, where the friends wait for the next one), and never
     // as far as the next door's story
-    const fromB = rel(from.getBoundingClientRect()).b;
+    const fromB = from.b;
     const startY = fromB + (sq === hereSq ? 14 : 84);
-    const next = trail.querySelector(`.stop[data-day="${sq + 1}"]`);
-    const limitY = next ? rel(next.getBoundingClientRect()).t - 6 : Infinity;
+    const next = stopBox.get(sq + 1);
+    const limitY = next ? next.t - 6 : Infinity;
     let i = samples.findIndex(s => s[2] >= startY);
     let l = i < 0 ? total : samples[i][0];
     const rows = [];
@@ -263,7 +296,7 @@ function placePawns(trail, box, road) {
         if (squeeze && l > total) break;
         const [, x, y] = at(l);
         const spots = row.map((p, j) => {
-          const w = p.offsetWidth || 32, hgt = p.offsetHeight || 40, id = p.dataset.id;
+          const { w, h: hgt } = size.get(p), id = p.dataset.id;
           // a level row across the road, each pawn just a little off the line
           const side = (j - (row.length - 1) / 2) * 34 + wob(id, 1) * 5;
           const fwd = wob(id, 2) * 6 + (j % 2 ? 3 : -3);
@@ -435,9 +468,9 @@ function drawTrail(trail) {
     }
     // how far the trail has been walked: up to today's door
     const hereIdx = [...trail.querySelectorAll('.stop')].findIndex(s => s.classList.contains('here'));
-    let walked = '';
+    let walked = '', upto = null;
     if (hereIdx >= 0) {
-      const upto = pts.slice(0, hereIdx + 2);
+      upto = pts.slice(0, hereIdx + 2);
       walked = `M ${upto[0][0]} ${upto[0][1]}`;
       for (let i = 1; i < upto.length; i++) {
         const [x0, y0] = upto[i - 1], [x1, y1] = upto[i];
@@ -453,10 +486,10 @@ function drawTrail(trail) {
     // little boot prints in the snow, as far as the family has walked
     const wp = svg.querySelector('.walked');
     if (wp) {
-      const len = wp.getTotalLength(), gap = 26;
+      const walk = roadMeasure(upto), len = walk.total, gap = 26;
       let prints = '';
       for (let l = gap, i = 0; l < len - 8; l += gap, i++) {
-        const a = wp.getPointAtLength(l), b = wp.getPointAtLength(Math.min(len, l + 1));
+        const a = walk.point(l), b = walk.point(Math.min(len, l + 1));
         const ang = Math.atan2(b.y - a.y, b.x - a.x), side = i % 2 ? 6 : -6;
         const x = a.x - Math.sin(ang) * side, y = a.y + Math.cos(ang) * side;
         // a boot print: sole and heel, as two rotated ellipses in one path
@@ -471,16 +504,16 @@ function drawTrail(trail) {
     }
     // the family's pawns along the road; those who caught up with today's door
     // stand right after it, and the friends wait for the next door just past them
-    const road = svg.querySelector('.snow-road');
+    const road = roadMeasure(pts);
     const reach = placePawns(trail, box, road);
     // the friends stand on the road just past today's stop (or the story's
     // start, before December), clear of its page
     const party = trail.querySelector('.party');
     const after = trail.querySelector('.stop.here') || (hereIdx < 0 ? intro : null);
     if (party && after && road) {
-      const below = Math.max(after.getBoundingClientRect().bottom - box.top + (hereIdx < 0 ? 8 : 30), reach + 26), total = road.getTotalLength();
-      let l = 0, p = road.getPointAtLength(l);
-      while (p.y < below && l < total) { l += 8; p = road.getPointAtLength(l); }
+      const below = Math.max(after.getBoundingClientRect().bottom - box.top + (hereIdx < 0 ? 8 : 30), reach + 26), total = road.total;
+      let l = 0, p = road.point(l);
+      while (p.y < below && l < total) { l += 8; p = road.point(l); }
       const w = party.offsetWidth || 130;
       party.style.left = Math.max(4, Math.min(box.width - w - 4, p.x - w / 2)) + 'px';
       party.style.top = (p.y - (hereIdx < 0 ? 4 : 22)) + 'px';
