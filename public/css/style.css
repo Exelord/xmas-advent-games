@@ -1557,6 +1557,3 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @keyframes ss-drop { from { opacity: 0; transform: translateY(-24px) rotate(0deg) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .ss-gix { animation: none; } }
 .ss-part { position: absolute; right: 0; bottom: -6px; font: 800 13px var(--sans); color: rgba(255, 233, 168, .75); }
-
-/* the selfie light: the screen turns white for a moment in a dark room */
-.cam-light { position: fixed; inset: 0; z-index: 200; background: #fff; pointer-events: none; }
