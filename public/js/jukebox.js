@@ -4,15 +4,16 @@
 import { h, startBackgroundSnow } from './fx.js';
 import { unlock, startMusic, stopMusic } from './audio.js';
 import { SONGS } from './carols.js';
-import { GAME_FILES, loadGames, gameFor } from './games/index.js';
+import { DAYS, loadGames, gameFor } from './games/index.js';
 import { setSetting, getSetting } from './store.js';
 
 const app = document.getElementById('app');
 startBackgroundSnow(document.getElementById('snow'));
 
-const days = Object.keys(GAME_FILES).map(Number);
-await loadGames(days);
-const rows = [['🎄', 'jingle'], ...days.map(d => [d, gameFor(d)?.music || 'jingle'])];
+// only doors that have opened (each door's carol is part of its game)
+await loadGames(DAYS);
+const days = DAYS.filter(d => gameFor(d));
+const rows = [['🎄', 'jingle'], ...days.map(d => [d, gameFor(d).music || 'jingle'])];
 
 let playing = null;
 const list = h('div', { class: 'jb-list' });

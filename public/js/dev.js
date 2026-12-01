@@ -3,7 +3,8 @@
 import { h, startBackgroundSnow } from './fx.js';
 import { unlock, startMusic, stopMusic } from './audio.js';
 import { runGame } from './engine.js';
-import { GAME_FILES, loadGames, gameFor } from './games/index.js';
+import { DAYS, loadGames, gameFor } from './games/index.js';
+import { loadStory } from './story.js';
 import { avatar, randomCharacter } from './character.js';
 import { createCrowd } from './social.js';
 import { createFamily } from './family.js';
@@ -20,13 +21,13 @@ function picker(msg) {
   app.replaceChildren(h('div', { class: 'card', style: { margin: '20px auto' } },
     h('h2', {}, 'Game lab'), msg ? h('p', {}, msg) : null,
     h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' } },
-      ...Object.entries(GAME_FILES).map(([d, f]) => h('a', { href: '?day=' + d, style: { color: 'inherit', padding: '6px 10px', border: '1px solid #555', borderRadius: '10px' } }, d + ' ' + f.replace('.js', ''))))));
+      ...DAYS.map(d => h('a', { href: '?day=' + d, style: { color: 'inherit', padding: '6px 10px', border: '1px solid #555', borderRadius: '10px' } }, String(d))))));
 }
 
 async function play() {
-  await loadGames([day]);
+  await Promise.all([loadGames([day]), loadStory([day])]);
   const game = gameFor(day);
-  if (!game) return picker(`No game file yet for day ${day} (expected js/games/${GAME_FILES[day]}).`);
+  if (!game) return picker(`Door ${day} isn't open yet (test mode opens every door: /?preview).`);
   const screen = h('div', { class: 'screen with-crowd' });
   app.replaceChildren(screen);
   // stand-in relatives who send a cheer every few seconds, so you can test api.family.onCheer;

@@ -13,34 +13,40 @@
 // the ticket is on screen, and it rests after a while without input.
 
 import { h, sparkle, celebrate } from './fx.js';
-import { t } from './i18n.js';
+import { t, lang } from './i18n.js';
 import * as store from './store.js';
 import { sfx } from './audio.js';
 import { avatar, displayName } from './character.js';
+import { authHeaders } from './net.js';
 
 const W = 640, H = 320, STUB = 500;
 const DAYS = 24;
-const LAST_SHARE = 0.2; // the last door uncovers a fifth of the word
 
 // ---------------------------------------------------------------- the word, in dots
+// The secret word never comes to the page: the server sends the dots (holes)
+// of the doors that have opened so far, each with the door that punches it,
+// laid out for this player and language (GET /api/ticket).
 
-// 5 x 7 dot letters (Ę has its little tail below)
-const GLYPHS = {
-  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
-  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
-  C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
-  D: ['11100', '10010', '10001', '10001', '10001', '10010', '11100'],
-  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
-  Ę: ['11111', '10000', '10000', '11110', '10000', '10000', '11111', '00010', '00011'],
-  I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
-  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
-  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
-  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
-  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
-  V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
-  W: ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
-  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
-};
+const layouts = new Map(); // seed:lang -> { total, r, pitch, grid, holes: [{ x, y, day }] }
+const keyOf = player => (player?.id || 'me') + ':' + lang();
+
+/** Fetch this player's ticket layout (once a page, again after the next door opens). */
+async function loadLayout(player) {
+  const k = keyOf(player);
+  const got = layouts.get(k);
+  if (got && Date.now() - got.at < 10 * 60000) return got;
+  try {
+    const res = await fetch(`/api/ticket?seed=${encodeURIComponent(player?.id || 'me')}&lang=${lang()}`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(res.status);
+    const l = await res.json();
+    l.at = Date.now();
+    layouts.set(k, l);
+    return l;
+  } catch {
+    // offline: a ticket without its holes (the count still shows)
+    return got || { total: 1, r: 4, pitch: 12, grid: { minX: ZONE.x + 20, maxX: ZONE.x + ZONE.w - 20, minY: ZONE.y + 12, maxY: ZONE.y + ZONE.h - 12 }, holes: [] };
+  }
+}
 
 // a small seeded random, so one player's holes are always the same
 function seeded(str) {
@@ -56,44 +62,6 @@ function seeded(str) {
 
 // the word zone on the ticket face
 const ZONE = { x: 58, y: 106, w: 394, h: 114 };
-
-/** Every dot of the word, laid out in the zone, each with the door that punches it. */
-export function wordHoles(word, seed) {
-  const letters = [...word].map(ch => GLYPHS[ch] || GLYPHS.O);
-  const cols = letters.length * 6 - 1;
-  const baseRows = 7;
-  const rows = Math.max(...letters.map(g => g.length));
-  const pitch = Math.min(ZONE.w / cols, ZONE.h / (baseRows + 1.2), 17);
-  const x0 = ZONE.x + (ZONE.w - (cols - 1) * pitch) / 2;
-  const y0 = ZONE.y + (ZONE.h - (baseRows - 1) * pitch) / 2 - (rows > baseRows ? pitch * 0.45 : 0);
-  const holes = [];
-  letters.forEach((g, li) => g.forEach((row, ri) => [...row].forEach((bit, ci) => {
-    if (bit === '1') holes.push({ x: x0 + (li * 6 + ci) * pitch, y: y0 + ri * pitch });
-  })));
-  // scatter the punching order over the whole word (never letter by letter)
-  const rnd = seeded(seed + ':' + word);
-  for (let i = holes.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [holes[i], holes[j]] = [holes[j], holes[i]];
-  }
-  // the last door gets the final fifth; doors 1-23 share the rest unevenly
-  const last = Math.max(1, Math.round(holes.length * LAST_SHARE));
-  const early = holes.length - last;
-  const weights = Array.from({ length: DAYS - 1 }, () => 0.4 + rnd() * 1.6);
-  const sum = weights.reduce((a, b) => a + b, 0);
-  let given = 0, acc = 0;
-  const counts = weights.map(w => {
-    acc += w;
-    const upto = Math.round((acc / sum) * early);
-    const n = upto - given;
-    given = upto;
-    return n;
-  });
-  counts.push(last);
-  let k = 0;
-  counts.forEach((n, d) => { for (let i = 0; i < n; i++) holes[k++].day = d + 1; });
-  return { holes, r: pitch * 0.34, pitch };
-}
 
 // ---------------------------------------------------------------- drawing
 
@@ -166,21 +134,17 @@ function fit(text, maxW) {
  * The ticket element for `player`, with the presents of `doneDays` punched.
  * Returns { el, punch(days, {stagger}), setTilt(rx, ry) }.
  */
-export function ticketEl(player, doneDays = new Set()) {
+export function ticketEl(player, doneDays = new Set(), layout) {
   const id = 'tk' + (++uid);
-  const word = t('ticketWord');
-  const { holes, r } = wordHoles(word, player?.id || 'me');
+  const { holes, r, total } = layout;
   const punched = new Set(holes.filter(o => doneDays.has(o.day)).map(o => holes.indexOf(o)));
 
   const svg = svgEl('svg', { viewBox: `-14 -10 ${W + 28} ${H + 30}`, class: 'ticket-svg', 'aria-hidden': 'true' });
   // the art, as one static string; holes and glare are live elements added after
   let grid = '';
   // faint guide dots over the whole zone (they don't give the word away)
-  const g0 = wordHoles(word, 'grid');
-  const xs = [...new Set(g0.holes.map(o => o.x.toFixed(2)))].map(Number);
-  const ys = [...new Set(g0.holes.map(o => o.y.toFixed(2)))].map(Number);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  for (let x = minX; x <= maxX + 0.1; x += g0.pitch) for (let y = minY; y <= maxY + 0.1; y += g0.pitch)
+  const { minX, maxX, minY, maxY } = layout.grid;
+  for (let x = minX; x <= maxX + 0.1; x += layout.pitch) for (let y = minY; y <= maxY + 0.1; y += layout.pitch)
     grid += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r * 0.32).toFixed(2)}"/>`;
 
   svg.innerHTML = `
@@ -349,7 +313,7 @@ export function ticketEl(player, doneDays = new Set()) {
   // fit long words (other languages) once the fonts have laid out
   requestAnimationFrame(() => text.querySelectorAll('text').forEach(tx => tx._fit && fit(tx, tx._fit)));
 
-  return { el, inner, punch, setTilt, holes, punchedCount: () => punched.size };
+  return { el, inner, punch, setTilt, holes, total, punchedCount: () => punched.size };
 }
 
 // ---------------------------------------------------------------- tilt with finger, mouse or phone
@@ -441,9 +405,14 @@ function myDoneDays() {
  *   title    caption above it
  *   onClose
  */
-export function showTicket(player, doneDays, { fly = false, punch = null, title = null, hint = true, onClose } = {}) {
+export async function showTicket(player, doneDays, opts = {}) {
+  const layout = await loadLayout(player);
+  return drawTicket(player, doneDays, layout, opts);
+}
+
+function drawTicket(player, doneDays, layout, { fly = false, punch = null, title = null, hint = true, onClose } = {}) {
   const already = new Set([...doneDays].filter(d => !punch || !punch.has(d)));
-  const tk = ticketEl(player, already);
+  const tk = ticketEl(player, already, layout);
   const stage = h('div', { class: 'ticket-stage' }, h('div', { class: 'ticket-burst' }), tk.el);
   const caption = h('h2', { class: 'ticket-title' }, title || t('ticketTitle'));
   const note = h('p', { class: 'ticket-hint' }, hint ? t('ticketHint') : '');
@@ -460,7 +429,7 @@ export function showTicket(player, doneDays, { fly = false, punch = null, title 
     setTimeout(() => tk.punch(punch).then(n => {
       if (!n) return;
       sfx.bonus();
-      if (tk.punchedCount() === tk.holes.length) { sfx.win(); celebrate('confetti', 2500); }
+      if (tk.punchedCount() >= tk.total) { sfx.win(); celebrate('confetti', 2500); }
     }), 350);
   };
 
