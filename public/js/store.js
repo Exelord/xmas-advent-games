@@ -143,7 +143,8 @@ export function adoptPlayer(ch, days = {}) {
   state.player = { id: ch.id, name: ch.name || '', face: ch.face, hat: ch.hat, color: ch.color, pin: ch.pin };
   for (const [day, s] of Object.entries(days)) {
     const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
-    if (s.d) r.done = true;
+    // presents won earlier (on another device) have already been unwrapped there
+    if (s.d) { r.done = true; r.unwrapped = true; }
     if (r.best === null || s.b > r.best) r.best = s.b;
   }
   save();
@@ -187,6 +188,15 @@ export function recordRound(day, points, done) {
   }
   save();
   return { counted, onTime, opened, newBest, best: r.best, done: r.done };
+}
+
+/** The won present of `day` has been unwrapped: from now on its door shows it open. */
+export function markUnwrapped(day) {
+  const r = state.scores[day];
+  if (!r || !r.done || r.unwrapped) return false;
+  r.unwrapped = true;
+  save();
+  return true;
 }
 
 /** Presents opened (goals reached on their own day). */
