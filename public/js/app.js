@@ -225,9 +225,12 @@ function pawnLayer(squares) {
  *  door, a story page or another pawn. */
 function placePawns(trail, box, road) {
   const pawns = [...trail.querySelectorAll('.pawn-layer .pawn')];
-  if (!pawns.length || !road) return;
+  if (!pawns.length || !road) return 0;
+  // today's square: the furthest anyone can be; Filip and friends wait just past these pawns
+  const hereSq = Number(trail.querySelector('.stop.here')?.dataset.day) || 0;
+  let reach = 0;
   const rel = r => ({ l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top });
-  const blocks = [...trail.querySelectorAll('.story, .door-spot, .party.placed, .big-tree')].map(e => rel(e.getBoundingClientRect()));
+  const blocks = [...trail.querySelectorAll('.story, .door-spot, .big-tree')].map(e => rel(e.getBoundingClientRect()));
   const total = road.getTotalLength(), samples = [];
   for (let l = 0; l <= total; l += 4) { const p = road.getPointAtLength(l); samples.push([l, p.x, p.y]); }
   const at = l => samples[Math.max(0, Math.min(samples.length - 1, Math.round(l / 4)))];
@@ -240,37 +243,51 @@ function placePawns(trail, box, road) {
   for (const [sq, list] of bySquare) {
     const from = sq === 0 ? trail.querySelector('.story.intro') : trail.querySelector(`.stop[data-day="${sq}"]`);
     if (!from) continue;
-    // past the door and its story, out in the open snow on the way to the next one
-    const startY = rel(from.getBoundingClientRect()).b + 84;
+    // past the door, out in the open snow on the way to the next one (right
+    // after today's door, where the friends wait for the next one), and never
+    // as far as the next door's story
+    const fromB = rel(from.getBoundingClientRect()).b;
+    const startY = fromB + (sq === hereSq ? 14 : 84);
+    const next = trail.querySelector(`.stop[data-day="${sq + 1}"]`);
+    const limitY = next ? rel(next.getBoundingClientRect()).t - 6 : Infinity;
     let i = samples.findIndex(s => s[2] >= startY);
     let l = i < 0 ? total : samples[i][0];
     const rows = [];
     for (let k = 0; k < list.length; k += 4) rows.push(list.slice(k, k + 4));
     for (const row of rows) {
-      // move on down the road until this whole row fits in the open snow
-      for (; l <= total; l += 6) {
-        const [, x, y] = at(l), nx = at(l + 4), ang = Math.atan2(nx[2] - y, nx[1] - x);
+      // move on down the road until this whole row fits in the open snow;
+      // if the snow runs out before the next story, squeeze in where the row began
+      const rowStart = l;
+      for (let squeeze = false; ; l += 6) {
+        if (!squeeze && (l > total || at(l)[2] > limitY)) { squeeze = true; l = rowStart; }
+        if (squeeze && l > total) break;
+        const [, x, y] = at(l);
         const spots = row.map((p, j) => {
           const w = p.offsetWidth || 32, hgt = p.offsetHeight || 40, id = p.dataset.id;
-          const side = (j - (row.length - 1) / 2) * 30 + wob(id, 1) * 10;
-          const fwd = wob(id, 2) * 14 + (j % 2 ? 6 : -4);
-          const px = Math.max(w / 2 + 2, Math.min(box.width - w / 2 - 2, x - Math.sin(ang) * side + Math.cos(ang) * fwd));
-          const py = y + Math.cos(ang) * side + Math.sin(ang) * fwd + 8;
+          // a level row across the road, each pawn just a little off the line
+          const side = (j - (row.length - 1) / 2) * 34 + wob(id, 1) * 5;
+          const fwd = wob(id, 2) * 6 + (j % 2 ? 3 : -3);
+          const px = Math.max(w / 2 + 2, Math.min(box.width - w / 2 - 2, x + side));
+          const py = y + fwd + 8;
           return { p, px, py, a: { l: px - w / 2, r: px + w / 2, t: py - hgt, b: py } };
         });
-        if (spots.some(s => hits(s.a, blocks, 4) || hits(s.a, taken, -10))) continue;
+        if (!squeeze && spots.some(s => hits(s.a, blocks, 4) || hits(s.a, taken, -10))) continue;
         for (const { p, px, py, a } of spots) {
           p.style.left = (px - (a.r - a.l) / 2) + 'px';
           p.style.top = (py - (a.b - a.t)) + 'px';
           p.style.zIndex = String(Math.round(py));
           p.classList.add('placed');
           taken.push(a);
+          if (sq === hereSq) reach = Math.max(reach, a.b);
         }
-        l += 34;
+        // the next row stands a step further down the road
+        const y0 = at(l)[2];
+        while (l <= total && at(l)[2] < y0 + 38) l += 4;
         break;
       }
     }
   }
+  return reach;
 }
 
 /** Pawns that moved since this device last saw the trail hop along the road
@@ -452,12 +469,16 @@ function drawTrail(trail) {
       }
       wp.outerHTML = `<path class="prints" d="${prints}"/>`;
     }
+    // the family's pawns along the road; those who caught up with today's door
+    // stand right after it, and the friends wait for the next door just past them
+    const road = svg.querySelector('.snow-road');
+    const reach = placePawns(trail, box, road);
     // the friends stand on the road just past today's stop (or the story's
     // start, before December), clear of its page
-    const party = trail.querySelector('.party'), road = svg.querySelector('.snow-road');
+    const party = trail.querySelector('.party');
     const after = trail.querySelector('.stop.here') || (hereIdx < 0 ? intro : null);
     if (party && after && road) {
-      const below = after.getBoundingClientRect().bottom - box.top + (hereIdx < 0 ? 8 : 30), total = road.getTotalLength();
+      const below = Math.max(after.getBoundingClientRect().bottom - box.top + (hereIdx < 0 ? 8 : 30), reach + 26), total = road.getTotalLength();
       let l = 0, p = road.getPointAtLength(l);
       while (p.y < below && l < total) { l += 8; p = road.getPointAtLength(l); }
       const w = party.offsetWidth || 130;
@@ -465,8 +486,6 @@ function drawTrail(trail) {
       party.style.top = (p.y - (hereIdx < 0 ? 4 : 22)) + 'px';
       party.classList.add('placed');
     }
-    // the family's pawns along the road
-    placePawns(trail, box, road);
   };
   requestAnimationFrame(() => { paint(); if (trail.isConnected) hopPawns(trail); });
   // one observer for the trail on screen (the calendar is redrawn often)
