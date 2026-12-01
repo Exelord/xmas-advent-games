@@ -252,7 +252,7 @@ const KEEP = new Set(['©', '®', '™', '↔', '↕']);
 export function iconURL(e) {
   const bare = e.replace(/[︎️]/g, '');
   if (AVATAR_EMOJI[bare]) return avatarURL(bare);
-  const name = artFor(e);
+  const name = artFor(e.replace(/\uFE0E/g, ''));
   if (name) return artURL(name);
   const kind = KINDS.find(k => k === e || k.replace(/\uFE0F/g, '') === bare);
   return kind ? avatarURL(kind) : null;
