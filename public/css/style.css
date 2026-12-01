@@ -1557,3 +1557,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @keyframes ss-drop { from { opacity: 0; transform: translateY(-24px) rotate(0deg) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .ss-gix { animation: none; } }
 .ss-part { position: absolute; right: 0; bottom: -6px; font: 800 13px var(--sans); color: rgba(255, 233, 168, .75); }
+
+/* a person's photos on their profile card: a small row of prints */
+.pf-strip { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; margin: 10px -8px 4px; padding: 8px 12px 10px;
+  scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.pf-strip::-webkit-scrollbar { display: none; }
+.pf-photo { position: relative; flex: 0 0 auto; width: 58px; padding: 0; border: 0; background: none; cursor: pointer; transform: rotate(-2deg); }
+.pf-photo:nth-child(even) { transform: rotate(2deg); }
+.pf-photo:active { transform: scale(.95); }
+.pf-photo .ix-cap { font-size: 10px; }
+.pf-photo .ix-st { width: 38%; }
