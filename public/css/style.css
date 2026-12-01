@@ -80,6 +80,9 @@ html, body {
   touch-action: manipulation;
   overscroll-behavior: none;
 }
+/* What shows behind Safari's see-through toolbar (below the page) is the
+   canvas: make it the blue at the bottom of the sky, not a dark band. */
+html { background: #3b5fa7; }   /* only body paints the sky; html is just the canvas colour */
 
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
@@ -104,7 +107,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   37.5% { transform: translate3d(-14px, 225px, 0); } 50% { transform: translate3d(0, 300px, 0); } 62.5% { transform: translate3d(14px, 375px, 0); }
   75% { transform: translate3d(0, 450px, 0); } 87.5% { transform: translate3d(-14px, 525px, 0); } 100% { transform: translate3d(0, 600px, 0); } }
 
-#app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
+#app { position: relative; z-index: 1; height: 100%; height: 100dvh; display: flex; flex-direction: column; }   /* dvh: stop above Safari's toolbar so nothing hides under it */
 
 /* ---------- top bar ---------- */
 .topbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top)) 14px 6px; flex: 0 0 auto; }
@@ -663,8 +666,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* ---------- crowd ---------- */
 .screen.with-crowd .stage { margin-bottom: 8px; }
 .crowd { flex: 0 0 auto; display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding: 18px 10px calc(4px + var(--safe-bottom)); height: calc(84px + var(--safe-bottom)); pointer-events: none; }
-.crowd-member { position: relative; animation: bob 1.4s ease-in-out infinite; transition: filter .3s, opacity .3s; }
-.crowd-member.dim { filter: grayscale(.8) brightness(.6); opacity: .7; animation: none; }
+/* dim = not here right now. Opacity only: a CSS filter on these (with the
+   faces' own little animations inside) made Safari draw them in broken strips */
+.crowd-member { position: relative; animation: bob 1.4s ease-in-out infinite; transition: opacity .3s; }
+.crowd-member.dim { opacity: .45; animation: none; }
+.crowd-member.dim * { animation: none !important; }
 .crowd-member.jump > .avatar { animation: jump .5s cubic-bezier(.3,1.6,.5,1); }
 @keyframes bob { 50% { transform: translateY(-3px) rotate(2deg); } }
 @keyframes jump { 40% { transform: translateY(-22px) scale(1.1); } }
