@@ -804,9 +804,13 @@ function familyStrip() {
       h('span', { class: 'emoji' }, '👨‍👩‍👧‍👦'), h('span', { class: 'emoji plus' }, '➕')));
     return strip;
   }
-  // always in the same order (who joined first), online or not: being online only lights a face up
+  // one scrollable line: who is online first, then the rest; within each group
+  // the order never changes (who joined first). When someone comes or goes the
+  // faces slowly shuffle to their new places instead of jumping (shuffleStrip).
+  const before = stripSnapshot();
   const others = net.others();
-  for (const m of others) {
+  const on = others.filter(m => net.statusOf(m.id)), off = others.filter(m => !net.statusOf(m.id));
+  for (const m of [...on, ...off]) {
     const st = net.statusOf(m.id);
     const playing = st?.state === 'playing' && st.day;
     // someone playing right now: one tap to watch them live
@@ -824,7 +828,50 @@ function familyStrip() {
   if (unread) strip.append(h('button', { class: 'fam-mail round-btn', 'aria-label': t('hugInbox'), onclick: () => showHugs() },
     h('span', { class: 'emoji' }, '📮'), h('b', { class: 'fam-mail-count' }, String(unread))));
   strip.append(h('button', { class: 'fam-invite round-btn', 'aria-label': t('inviteFamily'), onclick: () => inviteCard(net.familyCode()) }, '+'));
+  if (before) requestAnimationFrame(() => shuffleStrip(strip, before));
   return strip;
+}
+
+const calmMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Where each face sat in the strip on screen now (before it is redrawn). */
+function stripSnapshot() {
+  const old = document.querySelector('.trail-head .family-strip');
+  if (!old || !old.isConnected) return null;
+  // where faces are seen, glide included: the strip is redrawn often while
+  // someone plays, and a shuffle half way must carry on from where it is
+  const box = old.getBoundingClientRect();
+  const pos = new Map();
+  for (const b of old.querySelectorAll('.fam-member')) {
+    const r = b.getBoundingClientRect();
+    pos.set(b.dataset.id, { x: r.left - box.left + old.scrollLeft, y: r.top - box.top });
+  }
+  return { pos, scroll: old.scrollLeft };
+}
+
+/** The new strip keeps the old scroll spot, and faces that changed place glide
+ *  there slowly from where they were, in a soft arc (rising when they move
+ *  forward), so nothing jumps. Only transforms, one-shot; none with reduced motion. */
+function shuffleStrip(strip, before) {
+  if (!strip.isConnected) return;
+  strip.scrollLeft = before.scroll;
+  if (calmMotion || document.hidden) return;
+  for (const b of strip.querySelectorAll('.fam-member')) {
+    const was = before.pos.get(b.dataset.id);
+    if (was == null) continue;
+    const dx = was.x - b.offsetLeft, dy = was.y - b.offsetTop;
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
+    const far = Math.min(1, Math.abs(dx) / 80);       // short hops arc less
+    const lift = (dx > 0 ? -10 : 6) * far;
+    // faces moving forward pass in front of the ones stepping back
+    if (dx > 0) b.style.zIndex = '2';
+    b.animate([
+      { transform: `translate(${dx}px, ${dy}px)` },
+      { transform: `translate(${dx * 0.5}px, ${dy * 0.5 + lift}px)`, offset: 0.5 },
+      { transform: 'translate(0, 0)' },
+    ], { duration: Math.abs(dx) < 2 ? 500 : 1400, easing: 'cubic-bezier(.45, 0, .25, 1)' })
+      .finished.then(() => { b.style.zIndex = ''; }, () => {});
+  }
 }
 
 /** Send a hug/cheer to a relative (live or saved for later). */
