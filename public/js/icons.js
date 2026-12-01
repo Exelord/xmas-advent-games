@@ -103,6 +103,9 @@ const D = {
   back: () => chunky('M80 82 V54 Q80 34 58 34 H24', '#ffc93c', 12) + `<path d="M36 12 L10 34 L36 56 Z" ${st('#ffc93c')}/>`,
   again: () => `<path d="M80 46 A30 30 0 1 1 64 22" ${line(12 + SW * 2)}/><path d="M80 46 A30 30 0 1 1 64 22" ${line(12, '#5aa6ff')}/>`
     + `<path d="M54 4 L84 18 L58 40 Z" ${st('#5aa6ff')}/>`,
+  thumbsUp: () => `<path d="M40 44 L50 14 Q54 6 62 10 Q68 14 64 28 L60 40 H82 Q92 40 90 52 L84 80 Q82 88 72 88 H40 Z" ${st(SKIN)}/>`
+    + `<path d="M66 52 H86 M64 64 H84 M62 76 H80" ${line(2.6)}/>`
+    + `<rect x="12" y="40" width="28" height="52" rx="6" ${st('#5aa6ff')}/><circle cx="26" cy="80" r="3.4" fill="#fff"/>`,
   pencil: () => `<g transform="rotate(45 50 50)"><rect x="38" y="4" width="24" height="64" rx="3" ${st('#ffc93c')}/><rect x="38" y="4" width="24" height="12" rx="3" ${st('#ff8fb1')}/>`
     + `<path d="M38 68 L50 94 L62 68 Z" ${st('#f6d9b0')}/><path d="M46 86 L50 94 L54 86 Z" fill="${INK}"/><path d="M50 18 V66" ${line(2.4)} opacity=".5"/></g>`,
   link: () => `<g transform="rotate(-40 50 50)"><rect x="8" y="34" width="46" height="32" rx="16" ${line(9 + SW * 2)}/><rect x="8" y="34" width="46" height="32" rx="16" ${line(9, '#5aa6ff')}/>`
@@ -200,7 +203,7 @@ export const UI_DRAWINGS = D;
 
 export const UI_EMOJI = {
   '✅': 'check', '✔️': 'check', '✖️': 'cross', '❌': 'cross', '➕': 'plus', '▶️': 'play', '▶': 'play', '↩️': 'back', '↩': 'back',
-  '🔁': 'again', '🔄': 'again', '👍': 'check', '✏️': 'pencil', '🔗': 'link', '📤': 'share', '⌫': 'backspace',
+  '🔁': 'again', '🔄': 'again', '👍': 'thumbsUp', '✏️': 'pencil', '🔗': 'link', '📤': 'share', '⌫': 'backspace',
   '🔒': 'lock', '🔓': 'unlock', '🔐': 'key2', '👁️': 'eye', '👁': 'eye', '🙈': 'eyeShut', '📋': 'clipboard',
   '✉️': 'envelope', '💌': 'loveLetter', '💬': 'chat', '📮': 'mailbox', '⏰': 'clock', '⏱️': 'clock', '⏳': 'hourglass',
   '🥇': 'medalGold', '🥈': 'medalSilver', '🥉': 'medalBronze', '🏅': 'medal',
