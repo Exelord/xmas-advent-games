@@ -806,7 +806,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* a calm walk: lots of snow between the stops, and each chapter hangs a little
    below its door so the trail reads as a winding path, not a list of rows */
-.stop { position: relative; display: grid; grid-template-columns: minmax(96px, 120px) minmax(0, 300px); justify-content: space-between; column-gap: 18px; align-items: start; margin-bottom: clamp(84px, 22vw, 120px); z-index: 1; }
+.stop { position: relative; display: grid; grid-template-columns: minmax(96px, 120px) minmax(0, 300px); justify-content: space-between; column-gap: 18px; align-items: start; margin-bottom: clamp(150px, 40vw, 210px); z-index: 1; }
 .stop.right { grid-template-columns: minmax(0, 300px) minmax(96px, 120px); }
 .stop .story { margin-top: 46px; }
 .stop.right .door-spot { order: 2; }
@@ -831,28 +831,19 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .stop .door.played .num { font-size: 18px; }
 .stop.mid .door .num { font-size: clamp(56px, 16vw, 96px); }
 .stop.mid .door.played .num { font-size: clamp(40px, 11vw, 64px); }
-/* the family as board-game pawns: each stands on the door of the presents they have
-   won (one door per present), huddled in the snow at its foot; mine is gold and bobs */
-.pawns { position: absolute; z-index: 3; left: 50%; bottom: -24px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-.pawn-row { display: flex; align-items: flex-end; justify-content: center; }
-/* the second row stands just behind the first, a little higher up the snow */
-.pawn-row.back { margin-bottom: -22px; transform: translateX(6px); }
-.pawn-row.back .pawn .avatar { width: 26px !important; height: 26px !important; }
-.pawn { position: relative; display: flex; flex-direction: column; align-items: center; }
-.pawn + .pawn { margin-left: -6px; }
+/* the family as board-game pawns: each stands on the road after the door of the presents
+   they have won (one door per present), one behind the other; mine is gold and bobs */
+.pawn-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pawn-layer .pawn { position: absolute; left: 0; top: 0; visibility: hidden; }
+.pawn-layer .pawn.placed { visibility: visible; }
+.pawn { display: flex; flex-direction: column; align-items: center; }
 .pawn .avatar { position: relative; z-index: 1; border-radius: 50%; box-shadow: 0 0 0 2px #fff8e6, 0 2px 4px rgba(20, 30, 70, .25); }
 /* the little wooden foot of a game piece, under each face */
 .pawn::after { content: ""; display: block; width: 24px; height: 9px; margin-top: -3px; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
   background: linear-gradient(#fff8e6, #d9cdb0); box-shadow: 0 2px 0 rgba(30, 40, 80, .28); }
 .pawn.me .avatar { box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px #fff8e6, 0 3px 6px rgba(20, 30, 70, .3); animation: bob 1.6s ease-in-out infinite; }
 .pawn.me::after { width: 30px; height: 10px; background: linear-gradient(#ffe08a, #c99a2e); }
-.pawn.more b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 900;
-  box-shadow: 0 0 0 2px #fff8e6, 0 2px 4px rgba(20, 30, 70, .25); position: relative; z-index: 1; }
-.pawn.hopping { z-index: 9 !important; }
-.stop.mid .pawns { bottom: -26px; }
-/* the start of the trail, for pawns without a present yet */
-.start-square { position: relative; z-index: 3; height: 50px; margin: -52px auto 14px; }
-.start-square .pawns { bottom: 0; }
+.pawn.hopping { z-index: 100000 !important; }
 /* Pip, Moss and Spark on the road by today's door, waiting for the next one.
    They move only while on screen (.on), with transforms only. */
 .party { position: absolute; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; visibility: hidden; }
