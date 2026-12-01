@@ -118,9 +118,9 @@
 /* final call */
 .welcome .final { text-align: center; padding: 40px 0 0; }
 .welcome .final .tree { width: 120px; height: 150px; margin: 0 auto 6px; display: block; }
-.welcome .final .tree .glow { animation: wl-twinkle 2.4s ease-in-out infinite; transform-origin: 60px 22px; }
+.welcome .final .tree .tstar { animation: wl-twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes wl-twinkle { 50% { opacity: .55; transform: scale(.92); } }
-@media (prefers-reduced-motion: reduce) { .welcome .final .tree .glow { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .welcome .final .tree .tstar { animation: none; } }
 .welcome .final .row { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 18px; }
 .welcome .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; transition: transform .25s, opacity .25s;
   background: var(--paper); color: var(--ink); border: 1px solid var(--paper-gold); font-weight: 800; padding: 12px 18px; border-radius: 99px; z-index: 10; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.35); }

@@ -3,11 +3,13 @@
 // the drawings in art.js (cached images) with a few drawn touches on top
 // (baubles on antlers, a cocoa moustache, a snowy nose). All static.
 
-import { artURL, face } from './art.js';
+import { artURL, drawing } from './art.js';
+import { face, place, tree, TREE_BOX } from './shapes.js';
 
 const INK = '#3b2a4d';
 const st = fill => `fill="${fill}" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"`;
-const ball = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" ${st(c)}/><rect x="${x - r * .3}" y="${y - r - 3}" width="${r * .6}" height="4" rx="1" fill="#ffd23f" stroke="${INK}" stroke-width="2"/><ellipse cx="${x - r * .35}" cy="${y - r * .35}" rx="${r * .3}" ry="${r * .18}" fill="#fff" opacity=".75" transform="rotate(-35 ${x - r * .35} ${y - r * .35})"/>`;
+// a bauble is the ornament drawing (art.js), only smaller
+const ball = (x, y, r, c) => place(drawing('ornament', c), x, y, r * 2.6, 56);
 const snowball = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#b9c8e6" stroke-width="3"/>`;
 const speed = `<path d="M10 40 H60 M20 56 H80 M6 72 H50" fill="none" stroke="#b9c8e6" stroke-width="7" stroke-linecap="round"/>`;
 // a night sky over the snow (drawn first, behind everything), with a few tiny stars
@@ -35,8 +37,7 @@ const SCENES = {
     ['elf', 14, 6, 48, { r: -4 }],
     ['globe', 46, 4, 84, { add: `<path d="M24 74 H76" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`
       + `<path d="M24 70 V60 L31 53 L38 60 V70 Z" fill="#e9a46a" stroke="${INK}" stroke-width="2"/><path d="M62 70 V62 L68 56 L74 62 V70 Z" fill="#ff8fb1" stroke="${INK}" stroke-width="2"/>`
-      + `<path d="M50 26 L60 44 H55 L63 58 H56 L64 70 H36 L44 58 H37 L45 44 H40 Z" fill="#3cb371" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`
-      + `<circle cx="46" cy="50" r="2.2" fill="#ff5d73"/><circle cx="55" cy="60" r="2.2" fill="#ffd23f"/><circle cx="44" cy="64" r="2.2" fill="#4a9eff"/>`
+      + `<svg x="32" y="22" width="36" height="50" viewBox="${TREE_BOX}">${tree({ lit: true, top: 'none', glow: false })}</svg>`
       + `<circle cx="30" cy="30" r="1.6" fill="#fff"/><circle cx="68" cy="28" r="1.8" fill="#fff"/><circle cx="58" cy="18" r="1.4" fill="#fff"/><circle cx="36" cy="44" r="1.4" fill="#fff"/>` }],
     ['star', 66, 58, 32, { r: -14, cls: 'top', z: 2 }],
     ['reindeer', 84, 4, 64, { f: true }],
@@ -44,8 +45,7 @@ const SCENES = {
   // the dark wood: Pip trips on a root, Moss lands in the brook, and click! the lights come on
   3: [
     nightSky([[10, 10], [30, 24], [88, 14], [72, 34]]),
-    ['tree', 50, 4, 82, { add: `<path d="M30 40 Q50 50 70 40 M24 62 Q50 74 76 62" fill="none" stroke="${INK}" stroke-width="1.6"/>`
-      + [[36, 44, '#ff5d73'], [50, 47, '#ffd23f'], [64, 44, '#6ee7b7'], [30, 66, '#ffd23f'], [44, 70, '#ff5d73'], [58, 70, '#6ee7b7'], [72, 66, '#4a9eff']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="${c}" stroke="${INK}" stroke-width="1.6"/>`).join('') }],
+    ['tree', 50, 4, 82, {}],
     ['elf', 18, 2, 46, { r: -32 }],
     ['svg', 80, 0, 76, { svg: `<ellipse cx="50" cy="92" rx="48" ry="9" fill="#8fd3ff" stroke="#5aa6ff" stroke-width="3"/><path d="M14 84 q6 -6 12 0 M70 82 q6 -6 12 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`, z: 2 }],
     ['reindeer', 80, 2, 60, { f: true }],
@@ -63,7 +63,7 @@ const SCENES = {
   5: [
     ['elf', 14, 6, 46, { r: 8 }],
     ['carrot', 34, 4, 34, { r: 70 }], ['carrot', 44, 4, 34, { r: -60 }], ['carrot', 39, 16, 34, { r: 100 }], ['carrot', 30, 14, 30, { r: 20 }],
-    ['reindeer', 66, 4, 70, { add: `<path d="M50 82 L80 76" stroke="#ff9b3d" stroke-width="7" stroke-linecap="round"/>` + word(70, 40, 'crunch!', 16, '#ff9b3d', -10) }],
+    ['reindeer', 66, 4, 70, { add: `<path d="M50 86 L80 80" stroke="#ff9b3d" stroke-width="7" stroke-linecap="round"/>` + word(70, 40, 'crunch!', 16, '#ff9b3d', -10) }],
     ['star', 90, 46, 28, { r: -10 }],
   ],
   // a parcel on a stump: knock-knock! Someone's inside!
@@ -157,10 +157,9 @@ const SCENES = {
   // the village tree, baubles on every branch, only the top still empty
   19: [
     ['house', 10, 4, 40, {}], ['house', 92, 4, 38, {}],
-    ['tree', 50, 4, 80, { add: [[38, 50, '#ff5d73'], [60, 44, '#4a9eff'], [32, 70, '#ffd23f'], [52, 64, '#6ee7b7'], [70, 72, '#ff5d73'], [46, 84, '#b07bff']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}" stroke="${INK}" stroke-width="1.8"/>`).join('')
-      + `<circle cx="50" cy="4" r="7" fill="none" stroke="#ffd23f" stroke-width="2" stroke-dasharray="3 3"/>` }],
+    ['tree', 50, 4, 80, {}],
     ['elf', 28, 6, 44, { r: 6 }],
-    ['reindeer', 72, 4, 56, { f: true, add: ball(16, 10, 7, '#ffd23f') }],
+    ['reindeer', 72, 4, 56, { f: true, add: ball(24, 9, 7, '#ffd23f') }],
     ['star', 68, 66, 24, { r: -14, cls: 'top', z: 2 }],
   ],
   // the champion on four skates: wobble, wobble, BUMP! Bravo!
@@ -183,7 +182,7 @@ const SCENES = {
   // Moss catches the baubles: three on his antlers, one on top
   2: [
     ['elf', 20, 6, 50, { r: -6 }],
-    ['reindeer', 52, 4, 74, { add: ball(16, 10, 8, '#ff5d73') + ball(84, 10, 8, '#4a9eff') + ball(10, 30, 7, '#ffd23f') + ball(50, 18, 8, '#6ee7b7') }],
+    ['reindeer', 52, 4, 74, { add: ball(24, 9, 8, '#ff5d73') + ball(76, 9, 8, '#4a9eff') + ball(36, 5, 6, '#ffd23f') + ball(64, 5, 6, '#6ee7b7') }],
     ['star', 82, 44, 32, { r: 12 }],
     ['redBall', 93, 4, 22, { r: 30 }],
   ],
@@ -192,7 +191,7 @@ const SCENES = {
     ['teddy', 20, 6, 64, { add: `<path d="M26 26 Q50 2 74 26 Q62 20 50 22 Q38 20 26 26 Z" fill="#ff9ec4" stroke="${INK}" stroke-width="3"/><circle cx="50" cy="10" r="4" fill="#fff" stroke="${INK}" stroke-width="2"/>` }],
     ['svg', 46, 2, 54, { svg: `<ellipse cx="50" cy="88" rx="46" ry="9" ${st('#fff')}/>` }],
     ['roundCookie', 39, 7, 26, {}], ['roundCookie', 53, 7, 26, { r: 20 }], ['roundCookie', 46, 21, 26, { r: -15 }],
-    ['reindeer', 75, 4, 68, { add: `<circle cx="50" cy="88" r="11" ${st('#d9984f')}/><circle cx="46" cy="86" r="2" fill="${INK}"/><circle cx="54" cy="90" r="2" fill="${INK}"/><circle cx="66" cy="96" r="2.5" fill="#d9984f"/><circle cx="34" cy="98" r="2" fill="#d9984f"/>` }],
+    ['reindeer', 75, 4, 68, { add: `<circle cx="50" cy="92" r="11" ${st('#d9984f')}/><circle cx="46" cy="86" r="2" fill="${INK}"/><circle cx="54" cy="90" r="2" fill="${INK}"/><circle cx="66" cy="96" r="2.5" fill="#d9984f"/><circle cx="34" cy="98" r="2" fill="#d9984f"/>` }],
     ['star', 93, 48, 26, { r: -10 }],
   ],
   // the big hill: one, two, three, WHEE!
@@ -208,14 +207,14 @@ const SCENES = {
   18: [
     ['elf', 14, 6, 46, {}],
     ['mug', 36, 4, 48, {}],
-    ['reindeer', 64, 4, 72, { add: `<path d="M24 78 Q32 66 44 72 Q50 64 56 72 Q68 66 76 78 Q66 86 56 80 Q50 88 44 80 Q34 86 24 78 Z" ${st('#7a4a2a')}/><path d="M24 78 q-8 -2 -8 -10 M76 78 q8 -2 8 -10" fill="none" stroke="#7a4a2a" stroke-width="5" stroke-linecap="round"/>` }],
+    ['reindeer', 64, 4, 72, { add: `<g transform="translate(0 6)"><path d="M24 78 Q32 66 44 72 Q50 64 56 72 Q68 66 76 78 Q66 86 56 80 Q50 88 44 80 Q34 86 24 78 Z" ${st('#7a4a2a')}/><path d="M24 78 q-8 -2 -8 -10 M76 78 q8 -2 8 -10" fill="none" stroke="#7a4a2a" stroke-width="5" stroke-linecap="round"/></g>` }],
     ['star', 90, 46, 28, { r: 10 }],
   ],
   // the snowball fight: splat, right on Moss's nose
   20: [
     ['elf', 16, 6, 52, { r: -8 }],
     ['svg', 38, 34, 48, { svg: snowball(20, 60, 10) + snowball(56, 40, 12) + snowball(84, 70, 9) + `<path d="M8 76 q10 -8 20 -4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>` }],
-    ['reindeer', 66, 4, 72, { add: `<circle cx="50" cy="66" r="10" fill="#fff" stroke="#b9c8e6" stroke-width="3"/><circle cx="38" cy="60" r="3" fill="#fff"/><circle cx="63" cy="58" r="2.5" fill="#fff"/><circle cx="60" cy="76" r="2" fill="#fff"/>` }],
+    ['reindeer', 66, 4, 72, { add: `<g transform="translate(0 7)"><circle cx="50" cy="66" r="10" fill="#fff" stroke="#b9c8e6" stroke-width="3"/><circle cx="38" cy="60" r="3" fill="#fff"/><circle cx="63" cy="58" r="2.5" fill="#fff"/><circle cx="60" cy="76" r="2" fill="#fff"/></g>` }],
     ['star', 90, 44, 28, { r: -12 }],
   ],
   // Moss wrapped himself up, with a bow
@@ -232,7 +231,7 @@ const SCENES = {
     ['star', 50, 64, 30, { cls: 'top', z: 2 }],
     ['santa', 80, 4, 58, {}],
     ['elf', 18, 4, 44, {}],
-    ['reindeer', 32, 4, 50, { add: `<path d="M30 50 q-4 8 0 12 q4 -4 0 -12 Z" fill="#8fd3ff" stroke="${INK}" stroke-width="2"/>` }],
+    ['reindeer', 32, 4, 50, { add: `<path d="M36 63 q-4 8 0 12 q4 -4 0 -12 Z" fill="#8fd3ff" stroke="${INK}" stroke-width="2"/>` }],
   ],
   // the ending: the ribbon flies off, and in the box, a photo of the whole family
   ending: [

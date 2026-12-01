@@ -13,6 +13,7 @@
 import { h } from './fx.js';
 import { t, lang, langPicker } from './i18n.js';
 import { village } from './decor.js';
+import { tree as shapeTree, TREE_BOX } from './shapes.js';
 import { avatarSvg } from './avatar.js';
 import { bringToLife } from './life.js';
 import * as store from './store.js';
@@ -36,14 +37,8 @@ const SAMPLE_FAMILY = [
   { face: '🦌', hat: 'none', color: '#a8650f', size: 'small' },
 ];
 
-const tree = () => h('div', { html: `<svg class="tree" viewBox="0 0 120 150" aria-hidden="true">
-  <circle class="glow" cx="60" cy="22" r="20" fill="#ffd27a" opacity=".35"/>
-  <path d="M60 30 L92 74 L76 74 L104 116 L16 116 L44 74 L28 74Z" fill="#2f9a62"/>
-  <path d="M60 30 L92 74 L76 74 L104 116 L60 116Z" fill="#257d50"/>
-  <rect x="52" y="116" width="16" height="16" rx="2" fill="#7a4524"/>
-  <g><circle cx="48" cy="70" r="4" fill="#d2473f"/><circle cx="70" cy="86" r="4" fill="#f2c14e"/><circle cx="40" cy="104" r="4" fill="#4f86d6"/><circle cx="82" cy="106" r="4" fill="#d2473f"/><circle cx="58" cy="98" r="4" fill="#f6ecd6"/></g>
-  <path d="M60 10 L64.7 19.5 L75 21 L67.5 28.3 L69.3 38.6 L60 33.7 L50.7 38.6 L52.5 28.3 L45 21 L55.3 19.5Z" fill="#f2c14e" stroke="#a8650f" stroke-width="1.5" stroke-linejoin="round"/>
-</svg>` });
+// the same Christmas tree as at the end of the trail (shapes.js)
+const tree = () => h('div', { html: `<svg class="tree" viewBox="${TREE_BOX}" aria-hidden="true">${shapeTree({ lit: true, ids: 'wl-tree' })}</svg>` });
 
 /** The line under the buttons: when the first door opens, or which door is open. */
 export function whenLine() {

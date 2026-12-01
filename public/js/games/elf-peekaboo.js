@@ -28,15 +28,9 @@ const SPOTS = [
   { id: 'giftB', fx: 0.85, fy: 0.87, kind: 'up', w: 0.9, hgt: 0.8 },
 ];
 
-function giftHtml(box, ribbon) {
-  return `<div style="position:absolute;inset:18% 4% 0;border-radius:8px;background:linear-gradient(135deg,${box},color-mix(in srgb,${box} 70%,#000));box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 6px 8px rgba(0,0,0,.35)"></div>
-  <div style="position:absolute;top:18%;bottom:0;left:44%;width:12%;background:${ribbon}"></div>
-  <div style="position:absolute;top:4%;left:0;right:0;height:22%;border-radius:8px 8px 4px 4px;background:color-mix(in srgb,${box} 88%,#fff);box-shadow:0 3px 4px rgba(0,0,0,.25)"></div>
-  <div style="position:absolute;top:4%;height:22%;left:44%;width:12%;background:${ribbon}"></div>
-  <div style="position:absolute;top:-10%;left:30%;width:20%;height:22%;border-radius:50% 50% 50% 0;border:5px solid ${ribbon};transform:rotate(-30deg)"></div>
-  <div style="position:absolute;top:-10%;right:30%;width:20%;height:22%;border-radius:50% 50% 0 50%;border:5px solid ${ribbon};transform:rotate(30deg)"></div>
-  <div style="position:absolute;top:-6%;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:${ribbon}"></div>
-  <div style="position:absolute;top:0;left:-4%;right:-4%;height:12%;border-radius:50%;background:#f4f8ff;filter:blur(.5px)"></div>`;
+// the present is the same present as everywhere else (art.js), big enough to hide an elf
+function giftHtml(name) {
+  return `<img src="${artURL(name)}" alt="" draggable="false" style="position:absolute;left:50%;bottom:-12%;width:132%;height:auto;transform:translateX(-50%);display:block">`;
 }
 
 function hiderHtml(spot) {
@@ -57,8 +51,8 @@ function hiderHtml(spot) {
         background:radial-gradient(ellipse at 40% 25%,#ffffff,#dbe8f8 70%,#b9cde8);box-shadow:inset 0 -8px 14px rgba(90,130,190,.3)"></div>
         <div style="position:absolute;left:14%;top:6%;width:42%;height:44%;border-radius:50%;background:radial-gradient(ellipse at 40% 30%,#fff,#e2edfa)"></div>
         <div style="position:absolute;right:10%;top:16%;width:36%;height:38%;border-radius:50%;background:radial-gradient(ellipse at 40% 30%,#fff,#dbe8f8)"></div>`;
-    case 'giftA': return giftHtml('#d62839', '#ffd23f');
-    default: return giftHtml('#2a7d4f', '#f4f8ff');
+    case 'giftA': return giftHtml('gift0');
+    default: return giftHtml('gift2');
   }
 }
 

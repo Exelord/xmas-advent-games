@@ -13,6 +13,7 @@
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { challenge } from '../challenge.js';
+import { artURL } from '../art.js';
 
 /** A unique six-armed snowflake as SVG. */
 function flakeSVG(size, color) {
@@ -34,16 +35,8 @@ function flakeSVG(size, color) {
     <g stroke="${color}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">${arms}${core}</g></svg>`;
 }
 
-// A red knitted mitten with a snowy cuff and a little heart.
-const MITTEN = `<svg viewBox="0 0 100 110" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))">
-  <defs><pattern id="knit14" width="10" height="8" patternUnits="userSpaceOnUse"><path d="M0 0 L5 6 L10 0" stroke="rgba(0,0,0,.18)" stroke-width="2" fill="none"/></pattern></defs>
-  <path d="M22 86 L18 44 Q16 8 50 6 Q84 8 82 44 L80 86 Z" fill="#d6283b"/>
-  <path d="M20 58 Q2 54 4 38 Q8 26 20 34 Z" fill="#d6283b"/>
-  <path d="M22 86 L18 44 Q16 8 50 6 Q84 8 82 44 L80 86 Z" fill="url(#knit14)"/>
-  <path d="M50 40 C44 32 34 38 40 46 L50 56 L60 46 C66 38 56 32 50 40 Z" fill="#fff4e0"/>
-  <rect x="14" y="82" width="72" height="24" rx="10" fill="#fdf8f0"/>
-  <g fill="#e6dccb">${[22, 34, 46, 58, 70].map(x => `<circle cx="${x + 4}" cy="94" r="4"/>`).join('')}</g>
-</svg>`;
+// the mitten is the same mitten as everywhere else (art.js)
+const MITTEN = `<img src="${artURL('mitten')}" alt="" draggable="false" style="width:100%;height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))">`;
 
 const FLAKE_COLS = ['#ffffff', '#e8f6ff', '#d6ecff', '#f0e8ff'];
 
