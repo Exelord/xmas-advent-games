@@ -953,7 +953,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-faces { display: flex; }
 .tt-faces .avatar { opacity: .6; }
 .tt-faces .avatar + .avatar { margin-left: -6px; }
-.tt-jar { font-size: 15px; font-weight: 800; color: var(--ink); }
 .tt-nudge, .tt-all { font-size: 30px; }
 .tt-nudge { animation: wobble 2.6s ease-in-out infinite; }
 .tt-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
