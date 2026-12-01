@@ -293,7 +293,33 @@ export function slideshowButton(day) {
 
 // ---------------------------------------------------------------- the camera
 
-/** Make a small JPEG (as base64) from a picture: cropped to 3:4, at most w x h. */
+// A photo taken in a dim room (an evening by the tree) comes out very dark on
+// a phone's front camera. How many times to lighten it: a "screen" blend of
+// the picture over itself lifts the shadows a lot and the light parts little.
+const probe = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+function darkness(src, sw, sh) {
+  try {
+    probe.width = probe.height = 16;
+    const g = probe.getContext('2d', { willReadFrequently: true });
+    g.drawImage(src, 0, 0, sw, sh, 0, 0, 16, 16);
+    const d = g.getImageData(0, 0, 16, 16).data;
+    let l = 0;
+    for (let i = 0; i < d.length; i += 4) l += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+    l /= 256;
+    return l < 35 ? 3 : l < 65 ? 2 : l < 100 ? 1 : 0;
+  } catch { return 0; }
+}
+function lighten(g, n) {
+  if (!n) return;
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'screen';
+  for (let k = 0; k < n; k++) g.drawImage(g.canvas, 0, 0);
+  g.restore();
+}
+
+/** Make a small JPEG (as base64) from a picture: cropped to 3:4, at most w x h
+ *  (lightened when it is dark). */
 function shrink(src, w, h0, max, mirror) {
   const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
   // cover-crop to 3:4
@@ -306,6 +332,7 @@ function shrink(src, w, h0, max, mirror) {
   const g = c.getContext('2d');
   if (mirror) { g.translate(c.width, 0); g.scale(-1, 1); }
   g.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+  lighten(g, darkness(src, sw, sh));
   // as small as it gets while still looking nice: lower the quality until it fits
   for (const q of [0.72, 0.62, 0.52, 0.42, 0.32]) {
     const url = c.toDataURL('image/jpeg', q);
@@ -361,7 +388,7 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
   openCam = overlay;
   document.body.append(overlay);
 
-  let raf = 0;
+  let raf = 0, frame = 0, dark = 0;
   const lg = live.getContext('2d');
   function paint() {
     raf = 0;
@@ -372,6 +399,8 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
       const r = Math.max(360 / vw, 480 / vh), sw = 360 / r, sh = 480 / r;
       lg.setTransform(-1, 0, 0, 1, 360, 0);
       lg.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 360, 480);
+      if (frame++ % 20 === 0) dark = darkness(video, vw, vh);
+      lighten(lg, dark);
       view.classList.add('painting');
     }
     if (!view.classList.contains('taken')) raf = requestAnimationFrame(paint);
@@ -437,11 +466,20 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
       clearInterval(countT); countT = 0;
       count.classList.remove('on');
       count.textContent = '';
-      flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
-      sfx.pop?.();
-      const s = shrink(video, PHOTO_W, PHOTO_H, PHOTO_MAX, true);
-      const th = s && shrink(video, THUMB_W, THUMB_H, THUMB_MAX, true);
-      if (s && th) showShot({ ...s, th: th.b64 });
+      const snap = () => {
+        flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+        sfx.pop?.();
+        const s = shrink(video, PHOTO_W, PHOTO_H, PHOTO_MAX, true);
+        const th = s && shrink(video, THUMB_W, THUMB_H, THUMB_MAX, true);
+        if (s && th) showShot({ ...s, th: th.b64 });
+      };
+      if (!dark) { snap(); return; }
+      // in a dark room the whole screen lights up white (like a phone's
+      // selfie flash) and the photo is taken once the camera has adjusted
+      const light = h('div', { class: 'cam-light', 'aria-hidden': 'true' });
+      document.body.append(light);
+      busy = true;
+      setTimeout(() => { busy = false; snap(); setTimeout(() => light.remove(), 120); }, 450);
     }, 800);
   }
   function retake() {
