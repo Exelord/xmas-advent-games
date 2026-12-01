@@ -131,6 +131,12 @@ function snowTrail(today) {
     const stop = h('div', { class: `stop ${side}` + (open ? '' : ' later') + (day === here ? ' here' : '') });
     stop.dataset.day = day;
     const spot = h('div', { class: 'door-spot' }, door(day, today));
+    // family members who already opened this door stand in the snow at the
+    // door's foot (outside the door, so its rounded shape never clips them),
+    // on the corner away from my own face
+    const meId = me?.id;
+    const faces = net.openedDay(day).filter(m => m.id !== meId).slice(0, 3);
+    if (faces.length) spot.append(h('span', { class: 'door-faces' }, ...faces.map(m => avatar(m, 28))));
     // I am standing by today's door
     if (day === here && me) spot.append(h('span', { class: 'walker' }, avatar(me, 40)));
     const chapter = open
@@ -442,10 +448,7 @@ function door(day, today) {
     const next = store.nextDoor();
     if (next && next.day === day) doorClock(el, next);
   }
-  // faces of family members who already opened this door
   const meId = store.player()?.id;
-  const faces = net.openedDay(day).filter(m => m.id !== meId).slice(0, 3);
-  if (faces.length) el.append(h('span', { class: 'door-faces' }, ...faces.map(m => avatar(m, 24))));
   // someone is playing this door right now
   if (net.onlineList().some(o => o.state === 'playing' && o.day === day && o.id !== meId)) el.classList.add('live');
 

@@ -328,8 +328,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door:active { transform: scale(.94); }
 .door.wobble { animation: wobble .5s; }
 @keyframes wobble { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 40% { transform: rotate(6deg); } 60% { transform: rotate(-4deg); } 80% { transform: rotate(2deg); } }
-.door-faces { position: absolute; left: 6px; bottom: 6px; display: flex; }
-.door-faces .avatar + .avatar { margin-left: -8px; }
+/* family faces at the foot of a door, above its snow drift; the walker (me) takes the other corner */
+.door-faces { position: absolute; z-index: 3; left: -14px; bottom: -16px; display: flex; pointer-events: none; }
+.door-faces .avatar { border-radius: 50%; box-shadow: 0 0 0 2px #fff8e6, 0 2px 4px rgba(20, 30, 70, .25); }
+.door-faces .avatar + .avatar { margin-left: -9px; }
+.stop.right .door-faces { left: auto; right: -14px; flex-direction: row-reverse; }
+.stop.right .door-faces .avatar + .avatar { margin-left: 0; margin-right: -9px; }
+.stop.mid .door-faces { left: 6%; right: auto; }
 .footer-links { text-align: center; margin: 22px 0 6px; font-size: 13px; opacity: .45; letter-spacing: .2em; font-family: var(--serif); }
 .footer-links a { color: inherit; }
 
