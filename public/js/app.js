@@ -5,7 +5,7 @@ import { runGame } from './engine.js';
 import { gameFor, loadGames, isLoaded } from './games/index.js';
 import { avatar, characterMaker, displayName, askName } from './character.js';
 import * as characters from './character.js';
-import { getCrowd, createCrowd } from './social.js';
+import { createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
@@ -1098,15 +1098,11 @@ function playDay(day, { autostart = false } = {}) {
   app.replaceChildren(screen);
   document.querySelector('.devbar')?.remove();
 
-  // the crowd: family if there is one, friendly strangers otherwise
-  const fam = net.others();
-  let members;
-  if (fam.length) {
-    const max = innerWidth < 500 ? 6 : 9;
-    members = fam.slice().sort((a, b) => Number(net.isOnline(b.id)) - Number(net.isOnline(a.id))).slice(0, max)
-      .map(m => ({ ...m, dim: !net.isOnline(m.id) }));
-  } else members = getCrowd(innerWidth < 500 ? 5 : 7);
+  // the crowd under the game: only relatives playing this door with me or
+  // watching me (marked by api.family, see family.js); nobody else shows
+  const members = net.others();
   crowd = createCrowd(avatar, members);
+  crowd.el.classList.add('only-along');
   // relatives who start watching me jump up in the crowd with 👀
   let watchers = new Set(net.watchersOf(store.player()?.id));
   const offPresence = net.on('presence', list => {
@@ -1123,6 +1119,7 @@ function playDay(day, { autostart = false } = {}) {
   net.setStatus('playing', day, 0);
   gameFamily?._destroy();
   const fam2 = gameFamily = createFamily(day);
+  fam2._useCrowd(crowd);
   let handle = null;
   handle = runGame(game, screen, {
     family: fam2,

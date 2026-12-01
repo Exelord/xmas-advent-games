@@ -76,6 +76,10 @@ export function createCrowd(avatarFn, members, size = 46) {
     const p = people.find(q => q.dataset.id === id);
     if (!p) return false;
     p.classList.remove('dim');
+    // in a crowd that shows only who plays along, someone cheering from elsewhere pops in for a moment
+    p.classList.add('visiting');
+    clearTimeout(p._visit);
+    p._visit = setTimeout(() => p.classList.remove('visiting'), 2200);
     jump(p);
     const b = h('div', { class: 'crowd-bubble big emoji' }, emoji);
     p.append(b);
@@ -96,5 +100,20 @@ export function createCrowd(avatarFn, members, size = 46) {
     }
   }, 2200);
 
-  return { el, cheer, react, setAwake, destroy: () => clearInterval(idle) };
+  /** Mark a relative who plays along (or watches): a gold ring that fills with
+   *  their goal (ring 0..1, null for no ring) and a little tag; they move to the
+   *  front of the crowd. mark(id, null) takes it off. */
+  function mark(id, info) {
+    const p = people.find(q => q.dataset.id === id);
+    if (!p) return;
+    let ring = p.querySelector('.crowd-ring'), tag = p.querySelector('.crowd-tag');
+    if (!info) { ring?.remove(); tag?.remove(); p.classList.remove('along'); return; }
+    if (!p.classList.contains('along')) { p.classList.add('along'); el.prepend(p); }
+    if (!ring) { ring = h('div', { class: 'crowd-ring' }); p.prepend(ring); }
+    if (!tag) { tag = h('span', { class: 'crowd-tag emoji' }); p.append(tag); }
+    ring.style.background = info.ring == null ? 'rgba(255,255,255,.18)' : `conic-gradient(#ffd84d ${info.ring * 360}deg, rgba(255,255,255,.18) 0)`;
+    if (tag.textContent !== info.tag) tag.textContent = info.tag || '';
+  }
+
+  return { el, cheer, react, setAwake, mark, destroy: () => clearInterval(idle) };
 }

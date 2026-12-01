@@ -31,6 +31,7 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
   let api = null;       // the running game's api, once bound
   let ui = null;        // shared together pieces on the stage
   let watching = false; // this stage mirrors someone else's round (watch mode)
+  let crowd = null;     // the cheering crowd under the game: when set, playing-along faces show there, not in a side lane
   let jarLocal = 0;     // my steps this round (shown until the server answers)
   let goalN = 10;
   const sim = simulate ? { id: npcs[0].id, goal: 0, score: 0 } : null;
@@ -161,6 +162,8 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     },
     /** called by the engine before game.setup */
     _bind(gameApi, opts = {}) { bind(gameApi, opts); },
+    /** Show who plays along on the crowd's faces (progress ring) instead of a second column of faces. */
+    _useCrowd(c) { crowd = c; paintLane(); },
     _destroy() {
       offs.forEach(f => f());
       cheerFns.clear(); presenceFns.clear(); tapFns.clear(); turnFns.clear(); stepFns.clear();
@@ -195,6 +198,15 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
 
   function paintLane() {
     if (!ui) return;
+    if (crowd) {
+      // each face once: co-players and watchers get their ring in the crowd, which puts them in front
+      for (const m of family.members) {
+        const on = m.playingNow || m.watchingMe;
+        const k = Math.min(1, (m.goal || 0) / goalN);
+        crowd.mark(m.id, on ? { ring: m.playingNow ? k : null, tag: m.watchingMe ? '👀' : (m.playingNow && k >= 1 ? '🎁' : '') } : null);
+      }
+      return;
+    }
     const along = family.members.filter(m => m.playingNow || m.watchingMe).slice(0, 4);
     const ids = new Set(along.map(m => m.id));
     for (const [id, el] of ui.faces) if (!ids.has(id)) { el.remove(); ui.faces.delete(id); }

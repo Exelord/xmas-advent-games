@@ -1171,3 +1171,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lobby-seats.many { gap: 10px 8px; }
 .lobby-seats.many .seat-badge { width: 24px; height: 24px; font-size: 16px; right: -5px; bottom: -3px; }
 .lobby-seats.many .seat-name { font-size: 12px; }
+/* in a game, relatives playing the same door wear a gold ring in the crowd that fills toward their goal */
+.crowd-member.along { z-index: 1; }
+.crowd-ring { position: absolute; inset: -5px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent calc(50% - 4px), #000 calc(50% - 3px)); mask: radial-gradient(circle, transparent calc(50% - 4px), #000 calc(50% - 3px)); }
+.crowd-tag { position: absolute; right: -6px; top: -6px; font-size: 18px; }
+.crowd-tag:empty { display: none; }
+/* the game crowd shows only who plays along or watches (the row keeps its
+   height, so the game never jumps when someone joins mid-round) */
+.crowd.only-along .crowd-member:not(.along, .visiting) { display: none; }
