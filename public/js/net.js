@@ -57,10 +57,17 @@ function emit(type, data) {
   }
 }
 
+/** My id and device key as headers: the server only shows family-only things
+ *  (my hugs, the family's photos) to the device that really is me. */
+function authHeaders() {
+  const me = store.player()?.id;
+  return fam.token && me ? { 'x-player': me, 'x-token': fam.token } : {};
+}
+
 async function api(path, opts = {}) {
   const res = await fetch('/api' + path, {
     ...opts,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...authHeaders() },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -305,6 +312,39 @@ export function cheer(to, emoji) {
   return 'live';
 }
 
+// ---------------------------------------------------------------- family photos
+// Only for the family: every call carries my id and device key. Pictures are
+// fetched with them too and shown from blob: addresses, never a public link.
+
+export function photosEnabled() { return !!fam.code && !!store.player() && !isPreview(); }
+
+/** This season's photos: [{ day, id, at, r: { emoji: [ids] } }], or null. */
+export async function listPhotos() {
+  if (!photosEnabled()) return null;
+  try { return await api('/photos'); } catch { return null; }
+}
+
+/** One photo as a Blob (thumb: the little one). The address names the photo's
+ *  time, so the browser keeps it and a retake is fetched fresh. */
+export async function photoBlob(day, id, at, thumb = false) {
+  const res = await fetch(`/api/photos/${day}/${encodeURIComponent(id)}?v=${at}${thumb ? '&s=th' : ''}`, { headers: authHeaders() });
+  if (!res.ok) throw new Error('photo ' + res.status);
+  return res.blob();
+}
+
+/** Hang my photo on a door (img, th: base64 JPEGs, already small). */
+export function uploadPhoto(day, img, th) {
+  return api('/photos/' + day, { method: 'PUT', body: { img, th } });
+}
+
+export function deletePhoto(day) {
+  return api('/photos/' + day, { method: 'DELETE' });
+}
+
+export function reactPhoto(day, owner, e) {
+  return api(`/photos/${day}/${encodeURIComponent(owner)}/react`, { method: 'POST', body: { e } });
+}
+
 // ---------------------------------------------------------------- live room
 
 function send(msg) {
@@ -432,6 +472,8 @@ export function connect() {
     } else if (msg.type === 'scored') {
       if (msg.counted && family) { (family.scores[msg.from] ||= {})[msg.day] = { b: msg.best, d: msg.isDone ? 1 : 0 }; emit('family', family); }
       emit('scored', msg);
+    } else if (msg.type === 'photos') {
+      emit('photos', msg);
     } else if (msg.type === 'cheer') {
       emit('cheer', msg);
     } else if (msg.type === 'live') {

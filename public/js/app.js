@@ -17,6 +17,7 @@ import { showWelcome, whenLine } from './welcome.js';
 import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
+import { loadPhotos, onPhotos, photoLine, slideshowButton, askPhoto, myPhoto, memoriesBlock } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -176,6 +177,14 @@ function snowTrail(today) {
     // a little scene by the path at every other stop (a lamp, a snowman, a
     // bunny...), so the snow can breathe; lamps light up once the trail reaches them
     const deco = day % 2 === 0 && day < DAYS ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailFriend(day / 2 - 1, day <= here)) : null;
+    // the family's photos of this door, pegged on a little line under its page,
+    // and a button by the door that plays them as a slideshow
+    if (open && net.photosEnabled()) {
+      chapter.append(photoLine(day, { onAdd: refreshCalendar }));
+      stop.classList.add('with-photos');
+      const show = slideshowButton(day);
+      if (show) spot.append(show);
+    }
     stop.append(spot, chapter);
     if (deco && day !== here) stop.append(deco);
     // on a wide screen the snowfield is big: one more friend out in the snow beside each stop
@@ -191,6 +200,8 @@ function snowTrail(today) {
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
     bringToLife(h('div', { class: 'big-tree' }, bigTree(eve)), 'gift'),
+    // Christmas Eve: every photo of December as one memory, and a collage to keep
+    eve ? memoriesBlock() : null,
     eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending', 'ending') : null));
   return trail;
 }
@@ -1264,6 +1275,8 @@ function showResult(day, game, points, done, together = false, group = []) {
       note,
       famRow.childElementCount ? famRow : null,
       h('div', { class: 'btn-row' },
+        // a photo of me for this door's line in the family album
+        res.counted && net.photosEnabled() ? h('button', { class: 'big-btn blue', onclick: () => { sfx.tap(); askPhoto(day); } }, h('span', { class: 'emoji' }, '📷'), h('span', { class: 'btn-word' }, t('photoResult'))) : null,
         finale
           ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
           : playBtn(() => { close(); sfx.tap(); enterLobby(day); }, !done),
@@ -1273,6 +1286,8 @@ function showResult(day, game, points, done, together = false, group = []) {
   );
   document.body.append(overlay);
   if (res.opened) celebrate('confetti', 3000);
+  // the present was just won: time for a photo for the family album (once, if there isn't one yet)
+  if (res.opened && res.onTime && net.photosEnabled() && !myPhoto(day)) setTimeout(() => { if (overlay.isConnected) askPhoto(day, { hello: t('photoWon') }); }, 1800);
 }
 
 /** The one clear button on a door's cards: a play triangle and the word "Play". */
@@ -1630,4 +1645,7 @@ function afterBoot(fetched) {
   }
   // the family arrived while the star was up: the checks its arrival runs
   if (fetched && net.familyData()) { checkMyName(); floatNewHugs(); checkMyFace(); }
+  // the family's photos: the lines on the trail redraw when they come in or change
+  loadPhotos();
 }
+onPhotos(() => refreshCalendar());
