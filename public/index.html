@@ -23,6 +23,15 @@
 </head>
 <body>
   <div id="snow" aria-hidden="true"></div>
+  <!-- shown from the first paint until the family has arrived (app.js boot), so nothing jumps when people appear -->
+  <div id="boot" role="status" aria-label="Loading">
+    <svg viewBox="0 0 100 100" width="84" height="84" aria-hidden="true">
+      <circle cx="50" cy="50" r="34" fill="#ffd36b" opacity=".18"/>
+      <path d="M50 12 L60 38 L88 40 L66 57 L74 85 L50 69 L26 85 L34 57 L12 40 L40 38 Z" fill="#ffd36b" stroke="#3b2a4d" stroke-width="5" stroke-linejoin="round"/>
+      <ellipse cx="42" cy="38" rx="6" ry="3.6" transform="rotate(-35 42 38)" fill="#fff" opacity=".7"/>
+    </svg>
+    <div class="boot-dots"><i></i><i></i><i></i></div>
+  </div>
   <main id="app"></main>
   <noscript>This calendar needs JavaScript turned on. / Ten kalendarz potrzebuje włączonego JavaScriptu.</noscript>
   <script type="module" src="js/app.js"></script>

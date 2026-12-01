@@ -80,6 +80,19 @@ html, body {
   touch-action: manipulation;
   overscroll-behavior: none;
 }
+/* the first screen while the family loads: one warm star over the night sky */
+#boot { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px;
+  pointer-events: none; transition: opacity .35s ease; }
+#boot.gone { opacity: 0; }
+#boot svg { animation: boot-star 1.6s ease-in-out infinite; filter: drop-shadow(0 0 18px rgba(255, 211, 107, .55)); }
+#boot .boot-dots { display: flex; gap: 10px; }
+#boot .boot-dots i { width: 9px; height: 9px; border-radius: 50%; background: #fff; opacity: .25; animation: boot-dot 1.2s ease-in-out infinite; }
+#boot .boot-dots i:nth-child(2) { animation-delay: .2s; }
+#boot .boot-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes boot-star { 50% { transform: scale(1.08) rotate(6deg); } }
+@keyframes boot-dot { 50% { opacity: .9; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { #boot svg, #boot .boot-dots i { animation: none; } }
+
 /* What shows behind Safari's see-through toolbar (below the page) is the
    canvas: make it the blue at the bottom of the sky, not a dark band. */
 html { background: #3b5fa7; }   /* only body paints the sky; html is just the canvas colour */

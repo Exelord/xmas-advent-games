@@ -1350,6 +1350,7 @@ function showProfile() {
 // ---------------------------------------------------------------- live events
 
 net.on('family', () => {
+  if (view === 'boot') return;   // boot() draws once everything is in
   if (topTotal) topTotal.textContent = String(store.presents());
   refreshCalendar();
   checkMyName();
@@ -1560,12 +1561,37 @@ function askPreviewPass() {
 
 // a fresh page load (or refresh) always starts at the top of the trail
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-renderCalendar({ toToday: false });
-if (previewRequested() && !isPreview()) askPreviewPass();
-else if (store.player()) {
-  const code = net.codeFromUrl();
-  if (code && net.familyCode() && code !== net.familyCode()) familyOnboarding(code, { switching: true });   // an invite to another family
-  if (net.familyCode()) { net.refresh(); net.connect(); }
-  // players from before PINs existed: ask once per visit
-  if (net.familyCode() && !store.player().pin && !(code && code !== net.familyCode())) askSetPin(null, { canSkip: true });
+boot();
+
+/** The trail only shows once the family (and who is online) has arrived and
+ *  the fonts are in, so nobody pops in and nothing jumps; until then the
+ *  loading star from index.html stays up. Never longer than a few seconds. */
+async function boot() {
+  const member = store.player() && net.familyCode() && !isPreview() && !previewRequested();
+  if (member) {
+    view = 'boot';   // family/presence events don't draw anything yet
+    net.connect();
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const presence = new Promise(r => { const off = net.on('presence', () => { off(); r(); }); });
+    const fonts = document.fonts ? Promise.all(['700 1em Fraunces', '800 1em Nunito', '600 1em Nunito'].map(f => document.fonts.load(f).catch(() => {}))) : null;
+    await Promise.race([Promise.all([net.refresh(), Promise.race([presence, wait(1500)]), fonts]), wait(5000)]);
+    view = 'calendar';
+  }
+  renderCalendar({ toToday: false });
+  const el = document.getElementById('boot');
+  if (el) { el.classList.add('gone'); setTimeout(() => el.remove(), 400); }
+  afterBoot(member);
+}
+
+function afterBoot(fetched) {
+  if (previewRequested() && !isPreview()) askPreviewPass();
+  else if (store.player()) {
+    const code = net.codeFromUrl();
+    if (code && net.familyCode() && code !== net.familyCode()) familyOnboarding(code, { switching: true });   // an invite to another family
+    if (net.familyCode() && !fetched) { net.refresh(); net.connect(); }
+    // players from before PINs existed: ask once per visit
+    if (net.familyCode() && !store.player().pin && !(code && code !== net.familyCode())) askSetPin(null, { canSkip: true });
+  }
+  // the family arrived while the star was up: the checks its arrival runs
+  if (fetched && net.familyData()) { checkMyName(); floatNewHugs(); checkMyFace(); }
 }
