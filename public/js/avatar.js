@@ -439,16 +439,19 @@ export function avatarSvg(ch, { blink = true } = {}) {
 
   // eyes (life.js makes them blink together and look at neighbours)
   if (k.eyeDisc) s += `<g fill="${k.eyeDisc}" ${o} stroke-width="1.4"><circle cx="${50 - dx}" cy="${eyeY}" r="8.4"/><circle cx="${50 + dx}" cy="${eyeY}" r="8.4"/></g>`;
-  const eyes = eye(50 - dx, eyeY, look.eyes, -1, k.eyeRing) + eye(50 + dx, eyeY, look.eyes, 1, k.eyeRing);
-  const canBlink = look.eyes === 0 || look.eyes === 1 || look.eyes === 5;
-  s += blink ? `<g class="av-look"><g class="av-eyes${canBlink ? ' can-blink' : ''}" ${pivot(50, eyeY)}>${eyes}</g></g>` : eyes;
+  // a living wink-face keeps both eyes open and really winks now and then (life.js)
+  const winker = blink && look.eyes === 3;
+  const eyeL = eye(50 - dx, eyeY, winker ? 0 : look.eyes, -1, k.eyeRing), eyeR = eye(50 + dx, eyeY, winker ? 0 : look.eyes, 1, k.eyeRing);
+  const canBlink = look.eyes === 0 || look.eyes === 1 || look.eyes === 3 || look.eyes === 5;
+  const one = (side, e) => `<g class="av-eye ${side}" ${pivot(side === 'l' ? 50 - dx : 50 + dx, eyeY)}>${e}</g>`;
+  s += blink ? `<g class="av-look"><g class="av-eyes${canBlink ? ' can-blink' : ''}" ${pivot(50, eyeY)}>${one('l', eyeL)}${one('r', eyeR)}</g></g>` : eyeL + eyeR;
 
   // beard sits under the mouth and nose
   if (look.extra === 3) s += `<path d="M26 54 C28 66 34 82 50 84 C66 82 72 66 74 54 C68 62 60 60 50 60 C40 60 32 62 26 54Z" fill="#fbfbf8" ${o} stroke-width="1.8"/>`;
   if (k.person) s += `<ellipse cx="50" cy="${eyeY + 6}" rx="2.6" ry="2" fill="${shade(skin, 0.14)}"/>`;
   const m = mouth(mouthY, look.mouth, k.mouthW ?? 6, k.mouthColor || MOUTH);
   s += blink ? `<g class="av-mouth" ${pivot(50, mouthY + 1)}>${m}</g>` : m;
-  if (k.nose) s += k.nose();
+  if (k.nose) s += blink ? `<g class="av-nose">${k.nose()}</g>` : k.nose();
   if (look.extra === 4) {
     const mc = k.person ? hairC : '#5a3a26';
     s += `<path d="M50 ${mouthY - 3} C46 ${mouthY - 6} 40 ${mouthY - 5} 37 ${mouthY - 1} C41 ${mouthY - 2} 45 ${mouthY - 1} 50 ${mouthY - 1} C55 ${mouthY - 1} 59 ${mouthY - 2} 63 ${mouthY - 1} C60 ${mouthY - 5} 54 ${mouthY - 6} 50 ${mouthY - 3}Z" fill="${mc}" ${o} stroke-width="1.4"/>`;
@@ -465,7 +468,7 @@ export function avatarSvg(ch, { blink = true } = {}) {
     `<rect x="-7" y="-15" width="14" height="19" rx="7" fill="#f5ead6" ${o} stroke-width="1.8"/><path d="M-3 -9 l3 -3 l3 3" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>` +
     `<rect x="-7.5" y="2" width="15" height="6" rx="3" fill="${color}" ${o} stroke-width="1.6"/></g></g>`).join('');
   s += `</g>`;
-  return `<svg class="av-svg" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${s}</svg>`;
+  return `<svg class="av-svg" data-kind="${look.kind}" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${s}</svg>`;
 }
 
 /** Render a character as a round badge `size` px across. It comes alive
