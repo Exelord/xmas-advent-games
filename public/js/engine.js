@@ -274,6 +274,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start'), onclick: resume }, '▶️'),
       h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: e => { e.stopPropagation(); quit(); } }, '🏠'));
     stage.append(pauseCard);
+    stage.classList.add('paused');
   }
   function resume(e) {
     e?.stopPropagation();
@@ -281,6 +282,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     paused = false;
     pauseCard?.remove();
     pauseCard = null;
+    stage.classList.remove('paused');
     last = performance.now();
   }
 
@@ -370,6 +372,8 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start') + (title ? ': ' + title : ''), style: { pointerEvents: 'auto' }, onclick: start }, '▶️'),
     title ? h('div', { class: 'game-title' }, title) : null);
   stage.append(go);
+  // the game waits behind a soft blur until it starts, so the big button stands out
+  stage.classList.add('pre-start');
 
   function start(e) {
     e?.stopPropagation();
@@ -379,6 +383,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       if (finished) return;
       if (n === 0) {
         go.remove();
+        stage.classList.remove('pre-start');
         sfx.go();
         running = true;
         return;

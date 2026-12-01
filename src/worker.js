@@ -561,7 +561,7 @@ export class FamilyRoom extends DurableObject {
       // a player with several tabs: show the most "active" one
       if (!prev || (a.state === 'playing' && prev.state !== 'playing')) seen.set(a.id, a);
     }
-    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null, ready = false }) => ({ id, state, day, score, goal, t, watch, ready }));
+    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null, ready = false, watcher = false }) => ({ id, state, day, score, goal, t, watch, ready, watcher }));
   }
 
   /** Game lobbies: everyone waiting for the same door. When two or more are
@@ -570,7 +570,8 @@ export class FamilyRoom extends DurableObject {
    *  taking back their Ready stops the countdown. Returns { day: ms left }. */
   lobbies(online) {
     const byDay = {};
-    for (const o of online) if (o.state === 'lobby' && o.day) (byDay[o.day] ||= []).push(o);
+    // players only: someone in the lobby just to watch never holds up the start
+    for (const o of online) if (o.state === 'lobby' && o.day && !o.watcher) (byDay[o.day] ||= []).push(o);
     const now = Date.now();
     const go = {};
     for (const day of Object.keys(this.goAt)) if (!byDay[day]) delete this.goAt[day];
@@ -623,6 +624,7 @@ export class FamilyRoom extends DurableObject {
       a.t = Math.max(0, Math.min(600, Math.round(Number(msg.t) || 0)));
       a.watch = a.state === 'watching' && msg.watch ? String(msg.watch).slice(0, 40) : null;
       a.ready = a.state === 'lobby' && msg.ready === true;
+      a.watcher = a.state === 'lobby' && msg.watcher === true;
       ws.serializeAttachment(a);
       this.sendPresence();
       return;

@@ -1085,6 +1085,7 @@ function enterLobby(day) {
     game,
     title: gameTitle(day, game),
     onPlay: together => playDay(day, { autostart: together ? true : 'count', together }),
+    onWatch: m => startWatch(m),
     onHome: () => renderCalendar(),
   });
 }

@@ -1141,8 +1141,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   background: radial-gradient(circle at 50% 28%, rgba(200, 215, 255, .16) 0 11px, transparent 12px),
               radial-gradient(ellipse 60% 40% at 50% 100%, rgba(200, 215, 255, .14) 0 98%, transparent); }
 .lobby-line { margin: 8px auto 4px; max-width: 360px; font-weight: 700; }
-.lobby-count:empty { display: none; }
-.lobby-count { margin: 6px 0 0; }
 .count-num { display: inline-grid; place-items: center; width: 104px; height: 104px; border-radius: 50%;
   font: 700 64px/1 var(--serif); color: #3b2a4d; background: radial-gradient(circle at 40% 32%, #fff3c4, var(--gold) 70%);
   box-shadow: 0 0 0 4px rgba(242, 193, 78, .35), 0 8px 22px rgba(0,0,0,.4); animation: countbeat 1s ease-out infinite; }
@@ -1218,3 +1216,19 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .watch-bar { flex-wrap: wrap; row-gap: 6px; }
 .result-present.gold .toy { display: none; }
 .result-present.gold .gold-gift { animation: pop .6s cubic-bezier(.2,1.6,.4,1); }
+/* before the round: everything in the stage but the big button is softly blurred
+   (a still filter while waiting, removed the moment the round starts) */
+.stage.pre-start > :not(.countdown-big), .stage.paused > :not(.pause-card) { filter: blur(7px) saturate(.9); }
+.stage.pre-start::after { content: ""; position: absolute; inset: 0; z-index: 39; background: rgba(8, 12, 34, .25); pointer-events: none; }
+/* the lobby countdown: a big gold number over the softly blurred lobby */
+.lobby-countdown { position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 16px; text-align: center; }
+.screen.lobby.counting .lobby-countdown { display: flex; background: rgba(8, 12, 34, .35); }
+.screen.lobby.counting .lobby-wrap { filter: blur(6px) saturate(.9); pointer-events: none; }
+.count-line { margin: 0; font: 800 20px var(--sans); color: var(--ink); text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.lobby-countdown .count-num { width: 150px; height: 150px; font-size: 92px; }
+.lobby-countdown .lobby-btn { height: 60px; font-size: 26px; padding: 0 22px 5px 16px; border-radius: 30px; }
+.screen.lobby.counting .seat.ready .seat-face { animation: none; }
+.lobby-watchers:empty { display: none; }
+.lobby-watchers { margin: 6px 0 0; }
+.away-face.looking .avatar { opacity: 1; box-shadow: 0 0 0 2px #5aa6ff; }
+.away-face.looking.me .avatar { box-shadow: 0 0 0 3px #ffe7ad; }

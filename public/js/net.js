@@ -320,9 +320,9 @@ function othersOnline() {
  *  go out at most once a second, and not at all while nobody else is online
  *  to see them (they are sent as soon as someone arrives). */
 export function setStatus(state, day = null, score = 0, extra = {}) {
-  const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null, ready: !!extra.ready };
+  const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null, ready: !!extra.ready, watcher: !!extra.watcher };
   if (Object.keys(next).every(k => myStatus[k] === next[k])) return;
-  const big = ['state', 'day', 'goal', 'watch', 'ready'].some(k => myStatus[k] !== next[k]);
+  const big = ['state', 'day', 'goal', 'watch', 'ready', 'watcher'].some(k => myStatus[k] !== next[k]);
   myStatus = next;
   const now = Date.now();
   if (!big && (!othersOnline() || now - lastScoreSent < 1000)) { statusDirty = true; return; }
