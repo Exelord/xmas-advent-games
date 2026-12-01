@@ -19,7 +19,7 @@ import { artFor, artURL } from './art.js';
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
 import { watchPlayer } from './watch.js';
-import { todayTree, NUDGE } from './today.js';
+import { todayTree, familyCard, faceTree, giftGrid, NUDGE } from './today.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 const app = document.getElementById('app');
@@ -72,7 +72,7 @@ function renderCalendar({ toToday = true } = {}) {
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 54)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), t('calendarTitle'), h('span', { class: 'flake' }, '❄')),
-    h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: showRanking }, h('span', { class: 'emoji' }, '🎁'), topTotal),
+    h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: playDay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
   );
 
@@ -984,74 +984,12 @@ function checkMyFace() {
 
 // ---------------------------------------------------------------- family tree, ranking, totals
 
-function giftGrid() {
-  const grid = h('div', { class: 'gift-grid' });
-  for (let d = 1; d <= DAYS; d++) {
-    const r = store.dayRecord(d);
-    if (r.done) grid.append(h('div', { class: 'gift-slot got', style: { animationDelay: d * 0.03 + 's' } }, h('span', { class: 'emoji' }, '🎁'), String(r.best)));
-    else grid.append(h('div', { class: 'gift-slot' }, String(d)));
-  }
-  return grid;
-}
-
-/** The shared family tree: every present anyone opens hangs a bauble in their colour. */
-function familyTree() {
+/** Christmas Eve: the whole family on the tree, every face shining. */
+function finaleTree() {
   const data = net.familyData();
+  const members = data?.members?.length ? data.members : [store.player()];
   const meId = store.player()?.id;
-  const members = data?.members?.length ? data.members : (store.player() ? [store.player()] : []);
-  const counts = members.map(m => ({ m, n: data && m.id !== meId ? net.memberTotal(m.id).presents : store.presents() }));
-  const sum = counts.reduce((a, b) => a + b.n, 0);
-  const spots = [];
-  for (let row = 0; row < 9; row++) {
-    const v = 0.93 - row * 0.095;
-    const count = Math.max(1, Math.round(11 - row * 1.2));
-    for (let i = 0; i < count; i++) spots.push([0.5 + (count === 1 ? 0 : (i / (count - 1) - 0.5) * v * 0.82), v]);
-  }
-  const order = spots.map((sp, i) => [sp, (i * 37) % spots.length]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
-  const colors = [];
-  // interleave members so everyone's baubles mix on the tree
-  const left = counts.map(c => c.n);
-  while (colors.length < Math.min(sum, order.length) && left.some(n => n > 0)) {
-    counts.forEach((c, i) => { if (left[i] > 0 && colors.length < order.length) { colors.push(c.m.color); left[i]--; } });
-  }
-  const tree = h('div', { class: 'fam-tree' }, h('div', { class: 'fam-tree-shape' }), h('div', { class: 'fam-tree-trunk' }));
-  const today = store.todayDoor();
-  const everyone = today && members.length > 1 && members.every(m => (m.id === meId ? store.dayRecord(today).done : net.dayOf(m.id, today)?.d));
-  tree.append(h('div', { class: 'fam-tree-star emoji' + (everyone ? ' lit' : '') }, '⭐'));
-  colors.forEach((c, i) => {
-    const [x, y] = order[i];
-    tree.append(h('i', { class: 'fam-bauble', style: { left: x * 100 + '%', top: y * 100 + '%', background: `radial-gradient(circle at 35% 30%, #fff 0 12%, ${c} 45%)`, animationDelay: i * 0.03 + 's' } }));
-  });
-  return h('div', { class: 'fam-tree-wrap' }, tree, h('div', { class: 'fam-tree-total' }, h('span', { class: 'emoji' }, '🎁'), String(sum)));
-}
-
-function showRanking() {
-  sfx.tap();
-  const data = net.familyData();
-  const list = h('ol', { class: 'rank-list' });
-  const medals = ['🥇', '🥈', '🥉'];
-  const meId = store.player().id;
-  const mine = { presents: store.presents(), points: store.total() };
-  const rows = data ? data.members.map(m => ({ ...m, t: m.id === meId ? mine : net.memberTotal(m.id) })) : [{ ...store.player(), t: mine }];
-  rows.sort((a, b) => b.t.presents - a.t.presents || b.t.points - a.t.points);
-  rows.forEach((p, i) => {
-    list.append(h('li', { class: p.id === meId ? 'me' : '' },
-      h('span', { class: 'pos emoji' }, medals[i] || String(i + 1)),
-      avatar(p, 44),
-      h('span', { class: 'nm' }, displayName(p)),
-      h('span', { class: 'pts' }, h('span', { class: 'emoji' }, '🎁'), String(p.t.presents), h('small', {}, ' ⭐' + p.t.points))));
-  });
-
-  const close = () => overlay.remove();
-  const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
-    h('div', { class: 'card' },
-      familyTree(),
-      list,
-      h('div', { style: { marginTop: '14px' } }, avatar(store.player(), 44)),
-      giftGrid(),
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍')),
-    ));
-  document.body.append(overlay);
+  return faceTree(members.map(m => ({ m, me: m.id === meId })), { allLit: true });
 }
 
 function showFinale() {
@@ -1061,7 +999,7 @@ function showFinale() {
   const close = () => { stop(); overlay.remove(); };
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card' },
-      familyTree(),
+      finaleTree(),
       giftGrid(),
       h('div', { class: 'grand-total' }, h('span', { class: 'emoji' }, '🎁'), `${store.presents()}/${DAYS}`, h('small', {}, ' ⭐' + store.total())),
       h('div', { class: 'finale-me' }, avatar(me, 90)),
