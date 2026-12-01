@@ -1103,3 +1103,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   --paper: var(--page-paper); --paper-2: var(--page-paper-2); --paper-edge: var(--page-paper-edge);
   --paper-lift: var(--page-paper-lift); --ink-soft: var(--page-ink-soft);
 }
+
+/* the cards on the game page (top bar pills, goal, title sign, level pill) get
+   the same quiet Christmas texture as the pop-up cards: one static background,
+   snowflakes + felt grain over the card colour, nothing moves */
+.game-top .pill, .game-top .round-btn:not(.me-btn), .goal-pill, .game-title, .ch-pill {
+  background: var(--tex-snow) 0 0 / 110px 110px, var(--tex-grain) 0 0 / 200px 200px, var(--hud-bg, #1c2c60);
+}
+.game-title { --hud-bg: var(--paper); }
+.ch-pill { --hud-bg: rgba(16, 24, 56, .72); }
+.goal-pill.done { --hud-bg: #1d4a43; }
