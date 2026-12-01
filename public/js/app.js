@@ -664,9 +664,8 @@ function familyStrip() {
       h('span', { class: 'emoji' }, '👨‍👩‍👧‍👦'), h('span', { class: 'emoji plus' }, '➕')));
     return strip;
   }
+  // always in the same order (who joined first), online or not: being online only lights a face up
   const others = net.others();
-  // online first
-  others.sort((a, b) => Number(net.isOnline(b.id)) - Number(net.isOnline(a.id)));
   for (const m of others) {
     const st = net.statusOf(m.id);
     const playing = st?.state === 'playing' && st.day;
