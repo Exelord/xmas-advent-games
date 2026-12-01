@@ -710,7 +710,9 @@ function openKeepsake(day) {
   const prize = artURL('prize' + (day % 6));
   const keep = artFor(story.CHAPTERS[day - 1]?.prop) || 'star';
   const img = (src, cls) => h('img', { class: cls, src, alt: '', draggable: 'false' });
-  const close = () => { clearTimeout(popT); overlay.remove(); };
+  // the door is redrawn once this card closes (the calendar never redraws under an open card)
+  let unwrapped = false;
+  const close = () => { clearTimeout(popT); overlay.remove(); if (unwrapped) refreshCalendar(); };
   const box = h('button', { class: 'ks-box', 'aria-label': t('unwrap') },
     img(prize, 'ks-lid'), img(prize, 'ks-body'),
     h('span', { class: 'ks-keep' }, img(artURL(keep), 'ks-keep-img')));
@@ -730,7 +732,7 @@ function openKeepsake(day) {
       sfx.pop?.(); sfx.bonus?.();
       celebrate('confetti', 1600);
       // it stays unwrapped: the door shows it open from now on
-      if (store.markUnwrapped(day)) refreshCalendar();
+      if (store.markUnwrapped(day)) unwrapped = true;
     }, 900);
   };
   box.addEventListener('click', () => {
