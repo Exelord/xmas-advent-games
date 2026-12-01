@@ -1558,12 +1558,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .ss-gix { animation: none; } }
 .ss-part { position: absolute; right: 0; bottom: -6px; font: 800 13px var(--sans); color: rgba(255, 233, 168, .75); }
 
-/* a person's photos on their profile card: a small row of prints */
-.pf-strip { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; margin: 10px -8px 4px; padding: 8px 12px 10px;
-  scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
-.pf-strip::-webkit-scrollbar { display: none; }
-.pf-photo { position: relative; flex: 0 0 auto; width: 58px; padding: 0; border: 0; background: none; cursor: pointer; transform: rotate(-2deg); }
-.pf-photo:nth-child(even) { transform: rotate(2deg); }
-.pf-photo:active { transform: scale(.95); }
-.pf-photo .ix-cap { font-size: 10px; }
-.pf-photo .ix-st { width: 38%; }
+/* a person's photos on their profile card: the same line of lights, inside the card */
+.winners-line.pf-line { margin: 8px -20px 6px; }
+
+/* member card: status by the name, ticket by the presents */
+.member-name-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.member-name-row h2 { margin: 0; }
+.member-name-row .member-live { min-height: 0; margin: 0; font-size: 24px; gap: 8px; }
+.member-name-row .watch-btn { padding: 4px 12px; min-height: 40px; font-size: 22px; }
+.member-total-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 6px; }
+.member-total-row .their-ticket { display: inline-flex; align-items: center; justify-content: center; margin: 0; width: 44px; height: 44px; }
