@@ -188,9 +188,12 @@ export function familyCard({ onPlay }) {
   const g = day ? gameFor(day) : null;
 
   const ranked = [...list].sort((a, b) => b.presents - a.presents || b.points - a.points);
-  const rows = ranked.map(x => {
+  const medals = ['🥇', '🥈', '🥉'];
+  const rows = ranked.map((x, i) => {
+    // the top three wear a medal on their face
+    const pic = h('span', { class: 'tt-pic' }, avatar(x.m, 42), x.presents && medals[i] ? h('span', { class: 'tt-medal emoji' }, medals[i]) : null);
     const row = h('div', { class: 'tt-row' + (x.played ? ' played' : '') + (x.played === false ? ' waiting' : '') + (x.me ? ' me' : '') },
-      avatar(x.m, 42),
+      pic,
       h('span', { class: 'tt-name' }, displayName(x.m)),
       h('span', { class: 'tt-pts' },
         h('span', { class: 'tt-gifts' }, h('span', { class: 'emoji' }, '🎁'), String(x.presents)),
@@ -218,7 +221,7 @@ export function familyCard({ onPlay }) {
     h('div', { class: 'card tt-card' },
       h('h2', {}, t(goal ? 'treeTitle' : 'presentsTree')),
       goal ? h('p', { class: 'tt-sub' }, (g ? g.icon + ' ' + gameTitle(day, g) + ' · ' : ''), h('b', {}, played), '/' + list.length) : null,
-      faceTree(list, { gifts: sum }),
+      faceTree(ranked, { gifts: sum }), // the leader hangs at the top
       h('div', { class: 'ft-total', title: t('presentsTree') }, h('span', { class: 'emoji' }, '🎁'), String(sum)),
       h('div', { class: 'tt-list' }, ...rows),
       h('div', { class: 'ft-mine' }, avatar(store.player(), 36), h('span', { class: 'emoji' }, '🎁'), h('b', {}, String(store.presents())), '/' + store.DAYS),
