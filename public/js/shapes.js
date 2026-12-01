@@ -146,6 +146,33 @@ export const GIFT_COLORS = [
 ];
 export const GIFT_GOLD = ['#ffcf3a', '#fff3c4', '#b8860b'];
 
+/** The present in other shapes, same paper, bow and face, for the pile under
+ *  the tree: 'tall', 'flat', 'small' boxes and a round 'hatbox'. */
+export const GIFT_SHAPES = ['tall', 'flat', 'hatbox', 'small'];
+export function giftShape([c, r, dark] = GIFT_COLORS[0], shape = 'tall') {
+  const dims = { tall: [52, 56, .78], flat: [82, 30, .9], small: [56, 36, .8], hatbox: [64, 42, .86] }[shape] || [72, 52, 1];
+  const [W, H, k] = dims, L = 50 - W / 2, R = 50 + W / 2, T = 92 - H, lidT = T - 11;
+  // the bow, drawn for a lid at y 29 in the box, moved and sized for this lid
+  const bow = `<g transform="translate(50 ${lidT + 1}) scale(${k}) translate(-50 -30)">`
+    + `<path d="M50 30 C30 2 10 14 24 25 Q34 32 50 30 Z" ${st(r)}/><path d="M50 30 C70 2 90 14 76 25 Q66 32 50 30 Z" ${st(r)}/>`
+    + `<path d="M50 30 C36 14 26 18 30 23 Q38 28 50 30 Z M50 30 C64 14 74 18 70 23 Q62 28 50 30 Z" fill="#fff" opacity=".35"/>`
+    + `<circle cx="50" cy="29" r="7" ${st(r)}/></g>`;
+  if (shape === 'hatbox') {
+    const ry = 8;
+    return `<path d="M${L} ${T} V${92 - ry} A${W / 2} ${ry} 0 0 0 ${R} ${92 - ry} V${T} Z" ${st(c)}/>`
+      + `<path d="M${L} ${92 - ry - 10} A${W / 2} ${ry} 0 0 0 ${R} ${92 - ry - 10} V${92 - ry} A${W / 2} ${ry} 0 0 1 ${L} ${92 - ry} Z" fill="${dark}" opacity=".35"/>`
+      + `<path d="M${L} ${T + H * .38} A${W / 2} ${ry} 0 0 0 ${R} ${T + H * .38} V${T + H * .38 + 8} A${W / 2} ${ry} 0 0 1 ${L} ${T + H * .38 + 8} Z" fill="${r}" stroke="${INK}" stroke-width="2.4"/>`
+      + `<ellipse cx="50" cy="${T}" rx="${W / 2 + 5}" ry="${ry + 2}" ${st(c)}/><path d="M${L + 6} ${T - 3} Q${L + 16} ${T - 7} ${L + 26} ${T - 7}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>`
+      + bow + face(50, T + H * .38 + 22, .7);
+  }
+  return `<rect x="${L}" y="${T}" width="${W}" height="${H}" rx="8" ${st(c)}/>`
+    + `<path d="M${L} ${92 - Math.min(20, H * .38)} H${R} V83 Q${R} 92 ${R - 9} 92 H${L + 9} Q${L} 92 ${L} 83 Z" fill="${dark}" opacity=".35"/>`
+    + `<rect x="${L - 5}" y="${lidT}" width="${W + 10}" height="16" rx="6" ${st(c)}/>`
+    + `<path d="M${L + 4} ${lidT + 4} Q${L + 14} ${lidT + 2} ${L + 24} ${lidT + 4}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/>`
+    + `<rect x="${50 - 6 * k}" y="${lidT}" width="${12 * k}" height="${92 - lidT}" ${st(r)}/><rect x="${L - 5}" y="${T + H * .3}" width="${W + 10}" height="8" fill="${r}" stroke="${INK}" stroke-width="2.4" opacity=".95"/>`
+    + bow + face(shape === 'flat' ? L + 16 : L + W * .25 + 2, 92 - Math.min(13, H * .3), shape === 'flat' ? .6 : .65);
+}
+
 /** The present, in a 100x100 box: shiny paper, a big bow and a happy face. */
 export function gift([c, r, dark] = GIFT_COLORS[0]) {
   return `<rect x="14" y="40" width="72" height="52" rx="9" ${st(c)}/>`

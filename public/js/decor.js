@@ -4,7 +4,7 @@
 // the big tree once Christmas Eve has opened.
 
 import { artURL } from './art.js';
-import { pine, FAR_GREENS, starAt, tree, TREE_BOX, GIFT_COLORS } from './shapes.js';
+import { pine, FAR_GREENS, starAt, tree, TREE_BOX, GIFT_COLORS, GIFT_SHAPES } from './shapes.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -182,27 +182,46 @@ export function bigTree(lit, { bare = false, gifts = null } = {}) {
 // ---------------------------------------------------------------- presents under the tree
 
 // the presents under the tree are the same present as everywhere (art.js 'gift'), in many colours
-const giftGroup = (i, x, base, w) => `<g class="tree-gift" style="transform-origin:${x.toFixed(1)}px ${base.toFixed(1)}px">`
-  + `<image href="${artURL('gift' + ((i * 5 + 2) % GIFT_COLORS.length))}" x="${(x - w * .6).toFixed(1)}" y="${(base - w * 1.16).toFixed(1)}" width="${(w * 1.2).toFixed(1)}" height="${(w * 1.2).toFixed(1)}"/></g>`;
+// each present in the pile gets its own wrapping and shape (box, tall, flat, hat box, small)
+const PILE_SHAPES = ['', ...GIFT_SHAPES];
+// how tall each shape stands, out of its 100-unit drawing (to the top of the lid)
+const PILE_TOP = { '': 63, tall: 67, flat: 41, small: 47, hatbox: 52 };
+const pileShape = i => PILE_SHAPES[(i * 3 + 1) % PILE_SHAPES.length];
+const giftGroup = (i, x, base, w) => {
+  const sh = pileShape(i);
+  const name = 'gift' + ((i * 5 + 2) % GIFT_COLORS.length) + (sh ? '-' + sh : '');
+  return `<g class="tree-gift" style="transform-origin:${x.toFixed(1)}px ${base.toFixed(1)}px">`
+    + `<image href="${artURL(name)}" x="${(x - w * .6).toFixed(1)}" y="${(base - w * 1.1).toFixed(1)}" width="${(w * 1.2).toFixed(1)}" height="${(w * 1.2).toFixed(1)}"/></g>`;
+};
 
-/** A pile of n presents under the tree: up to four rows from the floor up,
- *  each a bit shorter; presents get smaller as the pile grows. About 38 at most show. */
+/** A pile of n presents under the tree, every one of them showing: rows from
+ *  the floor up, each one shorter, every present resting on the two below it;
+ *  presents get smaller as the pile grows. */
 function giftPile(n) {
   if (n <= 0) return '';
-  const rowsFor = w => { const c = Math.max(1, Math.floor(200 / (w * 1.1))); return [c, c - 1, c - 2, c - 3].map(x => Math.max(1, x)); };
-  let w = 34;
-  while (w > 16 && rowsFor(w).reduce((a, b) => a + b, 0) < n) w--;
+  // two rows keep the pile below the faces hanging on the lowest branches;
+  // a third only once the presents would get too small
+  const rowsFor = w => { const c = Math.max(1, Math.floor(200 / (w * 1.08))); return (w < 20 ? [c, c - 1, c - 2] : [c, c - 1]).filter(x => x > 0); };
+  let w = 46;
+  while (w > 12 && rowsFor(w).reduce((a, b) => a + b, 0) < n) w--;
   const cap = rowsFor(w), rows = [];
-  for (let left = n, r = 0; left > 0 && r < 4; r++) { rows.push(Math.min(cap[r], left)); left -= rows[r]; }
-  let i = 0;
-  const layers = rows.map((c, r) => {
-    const base = 262 - r * w * .62, gap = w * 1.1;
-    let g = '';
-    for (let j = 0; j < c; j++) {
-      const x = 110 + (j - (c - 1) / 2) * gap + (r % 2 ? w * .2 : 0);
-      g += giftGroup(i++, x, base, w * (1 - r * .06));
-    }
-    return g;
+  for (let left = n, r = 0; left > 0 && r < cap.length; r++) { rows.push(Math.min(cap[r], left)); left -= rows[r]; }
+  const gap = w * 1.08, scale = w * 1.2 / 100;
+  let i = 0, below = null;
+  const layers = rows.map(c => {
+    const xs = Array.from({ length: c }, (_, j) => 110 + (j - (c - 1) / 2) * gap);
+    const items = xs.map(x => {
+      let base = 262;
+      // rest on the lower of the two presents underneath (or the one, at the ends)
+      if (below) {
+        const under = below.filter(u => Math.abs(u.x - x) < gap * .75);
+        base = Math.max(...under.map(u => u.top)) + w * .08;
+      }
+      const k = i++;
+      return { x, base, k, top: base - PILE_TOP[pileShape(k)] * scale };
+    });
+    below = items;
+    return items.map(it => giftGroup(it.k, it.x, it.base, w)).join('');
   });
   // upper rows first, so the front row covers where they rest
   return layers.reverse().join('');

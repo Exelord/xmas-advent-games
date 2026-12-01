@@ -8,7 +8,7 @@
 //
 // Every drawing is 100x100 with a soft ink outline and warm colours.
 
-import { INK, SW, st, line, face, shine, star, tree, pine, gift, place, treeIn100, GIFT_COLORS, GIFT_GOLD } from './shapes.js';
+import { INK, SW, st, line, face, shine, star, tree, pine, gift, giftShape, GIFT_SHAPES, place, treeIn100, GIFT_COLORS, GIFT_GOLD } from './shapes.js';
 import { avatarSvg, hatMarkup } from './avatar.js';
 
 export { face };
@@ -211,7 +211,11 @@ export function artFor(emoji) {
 }
 
 // gift0..gift7: the present in every wrapping (the pile under the tree)
-GIFT_COLORS.forEach((c, i) => { D['gift' + i] = () => gift(c); });
+GIFT_COLORS.forEach((c, i) => {
+  D['gift' + i] = () => gift(c);
+  // gift0-tall, gift0-flat...: the same present in other shapes
+  for (const sh of GIFT_SHAPES) D['gift' + i + '-' + sh] = () => giftShape(c, sh);
+});
 
 export const ART_NAMES = Object.keys(D);
 
