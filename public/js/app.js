@@ -115,7 +115,6 @@ function renderCalendar({ toToday = true } = {}) {
  *  chapter and door (left, right, left...), and the big tree at the end.
  *  A chapter shows once its door has opened; later ones stay frosted. */
 function snowTrail(today) {
-  const me = store.player();
   const lastOpen = (() => { for (let d = DAYS; d >= 1; d--) if (store.isUnlocked(d)) return d; return 0; })();
   const here = today || lastOpen;
   const trail = h('div', { class: 'trail' });
@@ -124,6 +123,11 @@ function snowTrail(today) {
   svg.setAttribute('aria-hidden', 'true');
   trail.append(svg);
   trail.append(village(), storyCard(story.INTRO, story.INTRO.scene, 'intro', 'intro'));
+  // like a board game: every family member is a pawn on the trail and moves
+  // one door along for every present they have won; whoever won nothing yet
+  // waits at the start, just below the story's beginning
+  const pawns = pawnSquares(lastOpen);
+  if (pawns.has(0)) trail.append(h('div', { class: 'start-square' }, pawnGroup(pawns.get(0))));
   for (const day of DOOR_ORDER) {
     const open = store.isUnlocked(day);
     const ch = story.CHAPTERS[day - 1];
@@ -131,14 +135,8 @@ function snowTrail(today) {
     const stop = h('div', { class: `stop ${side}` + (open ? '' : ' later') + (day === here ? ' here' : '') });
     stop.dataset.day = day;
     const spot = h('div', { class: 'door-spot' }, door(day, today));
-    // family members who already opened this door stand in the snow at the
-    // door's foot (outside the door, so its rounded shape never clips them),
-    // on the corner away from my own face
-    const meId = me?.id;
-    const faces = net.openedDay(day).filter(m => m.id !== meId).slice(0, 3);
-    if (faces.length) spot.append(h('span', { class: 'door-faces' }, ...faces.map(m => avatar(m, 28))));
-    // I am standing by today's door
-    if (day === here && me) spot.append(h('span', { class: 'walker' }, avatar(me, 40)));
+    // the pawns standing on this door, in the snow at its foot
+    if (pawns.has(day)) spot.append(pawnGroup(pawns.get(day)));
     const chapter = open
       ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop], '', day)
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
@@ -163,6 +161,124 @@ function snowTrail(today) {
     h('div', { class: 'big-tree' }, bigTree(eve)),
     eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending', 'ending') : null));
   return trail;
+}
+
+/** Where everyone's pawn stands: Map square -> members (me first). Square N is
+ *  door N, reached by winning N presents; 0 is the start of the trail. */
+function pawnSquares(lastOpen) {
+  const me = store.player();
+  const members = [...(net.familyData()?.members || [])];
+  if (me && !members.some(m => m.id === me.id)) members.push(me);
+  const squares = new Map();
+  for (const m of members) {
+    const isMe = m.id === me?.id;
+    // my own presents show on this device at once, before the server answers
+    const won = isMe ? Math.max(store.presents(), net.memberTotal(m.id).presents) : net.memberTotal(m.id).presents;
+    const sq = Math.max(0, Math.min(won, lastOpen));
+    if (!squares.has(sq)) squares.set(sq, []);
+    // my own pawn is the one drawn from this device (my latest face and hat)
+    squares.get(sq)[isMe ? 'unshift' : 'push'](isMe ? { ...m, ...me } : m);
+  }
+  return squares;
+}
+
+/** A huddle of pawns on one square, like pieces on a board game: up to three
+ *  in front (mine first, in gold), up to three more just behind them, and a
+ *  small "+4" piece when even more of the family stand here. */
+function pawnGroup(list) {
+  const meId = store.player()?.id;
+  const max = 6, more = list.length > max ? list.length - (max - 1) : 0;
+  const shown = more ? list.slice(0, max - 1) : list;
+  const piece = m => {
+    const mine = m.id === meId;
+    const el = h('span', { class: 'pawn' + (mine ? ' me' : ''), title: displayName(m) }, avatar(m, mine ? 36 : 30));
+    el.dataset.id = m.id;
+    return el;
+  };
+  const front = shown.slice(0, 3).map(piece), back = shown.slice(3).map(piece);
+  if (more) back.push(h('span', { class: 'pawn more', title: list.slice(max - 1).map(displayName).join(', ') }, h('b', {}, '+' + more)));
+  return h('span', { class: 'pawns' },
+    back.length ? h('span', { class: 'pawn-row back' }, ...back) : null,
+    h('span', { class: 'pawn-row' }, ...front));
+}
+
+/** Pawns that moved since this device last saw the trail hop along the road
+ *  from their old square to the new one, one little jump per door (at most 4).
+ *  Remembered per family, so a move is shown once; when the calendar is redrawn
+ *  in the middle of a hop, the new pawn carries on from where the old one was.
+ *  A pawn further down the trail waits to hop until it comes into view. */
+const HOP_DELAY = 450, HOP_STEP = 520;
+const hops = new Map();   // member id -> { from, to, start (null: not seen yet) }
+let hopIO = null;
+function hopPawns(trail) {
+  // only once the family has arrived from the server (before that, nobody's presents are known)
+  if (!net.familyData()) return;
+  const KEY = 'xmas-advent:pawns:v1:' + (net.familyCode() || 'preview');
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(KEY)); } catch { /* ignore */ }
+  const squareOf = el => { const st = el.closest('.stop'); return st ? Number(st.dataset.day) : 0; };
+  const pawns = [...trail.querySelectorAll('.pawn[data-id]')];
+  const now = {};
+  for (const p of pawns) now[p.dataset.id] = squareOf(p);
+  try { localStorage.setItem(KEY, JSON.stringify({ ...(seen || {}), ...now })); } catch { /* ignore */ }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
+  const pending = [];
+  for (const p of pawns) {
+    const id = p.dataset.id, to = now[id];
+    let hop = hops.get(id);
+    if (hop && (hop.to !== to || (hop.start != null && performance.now() - hop.start > HOP_DELAY + HOP_STEP * Math.min(4, hop.to - hop.from)))) { hops.delete(id); hop = null; }
+    if (!hop) {
+      const from = seen?.[id];
+      if (from == null || from >= to) continue;
+      hop = { from, to, start: null };
+      hops.set(id, hop);
+    }
+    if (hop.start != null || !('IntersectionObserver' in window)) { hop.start ??= performance.now(); playHop(trail, p, hop); continue; }
+    // wait until the pawn's door is on screen (the page starts at the top of the trail)
+    p.classList.add('hopping');
+    p.style.visibility = 'hidden';
+    pending.push(p);
+  }
+  hopIO?.disconnect();
+  if (!pending.length) return;
+  hopIO = new IntersectionObserver(es => {
+    for (const e of es) {
+      if (!e.isIntersecting || !e.target.isConnected) continue;
+      hopIO.unobserve(e.target);
+      const hop = hops.get(e.target.dataset.id);
+      e.target.style.visibility = '';
+      if (!hop) { e.target.classList.remove('hopping'); continue; }
+      hop.start = performance.now();
+      playHop(trail, e.target, hop);
+    }
+  }, { rootMargin: '0px 0px -12% 0px' });
+  for (const p of pending) hopIO.observe(p);
+}
+
+function playHop(trail, p, hop) {
+  const id = p.dataset.id;
+  // land on each door along the way (at most 4 jumps, so a long way skips some)
+  const n = Math.min(4, hop.to - hop.from), b = p.getBoundingClientRect();
+  const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  const spot = sq => {
+    if (sq === hop.to) return [0, 0];
+    const el = sq === 0 ? (trail.querySelector('.start-square') || trail.querySelector('.story.intro')) : trail.querySelector(`.stop[data-day="${sq}"] .door-spot`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2 - cx, (sq === 0 ? r.top + r.height / 2 : r.bottom) - cy];
+  };
+  const stops = [];
+  for (let i = 0; i <= n; i++) stops.push(spot(Math.round(hop.from + (hop.to - hop.from) * i / n)));
+  if (stops.some(x => !x)) { p.classList.remove('hopping'); return; }
+  const frames = [];
+  stops.forEach(([x, y], i) => {
+    if (i) { const [px, py] = stops[i - 1]; frames.push({ transform: `translate(${(x + px) / 2}px, ${(y + py) / 2 - 30}px) scale(1.1)` }); }
+    frames.push({ transform: `translate(${x}px, ${y}px)` });
+  });
+  p.classList.add('hopping');
+  const anim = p.animate(frames, { duration: HOP_STEP * n, delay: HOP_DELAY, easing: 'ease-in-out', fill: 'backwards' });
+  anim.currentTime = performance.now() - hop.start;
+  anim.onfinish = () => { p.classList.remove('hopping'); hops.delete(id); };
 }
 
 /** The three friends of the story on the road by today's door. The first time
@@ -293,7 +409,7 @@ function drawTrail(trail) {
       party.classList.add('placed');
     }
   };
-  requestAnimationFrame(paint);
+  requestAnimationFrame(() => { paint(); if (trail.isConnected) hopPawns(trail); });
   // one observer for the trail on screen (the calendar is redrawn often)
   trailRO?.disconnect();
   if ('ResizeObserver' in window) {
