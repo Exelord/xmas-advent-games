@@ -337,7 +337,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .overlay {
   position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 34, .78);
-  display: flex; align-items: center; justify-content: center; padding: 16px; animation: fadein .2s;
+  display: flex; align-items: center; justify-content: center; animation: fadein .2s;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 @keyframes fadein { from { opacity: 0; } }
 /* cards are pages of a storybook: cream paper, ink words, a thin printed frame */
@@ -376,6 +377,30 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .big-btn.red { background: linear-gradient(180deg, #e0584f, #b83a33); }
 .big-btn.blue { background: linear-gradient(180deg, #5f95e0, #3a6dbd); }
 .btn-row { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+/* The buttons at the bottom of a card are always in reach: when the card is
+   taller than the phone, only the words and pictures scroll and the button row
+   stays pinned to the bottom edge, on its own strip of paper. A soft fade on
+   top shows there is more above, and ::before redraws the card's printed frame
+   so the strip looks like part of the same page. */
+.card > .btn-row:last-child {
+  position: sticky; bottom: -22px; z-index: 3;   /* -22px: sticky stops at the card's padding, so reach past it to the edge */
+  margin: 4px -20px -22px; padding: 14px 20px 22px;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 150%, rgba(214, 186, 130, .3), transparent 70%),
+    linear-gradient(180deg, rgba(251, 244, 227, 0), var(--paper) 14px);
+  border-radius: 0 0 27px 27px;
+}
+.card > .btn-row:last-child::before {
+  content: ""; position: absolute; inset: 0 7px 7px; pointer-events: none;
+  border: 1.5px solid var(--paper-edge); border-top: 0; border-radius: 0 0 20px 20px;
+}
+/* one row, never stacked: on a narrow phone the buttons shrink a little instead */
+.card > .btn-row:last-child { flex-wrap: nowrap; }
+.card > .btn-row:last-child .big-btn { flex: 0 1 auto; min-width: 0; }
+@media (max-height: 700px) {
+  .card > .btn-row:last-child { padding: 10px 20px 18px; }
+  .card > .btn-row:last-child .big-btn { height: 72px; font-size: 38px; padding: 0 22px 5px; }
+}
 .pulse { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.08); } }
 .small-link { margin-top: 14px; font-size: 15px; font-weight: 700; color: var(--cream-dim); text-decoration: underline; text-underline-offset: 3px; display: inline-block; }
@@ -488,6 +513,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .maker { padding-top: 16px; }
 .maker-top { position: relative; display: flex; justify-content: center; margin: 12px 0 8px; }
 .maker-preview { display: inline-block; padding-top: 30px; filter: drop-shadow(0 0 30px rgba(255, 201, 74, .25)); }
+/* short phones: a smaller preview leaves room for the choices above the pinned buttons */
+@media (max-height: 640px) { .maker-preview { padding-top: 12px; } .maker-preview > .avatar { width: 112px !important; height: 112px !important; } }
 .maker-dice { position: absolute; right: 0; top: 0; }
 .maker-row { display: flex; gap: 8px; overflow-x: auto; padding: 8px 6px; margin: 0 -8px; scroll-snap-type: x proximity; scrollbar-width: none; }
 .maker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; padding: 8px 2px; justify-items: center; }
@@ -617,9 +644,10 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .pin-dots { display: flex; justify-content: center; gap: 16px; margin: 10px 0 14px; }
 .pin-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--cream-dim); transition: background .15s, transform .15s; }
 .pin-dot.on { background: var(--gold, #ffc94a); border-color: var(--gold, #ffc94a); transform: scale(1.15); }
-.pin-pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 12px; justify-content: center; }
+/* the keys shrink on short phones so the whole pad fits without scrolling */
+.pin-pad { --key: clamp(54px, 10vh, 76px); display: grid; grid-template-columns: repeat(3, var(--key)); gap: min(12px, 1.6vh); justify-content: center; }
 .pin-key {
-  height: 76px; border-radius: 50%; font: inherit; font-size: 32px; font-weight: 800; color: var(--cream);
+  height: var(--key); border-radius: 50%; font: inherit; font-size: 32px; font-weight: 800; color: var(--cream);
   background: #fffdf7; border: 2px solid var(--paper-edge); box-shadow: 0 3px 0 var(--paper-edge); transition: transform .1s, background .1s;
 }
 .pin-key:active { transform: scale(.9); background: #fdecc0; }
