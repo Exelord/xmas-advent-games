@@ -1299,15 +1299,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* ---------------------------------------------------------------- family photo album */
 /* the line of best photos at the top of the trail: each day's winner pegged
    on a clothesline, newest first, scrolling sideways */
-.winners-line { position: relative; margin: 4px -16px 10px; height: 104px; }
+.winners-line { position: relative; margin: 4px -16px 10px; height: 124px; }
 .winners-line .pl-string { top: 2px; left: 0; right: 0; height: 22px; }
 .wl-strip { position: relative; height: 100%; display: flex; gap: 14px; padding: 16px 22px 0; overflow-x: auto; overflow-y: hidden;
   scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .wl-strip::-webkit-scrollbar { display: none; }
 .wl-photo { width: 58px; scroll-snap-align: start; }
-.wl-photo .pl-img { width: 52px; height: 69px; }
-.wl-date { display: block; font: 700 10px/1.1 var(--sans); color: #6b5a7d; text-align: center; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52px; }
-.wl-photo .pl-frame { padding-bottom: 3px; }
 .wl-crown { position: absolute; right: -8px; top: 2px; font-size: 18px; transform: rotate(14deg); }
 .pl-string { position: absolute; left: -6px; right: -6px; top: -10px; height: 18px; pointer-events: none;
   border-bottom: 2px solid rgba(120, 84, 52, .75); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
@@ -1315,17 +1312,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   transform: rotate(var(--tilt, -3deg)); transform-origin: 50% -4px; cursor: pointer; }
 /* (still on the line: the trail keeps its animations few, for phone batteries) */
 .pl-photo:active { transform: rotate(0deg) scale(.95); }
-.pl-frame { display: block; padding: 3px 3px 10px; background: #fbf6ea; border-radius: 2px; box-shadow: 0 3px 0 rgba(5, 10, 30, .25), 0 6px 12px rgba(5, 10, 30, .45); }
-.pl-img { display: block; width: 40px; height: 53px; object-fit: cover; background: linear-gradient(160deg, #2a3d6e, #17234a); border-radius: 1px; }
-.pl-img:not([src]) { visibility: visible; }
 .pl-peg { position: absolute; left: 50%; top: -9px; width: 7px; height: 14px; margin-left: -3.5px; z-index: 1; border-radius: 2px;
   background: linear-gradient(90deg, #b9824d, #e0b27a 50%, #b9824d); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
-.pl-add .pl-frame { background: rgba(251, 246, 234, .14); border: 2px dashed rgba(251, 246, 234, .55); box-shadow: none; padding: 0; width: 46px; height: 66px;
-  display: flex; align-items: center; justify-content: center; }
-.pl-add .emoji { font-size: 24px; }
-.pl-add .pl-frame { box-shadow: 0 0 12px rgba(255, 214, 120, .45); }
-.pl-more { align-self: center; margin-top: 6px; font-weight: 800; font-size: 14px; color: #fbf6ea; background: rgba(12, 20, 51, .6); border-radius: 12px; padding: 3px 8px; }
-
 /* the "play the photos" button by a door */
 .show-btn { position: absolute; z-index: 4; top: -14px; width: 44px; height: 44px; border-radius: 50%; padding: 0; border: 2px solid rgba(255, 233, 168, .8);
   background: radial-gradient(circle at 35% 30%, #2f4a8f, #142252); box-shadow: 0 3px 0 rgba(5, 10, 30, .4), 0 0 14px rgba(255, 214, 120, .45);
@@ -1366,17 +1354,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .cam-private { font-size: 14px !important; opacity: .8; margin: 10px 0 0; }
 
 /* the slideshow: one photo at a time, gently zooming, reactions below */
-.ss-overlay { background: rgba(6, 10, 28, .94); }
+.ss-overlay { background: #070b1e; }
 .ss-box { width: min(480px, 100%); margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .ss-head { width: 100%; display: flex; align-items: center; gap: 10px; }
 .ss-head h2 { flex: 1; margin: 0; font-family: var(--serif); font-weight: 650; font-size: 26px; color: #ffe9a8; text-align: left; }
-.ss-stage { position: relative; width: min(100%, 340px, 50vh); aspect-ratio: 3 / 4.4; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ss-stage { position: relative; width: min(100%, 330px, 46vh); aspect-ratio: 54 / 88; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .ss-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation: ss-in .6s ease-out; }
 @keyframes ss-in { from { opacity: 0; transform: scale(.94) rotate(-2deg); } }
-.ss-polaroid { width: 90%; padding: 12px 12px 8px; background: #fbf6ea; border-radius: 3px; transform: rotate(-1.5deg); box-shadow: 0 18px 40px rgba(0, 0, 0, .6); }
-.kb2 .ss-polaroid { transform: rotate(1.5deg); }
-.ss-caption { height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 21px; color: #3b2a4d; }
-.ss-photo { aspect-ratio: 3 / 4; overflow: hidden; background: linear-gradient(160deg, #2a3d6e, #17234a); }
 .ss-img { width: 100%; height: 100%; object-fit: cover; display: block; animation: ss-kb 4.2s ease-out forwards; }
 .kb2 .ss-img { animation-name: ss-kb2; }
 @keyframes ss-kb { from { transform: scale(1); } to { transform: scale(1.08) translate(1.5%, -1%); } }
@@ -1487,7 +1471,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .cam-theme { margin: 2px 0 4px; display: flex; flex-direction: column; gap: 2px; }
 .cam-theme small { font-size: 14px; opacity: .8; }
 .cam-theme b { font-family: var(--serif); font-size: 24px; font-weight: 650; color: #ffe9a8; line-height: 1.2; }
-.ss-crown { font-size: 22px; }
 
 /* the vote: the day's photos as polaroids, tap one */
 .vote-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 10px auto 0; max-width: 340px; }
@@ -1495,14 +1478,63 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .vote-photo { position: relative; padding: 0; background: none; border: 0; transition: transform .15s; }
 .vote-photo:nth-child(odd) { transform: rotate(-2deg); }
 .vote-photo:nth-child(even) { transform: rotate(2deg); }
-.vote-photo .pl-frame { padding: 5px 5px 4px; }
-.vote-img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: linear-gradient(160deg, #2a3d6e, #17234a); }
-.vote-name { display: block; font: 800 13px/1.6 var(--sans); color: #3b2a4d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vote-photo.mine { opacity: .45; }
 .vote-photo.on { transform: scale(1.06) rotate(0deg); z-index: 1; }
-.vote-photo.on .pl-frame { box-shadow: 0 0 0 4px #ffd23f, 0 0 22px rgba(255, 214, 120, .8), 0 8px 18px rgba(5, 10, 30, .5); }
+.vote-photo.on .ix { box-shadow: 0 0 0 4px #ffd23f, 0 0 22px rgba(255, 214, 120, .8), 0 8px 18px rgba(5, 10, 30, .5); }
 .vote-tick { position: absolute; right: -8px; top: -8px; font-size: 28px; display: none; }
 .vote-photo.on .vote-tick { display: block; }
 .vote-card .btn-word { font-family: var(--sans); font-size: 18px; font-weight: 900; }
 .cam-gap { height: 56px; }
-.wl-photo .pl-img { width: 52px; }
+
+/* ---------------------------------------------------------------- Instax prints
+   every family photo is an Instax mini print: a 54 x 86 card, a 46 x 62
+   picture, the wide strip at the bottom for a name or a date. The frames are
+   Christmas ones (snow, red with snow, candy cane, holly green, night, gold),
+   each with a sticker from the shared drawings. Nothing on them moves. */
+.ix { position: relative; display: block; box-sizing: border-box; aspect-ratio: 54 / 86; padding: 0; border-radius: 4px;
+  background: #fbf6ea; box-shadow: 0 3px 0 rgba(5, 10, 30, .25), 0 8px 16px rgba(5, 10, 30, .45); color: #3b2a4d; }
+/* (placed in the card's own percentages: 4 mm sides, 6 mm top, 62 mm tall) */
+.ix-pic { display: block; position: absolute; left: 7.41%; right: 7.41%; top: 6.98%; height: 72.09%; overflow: hidden; border-radius: 1px;
+  background: linear-gradient(160deg, #2a3d6e, #17234a); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.ix-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ix-cap { position: absolute; left: 7.4%; right: 7.4%; top: 79.1%; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6%;
+  font: 800 10px/1.1 var(--sans); white-space: nowrap; overflow: hidden; }
+.ix-cap:empty { display: none; }
+.ix-name { overflow: hidden; text-overflow: ellipsis; }
+.ix-st { position: absolute; right: -9%; bottom: -5%; width: 34%; height: auto; transform: rotate(14deg); pointer-events: none;
+  filter: drop-shadow(0 2px 1px rgba(5, 10, 30, .35)); }
+.ix-snow { background: radial-gradient(circle at 30% 35%, rgba(140, 170, 220, .55) 0 1.2px, transparent 1.7px) 0 0 / 12px 12px,
+  radial-gradient(circle at 75% 80%, rgba(140, 170, 220, .4) 0 1px, transparent 1.5px) 0 0 / 9px 9px, #fbf6ea; }
+.ix-red { background: radial-gradient(circle at 30% 35%, rgba(255, 255, 255, .6) 0 1.2px, transparent 1.7px) 0 0 / 12px 12px,
+  radial-gradient(circle at 75% 80%, rgba(255, 255, 255, .4) 0 1px, transparent 1.5px) 0 0 / 9px 9px, #c8323f; color: #fff6e0; }
+.ix-candy { background: repeating-linear-gradient(135deg, #d7263d 0 5px, #fbf6ea 5px 11px); }
+.ix-candy .ix-cap { top: 81%; bottom: 3%; background: #fbf6ea; border-radius: 3px; }
+.ix-green { background: radial-gradient(circle at 30% 35%, rgba(255, 214, 120, .7) 0 1.1px, transparent 1.6px) 0 0 / 11px 11px, #1f6b45; color: #ffe9a8; }
+.ix-night { background: radial-gradient(circle at 30% 35%, rgba(255, 255, 255, .7) 0 1.1px, transparent 1.6px) 0 0 / 13px 13px,
+  radial-gradient(circle at 70% 75%, rgba(255, 214, 120, .6) 0 1px, transparent 1.5px) 0 0 / 10px 10px, #24397a; color: #ffe9a8;
+  box-shadow: inset 0 0 0 1px rgba(255, 233, 168, .35), 0 3px 0 rgba(5, 10, 30, .25), 0 8px 16px rgba(5, 10, 30, .45); }
+.ix-gold { background: radial-gradient(circle at 30% 35%, rgba(255, 255, 255, .7) 0 1.1px, transparent 1.6px) 0 0 / 11px 11px,
+  linear-gradient(160deg, #ffe08a, #e9b949); color: #5a3b12; }
+.ix-crown { font-size: 1.2em; }
+
+/* on the line */
+.wl-photo { width: 62px; }
+.wl-photo .ix-cap { font-size: 10px; }
+.wl-photo .ix-st { width: 38%; }
+/* in the vote */
+.vote-photo .ix-cap { font-size: 13px; }
+/* one by one in the slideshow */
+.ss-ix { width: 92%; box-shadow: 0 18px 40px rgba(0, 0, 0, .6); transform: rotate(-1.5deg); }
+.kb2 .ss-ix { transform: rotate(1.5deg); }
+.ss-ix .ix-cap { font: italic 600 21px/1.1 var(--serif); gap: 8px; }
+.ss-ix .ix-st { width: 26%; right: -6%; bottom: -3%; }
+/* the collage: 2 to 4 prints on a slide, dropping in one after another */
+.ss-collage .ss-stage { width: min(100%, 400px, 48vh); aspect-ratio: 1 / 1.42; }
+.ss-grid { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4% 5%; animation: none; }
+.ss-gix { width: 45%; transform: rotate(var(--tilt, -2deg)); animation: ss-drop .5s ease-out backwards; }
+.ss-grid.n1 .ss-gix { width: 62%; }
+.ss-grid.n3 .ss-gix:nth-child(3) { margin-top: -2%; }
+.ss-gix .ix-cap { font-size: 13px; gap: 5px; }
+@keyframes ss-drop { from { opacity: 0; transform: translateY(-24px) rotate(0deg) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .ss-gix { animation: none; } }
+.ss-part { position: absolute; right: 0; bottom: -6px; font: 800 13px var(--sans); color: rgba(255, 233, 168, .75); }

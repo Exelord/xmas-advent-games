@@ -1,17 +1,19 @@
 // The family photo album: real photos, for the family only.
 //
-// After winning a door's present (or any time from the round's card) each
-// player takes a photo for that door: a 3-2-1 countdown, a look, "take
-// another" as often as they like, then save. The photo is made small on the
-// phone (at most 720 px, compressed JPEG, plus a tiny thumbnail) and only
-// then sent; the server strips anything but the picture and keeps it in the
-// family's own room.
+// Before a door's game each player takes a photo on that day's theme (no
+// skipping, retakes welcome). The photo is made small on the phone (540 x 720
+// JPEG plus a thumbnail) and only then sent; the server strips anything but
+// the picture and keeps it in the family's own room.
 //
-// On the trail every open door has a little clothesline with the family's
-// photos pegged on it, and a button by the door plays that day's slideshow:
-// one photo after another, with reactions and "play again". On Christmas
-// Eve the big tree at the end gets "play all our memories" and a collage of
-// every photo, to keep.
+// The next day everyone votes on yesterday's photos (when there are 2 or
+// more, never for themselves) with a funny question; the winner gets an
+// extra present. Each day's best photo is pegged on a line at the top of the
+// trail once its vote is over. A button by each door plays that day's
+// photos, with reactions. On Christmas Eve the big tree offers all the
+// memories, one by one or as a collage (a few photos on each slide), and a
+// picture of them all to keep. Days without photos are simply left out.
+//
+// Every photo is shown as an Instax mini print in a Christmas frame.
 //
 //   loadPhotos()            fetch the list (on boot, and when someone adds one)
 //   photosOf(day)           [{ day, id, at, r }] in family order
@@ -19,8 +21,9 @@
 //   beforePlay(day, go)     the vote and the day's photo, before a game
 //   slideshowButton(day)    the button by the door (null without photos)
 //   askPhoto(day, opts)     the camera card
-//   playSlideshow(days)     the slideshow (one day, or all of them)
-//   memoriesBlock()         Christmas Eve: play everything + collage
+//   playSlideshow(days, o)  the slideshow (one day or many; o.collage)
+//   memoriesBlock()         Christmas Eve: all the memories + collage
+//   makeCollage(days)       one picture of them all, to keep
 
 import { h, celebrate } from './fx.js';
 import { sfx, unlock } from './audio.js';
@@ -28,6 +31,7 @@ import { avatar, displayName } from './character.js';
 import { t, lang, photoDay } from './i18n.js';
 import * as net from './net.js';
 import * as store from './store.js';
+import { artURL } from './art.js';
 
 const DAYS = 24;
 // photos are small: the long side at most this many pixels, 3:4 portrait
@@ -136,6 +140,31 @@ export function myPhoto(day) {
 }
 const memberOf = id => net.member(id) || (id === store.player()?.id ? store.player() : null);
 
+// ---------------------------------------------------------------- the frames
+
+// Every photo is shown as an Instax mini print (a 54 x 86 card around a
+// 46 x 62 picture, the wide strip at the bottom for a name or a date), in a
+// Christmas frame with a sticker from the shared drawings. The frames take
+// turns, the same one for the same photo everywhere.
+const LOOKS = [
+  { k: 'snow', st: 'holly' },
+  { k: 'red', st: 'bell' },
+  { k: 'candy', st: 'snowflake' },
+  { k: 'green', st: 'candyCane' },
+  { k: 'night', st: 'star' },
+  { k: 'gold', st: 'bow' },
+];
+const lookOf = p => LOOKS[(p.day * 5 + Math.max(0, order(p.id))) % LOOKS.length];
+
+/** An Instax print around `img`: { p (picks the frame), cap (the strip's words), cls } */
+function instax(img, p, { cap = null, cls = '' } = {}) {
+  const L = lookOf(p);
+  return h('span', { class: `ix ix-${L.k} ${cls}` },
+    h('span', { class: 'ix-pic' }, img),
+    h('span', { class: 'ix-cap' }, cap),
+    h('img', { class: 'ix-st', src: artURL(L.st), alt: '', 'aria-hidden': 'true', draggable: 'false', decoding: 'async' }));
+}
+
 /** A blob: URL for a photo (thumb or full), fetched once and kept. */
 async function photoURL(p, thumb) {
   const key = `${p.day}:${p.id}:${p.at}:${thumb ? 't' : 'f'}`;
@@ -185,13 +214,13 @@ export function winnersLine() {
   const strip = h('div', { class: 'wl-strip' });
   pegs.forEach((p, i) => {
     const m = memberOf(p.id);
-    const img = h('img', { class: 'pl-img', alt: m ? displayName(m) : '', draggable: 'false', decoding: 'async' });
+    const img = h('img', { class: 'ix-img', alt: m ? displayName(m) : '', draggable: 'false', decoding: 'async' });
     const pic = h('button', {
       class: 'pl-photo wl-photo', style: { '--tilt': ((i % 2 ? 1 : -1) * (2 + (p.day + i) % 3)) + 'deg' },
       'aria-label': t('showPlay', { n: p.day }) + (m ? ': ' + displayName(m) : ''),
       onclick: () => { unlock(); sfx.tap(); playSlideshow([p.day], { start: p.id }); },
     }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
-      h('span', { class: 'pl-frame' }, img, h('span', { class: 'wl-date' }, dateOf(p.day, 'short'))),
+      instax(img, p, { cap: dateOf(p.day, 'short') }),
       h('span', { class: 'wl-crown emoji', 'aria-hidden': 'true' }, '👑'));
     strip.append(pic);
     whenSeen(pic, () => fillImg(img, p, true));
@@ -214,7 +243,7 @@ export function askVote(day, onDone) {
   for (const p of ps) {
     const m = memberOf(p.id);
     const mine = p.id === me;
-    const img = h('img', { class: 'vote-img', alt: m ? displayName(m) : '', draggable: 'false', decoding: 'async' });
+    const img = h('img', { class: 'ix-img', alt: m ? displayName(m) : '', draggable: 'false', decoding: 'async' });
     const b = h('button', { class: 'vote-photo' + (mine ? ' mine' : ''), disabled: mine, 'aria-pressed': 'false',
       onclick: () => {
         sfx.tap();
@@ -222,7 +251,7 @@ export function askVote(day, onDone) {
         for (const x of grid.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }
         voteBtn.disabled = false;
       } },
-      h('span', { class: 'pl-frame' }, img, h('span', { class: 'vote-name' }, mine ? t('voteYou') : (m ? displayName(m) : ''))),
+      instax(img, p, { cap: mine ? t('voteYou') : (m ? displayName(m) : '') }),
       h('span', { class: 'vote-tick emoji', 'aria-hidden': 'true' }, '✅'));
     grid.append(b);
     fillImg(img, p, true);
@@ -248,7 +277,7 @@ export function askVote(day, onDone) {
     h('div', { class: 'card vote-card' },
       h('h2', {}, photoDay(day).question),
       h('p', { class: 'cam-sub' }, t('voteSub', { date: dateOf(day) })),
-      grid, note,
+      grid, note, h('div', { class: 'cam-gap' }),
       h('div', { class: 'btn-row' },
         h('button', { class: 'big-btn red', 'aria-label': t('photoBack'), onclick: () => { sfx.tap(); close(); } }, h('span', { class: 'btn-word' }, t('photoBack'))),
         voteBtn)));
@@ -432,12 +461,33 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
 
 // ---------------------------------------------------------------- the slideshow
 
-/** Play the photos of `days` one after another. opts.start: begin at this player's photo. */
-export function playSlideshow(days, { start = null, title = null } = {}) {
+const COLLAGE_MS = 5200;
+
+/** A day's photos in groups for the collage: at most 4 on a slide, as even
+ *  as can be (11 photos: 4, 4, 3). */
+function groups(ps) {
+  const n = Math.ceil(ps.length / 4), out = [];
+  let k = 0;
+  for (let g = 0; g < n; g++) {
+    const size = Math.floor(ps.length / n) + (g < ps.length % n ? 1 : 0);
+    out.push(ps.slice(k, k += size));
+  }
+  return out;
+}
+
+/** Play the photos of `days` (days without photos are skipped).
+ *  One by one: opts.start begins at that player's photo; reactions below.
+ *  opts.collage: a few photos together on each slide (2 to 4 slides a day). */
+export function playSlideshow(days, { start = null, title = null, collage = false } = {}) {
+  days = days.filter(d => photosOf(d).length);
   const slides = [];
   for (const d of days) {
     const ps = photosOf(d);
-    if (!ps.length) continue;
+    if (collage) {
+      const gs = groups(ps);
+      gs.forEach((g, k) => slides.push({ kind: 'grid', day: d, ps: g, part: k + 1, parts: gs.length }));
+      continue;
+    }
     // in the long one (all days), each day starts with its date
     if (days.length > 1) slides.push({ kind: 'date', day: d });
     for (const p of ps) slides.push({ kind: 'photo', day: d, p });
@@ -447,16 +497,17 @@ export function playSlideshow(days, { start = null, title = null } = {}) {
   let timer = 0, ended = false;
 
   const stage = h('div', { class: 'ss-stage' });
-  // a dot per photo; for the long show (all of December) a thin progress bar instead
+  // a dot per slide; for a long show a thin progress bar instead
   const many = slides.length > 24;
   const dots = many ? h('div', { class: 'ss-progress' }, h('i')) : h('div', { class: 'ss-dots' }, ...slides.map(() => h('i')));
   const bar = h('div', { class: 'ss-react' });
+  const heading = h('h2', {}, title || dateOf(days[0]));
   const head = h('div', { class: 'ss-head' },
-    h('h2', {}, title || dateOf(days[0])),
+    heading,
     h('button', { class: 'round-btn ss-close', 'aria-label': t('close'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')));
   const endRow = h('div', { class: 'ss-end' });
-  const overlay = h('div', { class: 'overlay ss-overlay' },
-    h('div', { class: 'ss-box' }, head, stage, bar, dots, endRow));
+  const overlay = h('div', { class: 'overlay ss-overlay' + (collage ? ' ss-collage' : '') },
+    h('div', { class: 'ss-box' }, head, stage, collage ? null : bar, dots, endRow));
   document.body.append(overlay);
   // tap the left or right of the photo to go back or on
   stage.addEventListener('click', e => {
@@ -478,6 +529,7 @@ export function playSlideshow(days, { start = null, title = null } = {}) {
     return s?.p ? list.find(p => p.day === s.p.day && p.id === s.p.id) || s.p : null;
   }
   function paintReactions() {
+    if (collage) return;
     const p = current();
     bar.replaceChildren();
     if (!p) return;
@@ -508,6 +560,12 @@ export function playSlideshow(days, { start = null, title = null } = {}) {
       if (live && res?.r) { live.r = res.r; paintReactions(); }
     } catch { btn.classList.toggle('on'); }
   }
+  // the name on the print, with a little face (and the crown of the day's best)
+  const caption = (p, size) => {
+    const m = memberOf(p.id);
+    return [m ? avatar(m, size) : null, m ? h('span', { class: 'ix-name' }, displayName(m)) : null,
+      winnersOf(p.day).includes(p.id) ? h('span', { class: 'emoji ix-crown', title: t('winBonus') }, '👑') : null];
+  };
   function show() {
     clearTimeout(timer);
     ended = false;
@@ -516,22 +574,35 @@ export function playSlideshow(days, { start = null, title = null } = {}) {
     const s = slides[i];
     if (many) dots.firstChild.style.width = ((i + 1) / slides.length * 100) + '%';
     else [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+    if (!title || days.length > 1) heading.textContent = dateOf(s.day);
     if (s.kind === 'date') {
-      head.querySelector('h2').textContent = title || dateOf(s.day);
       stage.replaceChildren(h('div', { class: 'ss-slide ss-date' }, h('span', { class: 'ss-date-n' }, String(s.day)), h('span', {}, dateOf(s.day))));
       bar.replaceChildren();
       timer = setTimeout(() => go(i + 1), 1800);
       return;
     }
+    if (s.kind === 'grid') {
+      // a few prints at once, each a little turned, dropping in one after another
+      const grid = h('div', { class: `ss-slide ss-grid n${s.ps.length}` });
+      s.ps.forEach((p, k) => {
+        const m = memberOf(p.id);
+        const img = h('img', { class: 'ix-img', alt: m ? displayName(m) : '', draggable: 'false' });
+        const tilt = ((k + s.day) % 2 ? 1 : -1) * (2 + (k * 3 + s.day) % 3);
+        grid.append(instax(img, p, { cap: caption(p, 22), cls: 'ss-gix' }));
+        grid.lastChild.style.cssText = `--tilt:${tilt}deg;animation-delay:${k * 140}ms`;
+        fillImg(img, p, false);
+      });
+      if (s.parts > 1) grid.append(h('span', { class: 'ss-part' }, `${s.part} / ${s.parts}`));
+      stage.replaceChildren(grid);
+      // the next slide's photos are fetched while this one shows
+      for (const p of slides[i + 1]?.ps || []) photoURL(p, false).catch(() => {});
+      timer = setTimeout(() => go(i + 1), COLLAGE_MS);
+      return;
+    }
     const m = memberOf(s.p.id);
-    const img = h('img', { class: 'ss-img', alt: m ? displayName(m) : '', draggable: 'false' });
-    // the name is written on the polaroid, with a little face
-    const frame = h('div', { class: 'ss-slide' + (i % 2 ? ' kb2' : '') }, h('div', { class: 'ss-polaroid' }, h('div', { class: 'ss-photo' }, img),
-      h('div', { class: 'ss-caption' }, m ? avatar(m, 34) : null, m ? h('span', {}, displayName(m)) : null,
-        winnersOf(s.day).includes(s.p.id) ? h('span', { class: 'emoji ss-crown', title: t('winBonus') }, '👑') : null)));
-    stage.replaceChildren(frame);
+    const img = h('img', { class: 'ix-img ss-img', alt: m ? displayName(m) : '', draggable: 'false' });
+    stage.replaceChildren(h('div', { class: 'ss-slide' + (i % 2 ? ' kb2' : '') }, instax(img, s.p, { cap: caption(s.p, 40), cls: 'ss-ix' })));
     fillImg(img, s.p, false);
-    if (days.length > 1) head.querySelector('h2').textContent = title || dateOf(s.day);
     paintReactions();
     // the next photo is fetched while this one shows
     const nx = slides[i + 1];
@@ -550,45 +621,61 @@ export function playSlideshow(days, { start = null, title = null } = {}) {
     clearTimeout(timer);
     overlay.classList.add('ended');
     sfx.bonus?.();
+    const stop = fn => e => { e.stopPropagation(); sfx.tap(); fn(); };
     endRow.replaceChildren(...[
-      h('button', { class: 'big-btn blue', onclick: e => { e.stopPropagation(); sfx.tap(); go(0); } }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('showReplay'))),
-      days.length > 1 ? h('button', { class: 'big-btn', onclick: e => { e.stopPropagation(); makeCollage(); } }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))) : null,
-      h('button', { class: 'big-btn red', 'aria-label': t('close'), onclick: e => { e.stopPropagation(); close(); } }, h('span', { class: 'emoji' }, '👍'))].filter(Boolean));
+      h('button', { class: 'big-btn blue', onclick: stop(() => go(0)) }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('showReplay'))),
+      // the long show offers the collage; the collage offers its picture to keep
+      days.length > 1 && !collage ? h('button', { class: 'big-btn', onclick: stop(() => { close(); playSlideshow(days, { title, collage: true }); }) }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))) : null,
+      collage ? h('button', { class: 'big-btn', onclick: stop(() => makeCollage(days)) }, h('span', { class: 'emoji' }, '📥'), h('span', { class: 'btn-word' }, t('collageSave'))) : null,
+      h('button', { class: 'big-btn red', 'aria-label': t('close'), onclick: stop(close) }, h('span', { class: 'emoji' }, '👍'))].filter(Boolean));
   }
   show();
 }
 
 // ---------------------------------------------------------------- Christmas Eve: all the memories
 
-/** Under the big tree once door 24 is open: play every photo, and a collage. */
+/** Under the big tree once door 24 is open: play every photo, and the collage
+ *  (days nobody took a photo are left out). */
 export function memoriesBlock() {
   if (!net.photosEnabled() || !store.isUnlocked(DAYS)) return null;
   const days = [];
   for (let d = 1; d <= DAYS; d++) if (photosOf(d).length) days.push(d);
   if (!days.length) return null;
+  const title = t('memoriesTitle');
   return h('div', { class: 'memories' },
-    h('button', { class: 'big-btn memories-play', onclick: () => { unlock(); sfx.tap(); playSlideshow(days, { title: t('memoriesTitle') }); } },
+    h('button', { class: 'big-btn memories-play', onclick: () => { unlock(); sfx.tap(); playSlideshow(days, { title }); } },
       h('span', { class: 'emoji' }, '🎞️'), h('span', { class: 'btn-word' }, t('memoriesPlay'))),
-    h('button', { class: 'big-btn blue memories-collage', onclick: () => { unlock(); sfx.tap(); makeCollage(); } },
+    h('button', { class: 'big-btn blue memories-collage', onclick: () => { unlock(); sfx.tap(); playSlideshow(days, { title, collage: true }); } },
       h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))));
 }
 
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
-/** Every photo of the season on one big picture: a night-blue page with
- *  polaroids in rows, each with its date, and the title on top. Shown in a
- *  card to keep (save or share). */
-export async function makeCollage() {
+// the frames on the picture to keep (the same as on screen)
+const LOOK_PAINT = {
+  snow: { bg: '#fbf6ea', dot: 'rgba(140, 170, 220, .5)', ink: '#3b2a4d' },
+  red: { bg: '#c8323f', dot: 'rgba(255, 255, 255, .55)', ink: '#fff6e0' },
+  candy: { bg: '#fbf6ea', stripe: '#d7263d', ink: '#3b2a4d' },
+  green: { bg: '#1f6b45', dot: 'rgba(255, 214, 120, .6)', ink: '#ffe9a8' },
+  night: { bg: '#1d2e63', dot: 'rgba(255, 255, 255, .6)', ink: '#ffe9a8' },
+  gold: { bg: '#f4cf6b', dot: 'rgba(255, 255, 255, .6)', ink: '#5a3b12' },
+};
+
+/** All the photos of `days` on one picture to keep: a night-blue page with
+ *  Instax prints in rows, each with its date and name, the title on top.
+ *  Small enough for any phone (thumbnails when there are many). */
+export async function makeCollage(days = null) {
+  days ||= Array.from({ length: DAYS }, (_, k) => k + 1);
   const all = [];
-  for (let d = 1; d <= DAYS; d++) all.push(...photosOf(d));
+  for (const d of days) all.push(...photosOf(d));
   if (!all.length) return;
   const wait = h('div', { class: 'overlay' }, h('div', { class: 'card' }, h('h2', {}, t('collageMake')), h('p', {}, t('photoSaving'))));
   document.body.append(wait);
   try {
-    const n = all.length;
-    const cols = n <= 4 ? 2 : n <= 12 ? 3 : n <= 30 ? 4 : n <= 60 ? 6 : 8;
+    const n = all.length, thumbs = n > 40;
+    const cols = n <= 4 ? 2 : n <= 12 ? 3 : n <= 30 ? 5 : n <= 80 ? 8 : 12;
     const rows = Math.ceil(n / cols);
-    const cw = 260, chh = 320, gap = 26, pad = 70, top = 170;
+    const cw = n > 80 ? 150 : thumbs ? 170 : 240, chh = Math.round(cw * 86 / 54), gap = Math.round(cw / 9), pad = 60, top = 150;
     const W = pad * 2 + cols * cw + (cols - 1) * gap, H = top + rows * (chh + gap) + pad;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
@@ -603,35 +690,53 @@ export async function makeCollage() {
     g.fillStyle = '#ffe9a8';
     g.textAlign = 'center';
     g.font = '650 64px Fraunces, Georgia, serif';
-    g.fillText(t('collageTitle', { year: store.seasonYear() }), W / 2, 110);
-    const imgs = await Promise.all(all.map(p => photoURL(p, false).then(loadImg).catch(() => null)));
-    all.forEach((p, k) => {
+    g.fillText(t('collageTitle', { year: store.seasonYear() }), W / 2, 100);
+    const stickers = {};
+    for (const L of LOOKS) stickers[L.st] = await loadImg(artURL(L.st)).catch(() => null);
+    // one photo at a time, so a phone never holds them all at once
+    for (let k = 0; k < n; k++) {
+      const p = all[k];
+      const im = await photoURL(p, thumbs).then(loadImg).catch(() => null);
+      const L = lookOf(p), P = LOOK_PAINT[L.k];
       const x = pad + (k % cols) * (cw + gap), y = top + Math.floor(k / cols) * (chh + gap);
       g.save();
       g.translate(x + cw / 2, y + chh / 2);
       g.rotate(((k % 2 ? 1 : -1) * (1 + (k * 7) % 3)) * Math.PI / 180);
-      g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
-      g.fillStyle = '#fbf6ea';
+      g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 16; g.shadowOffsetY = 6;
+      g.fillStyle = P.bg;
       g.fillRect(-cw / 2, -chh / 2, cw, chh);
       g.shadowColor = 'transparent';
-      const iw = cw - 24, ih = iw * 4 / 3 > chh - 70 ? chh - 70 : iw * 4 / 3;
-      const im = imgs[k];
+      if (P.stripe) {
+        g.save();
+        g.beginPath(); g.rect(-cw / 2, -chh / 2, cw, chh); g.clip();
+        g.strokeStyle = P.stripe; g.lineWidth = cw / 22;
+        for (let q = -chh; q < chh + cw; q += cw / 11) { g.beginPath(); g.moveTo(-cw / 2 + q, -chh / 2); g.lineTo(-cw / 2 + q - chh, chh / 2); g.stroke(); }
+        g.restore();
+      } else {
+        g.fillStyle = P.dot;
+        for (let q = 0; q < 40; q++) { g.beginPath(); g.arc(-cw / 2 + (q * 37 % 100) / 100 * cw, -chh / 2 + (q * 61 % 100) / 100 * chh, cw / 120 + (q % 3) * cw / 240, 0, 7); g.fill(); }
+      }
+      const side = cw * 4 / 54, iw = cw - 2 * side, ih = iw * 62 / 46, iy = -chh / 2 + cw * 6 / 54;
       g.fillStyle = '#20304f';
-      g.fillRect(-iw / 2, -chh / 2 + 12, iw, ih);
+      g.fillRect(-iw / 2, iy, iw, ih);
       if (im) {
         // cover the box with the photo
         const r = Math.max(iw / im.width, ih / im.height), sw = iw / r, sh = ih / r;
-        g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, -iw / 2, -chh / 2 + 12, iw, ih);
+        g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, -iw / 2, iy, iw, ih);
       }
-      g.fillStyle = '#3b2a4d';
-      g.font = '600 26px Fraunces, Georgia, serif';
+      // the strip at the bottom: a cream label on the striped frame, then date and name
+      const sy = iy + ih, sh2 = chh / 2 - sy;
+      if (P.stripe) { g.fillStyle = '#fbf6ea'; g.fillRect(-iw / 2, sy + sh2 * .12, iw, sh2 * .76); }
       const m = memberOf(p.id);
-      g.fillText(dateOf(p.day), 0, chh / 2 - 30);
-      g.font = '700 18px Nunito, sans-serif';
-      g.fillStyle = '#6b5a7d';
-      if (m) g.fillText(displayName(m), 0, chh / 2 - 8);
+      g.fillStyle = P.ink;
+      g.font = `600 ${Math.round(cw / 10)}px Fraunces, Georgia, serif`;
+      g.fillText(dateOf(p.day), 0, sy + sh2 * .45);
+      g.font = `700 ${Math.round(cw / 14)}px Nunito, sans-serif`;
+      if (m) g.fillText(displayName(m), 0, sy + sh2 * .78);
+      const sticker = stickers[L.st];
+      if (sticker) { const ss = cw * .3; g.drawImage(sticker, cw / 2 - ss * .8, chh / 2 - ss * .9, ss, ss); }
       g.restore();
-    });
+    }
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86));
     wait.remove();
     if (blob) keepCollage(blob);

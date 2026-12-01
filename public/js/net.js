@@ -59,9 +59,8 @@ function emit(type, data) {
 
 /** My id and device key as headers: the server only shows family-only things
  *  (my hugs, the family's photos) to the device that really is me. */
-function authHeaders() {
-  const me = store.player()?.id;
-  return fam.token && me ? { 'x-player': me, 'x-token': fam.token } : {};
+export function authHeaders() {
+  return { 'x-token': token(), 'x-player': store.player()?.id || '' };
 }
 
 async function api(path, opts = {}) {
