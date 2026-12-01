@@ -194,7 +194,10 @@ No two days play the same way. Keep it like this when changing a game:
   `sc.snowGround`, `sc.bokeh`, `sc.garland`, `sc.hearthGlow`, `sc.frostWindow`,
   `sc.wood`, `sc.spotlights`, `sc.layerShade`. Combine them so your day has its
   own place: a frozen pond at dusk, a workshop, rooftops under the moon...
-- Draw with emoji and CSS (gradients, clip-path, box-shadow glows). No image
+- Name things with emoji and draw with CSS (gradients, clip-path, box-shadow
+  glows). No emoji is ever shown: an emoji sprite or text becomes its storybook
+  drawing (`art.js` for game things, `icons.js` for buttons, signs and little
+  faces). A new emoji needs a drawing there, or it is left out. No image
   files unless they are CC0 (Kenney.nl, OpenGameArt CC0); if you add one, put
   it in `public/assets/` and credit it in the README.
 - Targets at least 64px; the important ones bigger.

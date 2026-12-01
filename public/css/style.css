@@ -63,6 +63,9 @@ html, body {
 
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
+/* emoji are never shown: icons.js swaps each one for a storybook drawing about the same size */
+img.ico { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.24em; pointer-events: none; -webkit-user-drag: none; user-select: none; }
+.emoji > img.ico + img.ico { margin-left: .06em; }
 small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- falling background snow ---------- */
@@ -326,8 +329,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
     0 0 0 4px #fff3cf, 0 0 0 7px var(--gold), 0 0 34px 8px rgba(255, 201, 74, .45), 0 6px 0 7px rgba(10, 16, 40, .25); }
 .door.today .num { color: #fff3cf; }
 .door.live::after {
-  content: "🎮"; position: absolute; top: 4px; right: 6px; font-size: 18px; animation: pulse 1s infinite;
-  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  content: ""; position: absolute; top: 4px; right: 6px; width: 22px; height: 22px; animation: pulse 1s infinite;
+  background: var(--ico-live, none) center / contain no-repeat;
 }
 .door:active { transform: scale(.94); }
 .door.wobble { animation: wobble .5s; }
@@ -597,8 +600,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* the little gold hook each face hangs from */
 .ft-string { position: absolute; left: 50%; top: -9px; width: 6px; height: 8px; margin-left: -3px; border: 2px solid #d9a632; border-bottom: 0; border-radius: 4px 4px 0 0; }
 .ft-gift { position: absolute; right: -10px; bottom: -8px; font-size: 18px; }
-.ft-zz { position: absolute; right: -10px; top: -12px; font: 900 16px var(--sans); color: #8a97b8; line-height: 1; }
-.ft-zz small { font-size: 11px; vertical-align: super; }
+.ft-zz { position: absolute; right: -10px; top: -12px; font-size: 16px; line-height: 1; }
 .ft-total { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 800 22px var(--serif); color: var(--gold-ink); }
 .ft-total .emoji { font-size: 24px; }
 .ft-mine { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; font-weight: 800; font-size: 18px; color: var(--ink-soft); }

@@ -1,5 +1,10 @@
 // Small DOM and visual-effect helpers shared by the app and the games.
 
+import { startIconizer } from './icons.js';
+
+// no emoji on screen: every emoji that reaches the page is swapped for its drawing
+if (typeof document !== 'undefined' && document.body) startIconizer();
+
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
