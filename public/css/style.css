@@ -332,13 +332,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .door:active { transform: scale(.94); }
 .door.wobble { animation: wobble .5s; }
 @keyframes wobble { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 40% { transform: rotate(6deg); } 60% { transform: rotate(-4deg); } 80% { transform: rotate(2deg); } }
-/* family faces at the foot of a door, above its snow drift; the walker (me) takes the other corner */
-.door-faces { position: absolute; z-index: 3; left: -14px; bottom: -16px; display: flex; pointer-events: none; }
-.door-faces .avatar { border-radius: 50%; box-shadow: 0 0 0 2px #fff8e6, 0 2px 4px rgba(20, 30, 70, .25); }
-.door-faces .avatar + .avatar { margin-left: -9px; }
-.stop.right .door-faces { left: auto; right: -14px; flex-direction: row-reverse; }
-.stop.right .door-faces .avatar + .avatar { margin-left: 0; margin-right: -9px; }
-.stop.mid .door-faces { left: 6%; right: auto; }
 .footer-links { text-align: center; margin: 22px 0 6px; font-size: 13px; opacity: .45; letter-spacing: .2em; font-family: var(--serif); }
 .footer-links a { color: inherit; }
 
@@ -835,10 +828,28 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .stop .door.played .num { font-size: 18px; }
 .stop.mid .door .num { font-size: clamp(56px, 16vw, 96px); }
 .stop.mid .door.played .num { font-size: clamp(40px, 11vw, 64px); }
-.walker { position: absolute; z-index: 3; bottom: -18px; right: -16px; animation: bob 1.6s ease-in-out infinite; pointer-events: none; }
-.walker .avatar { border-radius: 50%; box-shadow: 0 0 0 3px #fff8e6; }
-.stop.right .walker { right: auto; left: -16px; }
-.stop.mid .walker { right: 6%; bottom: -18px; }
+/* the family as board-game pawns: each stands on the door of the presents they have
+   won (one door per present), huddled in the snow at its foot; mine is gold and bobs */
+.pawns { position: absolute; z-index: 3; left: 50%; bottom: -24px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.pawn-row { display: flex; align-items: flex-end; justify-content: center; }
+/* the second row stands just behind the first, a little higher up the snow */
+.pawn-row.back { margin-bottom: -22px; transform: translateX(6px); }
+.pawn-row.back .pawn .avatar { width: 26px !important; height: 26px !important; }
+.pawn { position: relative; display: flex; flex-direction: column; align-items: center; }
+.pawn + .pawn { margin-left: -6px; }
+.pawn .avatar { position: relative; z-index: 1; border-radius: 50%; box-shadow: 0 0 0 2px #fff8e6, 0 2px 4px rgba(20, 30, 70, .25); }
+/* the little wooden foot of a game piece, under each face */
+.pawn::after { content: ""; display: block; width: 24px; height: 9px; margin-top: -3px; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
+  background: linear-gradient(#fff8e6, #d9cdb0); box-shadow: 0 2px 0 rgba(30, 40, 80, .28); }
+.pawn.me .avatar { box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px #fff8e6, 0 3px 6px rgba(20, 30, 70, .3); animation: bob 1.6s ease-in-out infinite; }
+.pawn.me::after { width: 30px; height: 10px; background: linear-gradient(#ffe08a, #c99a2e); }
+.pawn.more b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 900;
+  box-shadow: 0 0 0 2px #fff8e6, 0 2px 4px rgba(20, 30, 70, .25); position: relative; z-index: 1; }
+.pawn.hopping { z-index: 9 !important; }
+.stop.mid .pawns { bottom: -26px; }
+/* the start of the trail, for pawns without a present yet */
+.start-square { position: relative; z-index: 3; height: 50px; margin: -52px auto 14px; }
+.start-square .pawns { bottom: 0; }
 /* Pip, Moss and Spark on the road by today's door, waiting for the next one.
    They move only while on screen (.on), with transforms only. */
 .party { position: absolute; z-index: 2; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; visibility: hidden; }
@@ -889,7 +900,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .big-tree-art .tl { animation: twinkle 1.8s ease-in-out infinite; }
 .big-tree-art .tstar { transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-in-out infinite; }
 .trail-end .story { margin: 18px auto 0; max-width: 460px; text-align: center; }
-@media (prefers-reduced-motion: reduce) { .story .scene span, .walker, .big-tree-art .tl, .big-tree-art .tstar { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .story .scene span, .pawn .avatar, .big-tree-art .tl, .big-tree-art .tstar { animation: none; } }
 
 /* ---------- today's family tree (the shared goal of the day) ---------- */
 .today-tree { display: flex; align-items: center; gap: 14px; margin: 4px auto 12px; padding: 10px 16px 10px 10px; border-radius: 24px; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px rgba(227, 207, 165, .8), 0 4px 0 rgba(0,0,0,.25), 0 12px 24px rgba(0,0,0,.3); font: inherit; cursor: pointer; max-width: 360px; width: calc(100% - 24px); }
