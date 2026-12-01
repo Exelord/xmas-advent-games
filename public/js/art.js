@@ -56,11 +56,12 @@ function roundStar(cx, cy, R, fill) {
 void softStar;
 
 function elf(skin = '#f6c9a0', hair = '#7a4a2a') {
-  return `<path d="M50 6 L78 40 H22 Z" ${st('#3aa35b')}/>`
-    + `<circle cx="50" cy="6" r="6" ${st('#fff')}/>`
-    + `<path d="M14 52 Q8 40 18 38 Q26 44 26 54 Z" ${st(skin)}/><path d="M86 52 Q92 40 82 38 Q74 44 74 54 Z" ${st(skin)}/>`
+  // the hat sits on top of the head (drawn after it), so the head never pokes through the hat
+  return `<path d="M14 52 Q8 40 18 38 Q26 44 26 54 Z" ${st(skin)}/><path d="M86 52 Q92 40 82 38 Q74 44 74 54 Z" ${st(skin)}/>`
     + `<circle cx="50" cy="58" r="30" ${st(skin)}/>`
     + `<path d="M24 46 Q30 36 40 42 Q50 34 60 42 Q70 36 76 46" ${st(hair)}/>`
+    + `<path d="M50 9 L78 40 H22 Z" ${st('#3aa35b')}/>`
+    + `<circle cx="50" cy="9" r="6" ${st('#fff')}/>`
     + `<rect x="18" y="36" width="64" height="11" rx="5.5" ${st('#e8473f')}/>`
     + `<circle cx="34" cy="41.5" r="2.4" fill="#ffd84d"/><circle cx="50" cy="41.5" r="2.4" fill="#ffd84d"/><circle cx="66" cy="41.5" r="2.4" fill="#ffd84d"/>`
     + face(50, 60, 1.1, { mouth: 'open' });
