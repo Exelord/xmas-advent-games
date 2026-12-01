@@ -68,6 +68,7 @@ function renderCalendar({ toToday = true } = {}) {
     if (!document.querySelector('.overlay, .welcome')) familyOnboarding(net.codeFromUrl());
     return;
   }
+  if (!isPreview() && net.isWaiting()) { renderWaiting(); return; }
   if (level() >= 2) startMusic();
   net.setStatus('calendar');
 
@@ -81,10 +82,10 @@ function renderCalendar({ toToday = true } = {}) {
     soundBtn,
   );
 
-  // fetch the games behind open doors; redraw once they arrive
+  // fetch the games and story chapters behind open doors; redraw once they arrive
   const open = [];
-  for (let d = 1; d <= DAYS; d++) if (store.isUnlocked(d) && !isLoaded(d)) open.push(d);
-  if (open.length) loadGames(open).then(() => refreshCalendar());
+  for (let d = 1; d <= DAYS; d++) if (store.isUnlocked(d) && (!isLoaded(d) || !story.chapter(d))) open.push(d);
+  if (open.length) Promise.all([loadGames(open), story.loadStory(open)]).then(() => refreshCalendar());
 
   const today = store.todayDoor();
   const wrap = h('div', { class: 'calendar-wrap' });
@@ -164,12 +165,12 @@ function snowTrail(today) {
   const pawns = pawnSquares(lastOpen);
   for (const day of DOOR_ORDER) {
     const open = store.isUnlocked(day);
-    const ch = story.CHAPTERS[day - 1];
+    const ch = story.chapter(day);
     const side = day === DAYS ? 'mid' : day % 2 ? 'left' : 'right';
     const stop = h('div', { class: `stop ${side}` + (open ? '' : ' later') + (day === here ? ' here' : '') });
     stop.dataset.day = day;
     const spot = h('div', { class: 'door-spot' }, door(day, today));
-    const chapter = open
+    const chapter = open && ch
       ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop], '', day)
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
           h('div', { class: 'scene' }, icon('flake')),
@@ -195,7 +196,7 @@ function snowTrail(today) {
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
     bringToLife(h('div', { class: 'big-tree' }, bigTree(eve)), 'gift'),
-    eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending', 'ending') : null));
+    eve && story.ending() ? storyCard(story.ending(), story.ending().scene, 'ending', 'ending') : null));
   return trail;
 }
 
@@ -568,7 +569,7 @@ function doorClock(el, next) {
   el.classList.add('counting');
   const draw = () => {
     const ms = next.at - store.now();
-    if (ms <= 0) { stop(); loadGames([next.day]).then(() => refreshCalendar()); refreshCalendar(); return; }
+    if (ms <= 0) { stop(); Promise.all([loadGames([next.day]), story.loadStory([next.day])]).then(() => refreshCalendar()); refreshCalendar(); return; }
     const sec = Math.floor(ms / 1000);
     const d = Math.floor(sec / 86400), hh = Math.floor(sec / 3600) % 24, mm = Math.floor(sec / 60) % 60, ss = sec % 60;
     tag.textContent = d >= 1 ? `${d}d ${hh}h` : `${Math.floor(sec / 3600)}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
@@ -593,7 +594,7 @@ function nextDoorClock(next) {
     const ms = next.at - store.now();
     if (ms <= 0 || (started && !el.isConnected)) {
       clearInterval(clockTimer);
-      if (ms <= 0) { loadGames([next.day]).then(() => refreshCalendar()); refreshCalendar(); }
+      if (ms <= 0) { Promise.all([loadGames([next.day]), story.loadStory([next.day])]).then(() => refreshCalendar()); refreshCalendar(); }
       return;
     }
     const sec = Math.floor(ms / 1000);
@@ -615,33 +616,32 @@ function refreshCalendar() {
   if (w) w.scrollTop = scroll;
 }
 
-// Every door has its own look: a shape, a wrapping and a little picture
-// hinting at that day's game. Door 24 (Christmas Eve) is wide and golden.
+// Every door has its own look: a shape, a wrapping and a little picture. Door 24 (Christmas Eve) is wide and golden.
 const DOOR_LOOKS = [
-  /*  1 snow globe      */ { shape: 'round',  wrap: 'snow',    a: '#1c3a7a', b: '#0d1a40', rim: '#9fd3ff', hint: '🔮' },
-  /*  2 bauble pop      */ { shape: 'gift',   wrap: 'dots',    a: '#b3243a', b: '#6e1022', rim: '#ff6b78', hint: '🔴', ribbon: '#ffd36b' },
-  /*  3 light the tree  */ { shape: 'arch',   wrap: 'plain',   a: '#174d33', b: '#0b2a1b', rim: '#2fd27a', hint: '💡' },
-  /*  4 snowman         */ { shape: 'house',  wrap: 'knit',    a: '#3c5aa8', b: '#1f3170', rim: '#cfe3ff', hint: '⛄' },
-  /*  5 reindeer        */ { shape: 'tag',    wrap: 'plaid',   a: '#7a3b1e', b: '#3f1c0c', rim: '#ffb347', hint: '🥕' },
-  /*  6 present peek    */ { shape: 'gift',   wrap: 'stripes', a: '#1f6f5c', b: '#0e3b30', rim: '#57e3b5', hint: '🎁', ribbon: '#ff4d5e' },
-  /*  7 cookies         */ { shape: 'round',  wrap: 'dots',    a: '#a8652d', b: '#5e3313', rim: '#ffcf8a', hint: '🍪' },
-  /*  8 jingle band     */ { shape: 'arch',   wrap: 'stars',   a: '#5b2a86', b: '#2c1145', rim: '#c79bff', hint: '🔔' },
-  /*  9 elf peekaboo    */ { shape: 'house',  wrap: 'zigzag',  a: '#2b7a3a', b: '#14401c', rim: '#ff4d5e', hint: '🧝' },
-  /* 10 gingerbread     */ { shape: 'house',  wrap: 'icing',   a: '#9a5526', b: '#552a0e', rim: '#fff3e0', hint: '🏠' },
-  /* 11 star map        */ { shape: 'round',  wrap: 'stars',   a: '#16224f', b: '#070b22', rim: '#ffc94a', hint: '⭐' },
-  /* 12 bird feeder     */ { shape: 'tag',    wrap: 'leaves',  a: '#36603a', b: '#1a321c', rim: '#ff8c42', hint: '🐦' },
-  /* 13 aurora          */ { shape: 'arch',   wrap: 'aurora',  a: '#0f4a5c', b: '#1d1450', rim: '#6effc8', hint: '🌌' },
-  /* 14 snowflakes      */ { shape: 'gift',   wrap: 'snow',    a: '#4c7fc9', b: '#22457f', rim: '#e8f4ff', hint: '❄️', ribbon: '#e8f4ff' },
-  /* 15 sleigh hop      */ { shape: 'tag',    wrap: 'stripes', a: '#c2283c', b: '#7a1020', rim: '#ffffff', hint: '🛷' },
-  /* 16 penguin slide   */ { shape: 'round',  wrap: 'ice',     a: '#6fb3d9', b: '#2d6a96', rim: '#ffffff', hint: '🐧' },
-  /* 17 mittens         */ { shape: 'gift',   wrap: 'knit',    a: '#8b2f6e', b: '#4c1239', rim: '#ff9ad5', hint: '🧤', ribbon: '#ffd36b' },
-  /* 18 cocoa tower     */ { shape: 'arch',   wrap: 'dots',    a: '#5a3423', b: '#2d170e', rim: '#ffd9b0', hint: '☕' },
-  /* 19 ornament sort   */ { shape: 'house',  wrap: 'plaid',   a: '#1e5b44', b: '#0d2f22', rim: '#ffc94a', hint: '🎄' },
-  /* 20 snowball toss   */ { shape: 'round',  wrap: 'snow',    a: '#5d6fa8', b: '#2e3a6e', rim: '#ffffff', hint: '☃️' },
-  /* 21 ice skater      */ { shape: 'tag',    wrap: 'ice',     a: '#8fc3e8', b: '#3c79a8', rim: '#ff9ad5', hint: '⛸️' },
-  /* 22 toy workshop    */ { shape: 'gift',   wrap: 'zigzag',  a: '#d26a1f', b: '#7a3608', rim: '#5ab0ff', hint: '🧸', ribbon: '#5ab0ff' },
-  /* 23 chimney drop    */ { shape: 'house',  wrap: 'bricks',  a: '#8a3324', b: '#4a1710', rim: '#ffb347', hint: '🏘️' },
-  /* 24 Christmas Eve   */ { shape: 'eve',    wrap: 'gold',    a: '#ffd86b', b: '#b8770f', rim: '#ffe9a8', hint: '🎅', ribbon: '#d7263d' },
+  { shape: 'round',  wrap: 'snow',    a: '#1c3a7a', b: '#0d1a40', rim: '#9fd3ff', hint: '🔮' },
+  { shape: 'gift',   wrap: 'dots',    a: '#b3243a', b: '#6e1022', rim: '#ff6b78', hint: '🔴', ribbon: '#ffd36b' },
+  { shape: 'arch',   wrap: 'plain',   a: '#174d33', b: '#0b2a1b', rim: '#2fd27a', hint: '💡' },
+  { shape: 'house',  wrap: 'knit',    a: '#3c5aa8', b: '#1f3170', rim: '#cfe3ff', hint: '⛄' },
+  { shape: 'tag',    wrap: 'plaid',   a: '#7a3b1e', b: '#3f1c0c', rim: '#ffb347', hint: '🥕' },
+  { shape: 'gift',   wrap: 'stripes', a: '#1f6f5c', b: '#0e3b30', rim: '#57e3b5', hint: '🎁', ribbon: '#ff4d5e' },
+  { shape: 'round',  wrap: 'dots',    a: '#a8652d', b: '#5e3313', rim: '#ffcf8a', hint: '🍪' },
+  { shape: 'arch',   wrap: 'stars',   a: '#5b2a86', b: '#2c1145', rim: '#c79bff', hint: '🔔' },
+  { shape: 'house',  wrap: 'zigzag',  a: '#2b7a3a', b: '#14401c', rim: '#ff4d5e', hint: '🧝' },
+  { shape: 'house',  wrap: 'icing',   a: '#9a5526', b: '#552a0e', rim: '#fff3e0', hint: '🏠' },
+  { shape: 'round',  wrap: 'stars',   a: '#16224f', b: '#070b22', rim: '#ffc94a', hint: '⭐' },
+  { shape: 'tag',    wrap: 'leaves',  a: '#36603a', b: '#1a321c', rim: '#ff8c42', hint: '🐦' },
+  { shape: 'arch',   wrap: 'aurora',  a: '#0f4a5c', b: '#1d1450', rim: '#6effc8', hint: '🌌' },
+  { shape: 'gift',   wrap: 'snow',    a: '#4c7fc9', b: '#22457f', rim: '#e8f4ff', hint: '❄️', ribbon: '#e8f4ff' },
+  { shape: 'tag',    wrap: 'stripes', a: '#c2283c', b: '#7a1020', rim: '#ffffff', hint: '🛷' },
+  { shape: 'round',  wrap: 'ice',     a: '#6fb3d9', b: '#2d6a96', rim: '#ffffff', hint: '🐧' },
+  { shape: 'gift',   wrap: 'knit',    a: '#8b2f6e', b: '#4c1239', rim: '#ff9ad5', hint: '🧤', ribbon: '#ffd36b' },
+  { shape: 'arch',   wrap: 'dots',    a: '#5a3423', b: '#2d170e', rim: '#ffd9b0', hint: '☕' },
+  { shape: 'house',  wrap: 'plaid',   a: '#1e5b44', b: '#0d2f22', rim: '#ffc94a', hint: '🎄' },
+  { shape: 'round',  wrap: 'snow',    a: '#5d6fa8', b: '#2e3a6e', rim: '#ffffff', hint: '☃️' },
+  { shape: 'tag',    wrap: 'ice',     a: '#8fc3e8', b: '#3c79a8', rim: '#ff9ad5', hint: '⛸️' },
+  { shape: 'gift',   wrap: 'zigzag',  a: '#d26a1f', b: '#7a3608', rim: '#5ab0ff', hint: '🧸', ribbon: '#5ab0ff' },
+  { shape: 'house',  wrap: 'bricks',  a: '#8a3324', b: '#4a1710', rim: '#ffb347', hint: '🏘️' },
+  { shape: 'eve',    wrap: 'gold',    a: '#ffd86b', b: '#b8770f', rim: '#ffe9a8', hint: '🎅', ribbon: '#d7263d' },
 ];
 
 // won presents only bounce while they are on screen (battery)
@@ -690,7 +690,7 @@ function door(day, today) {
       el.append(rec.unwrapped
         ? h('span', { class: 'won unwrapped', 'aria-hidden': 'true' },
           h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }),
-          art(artFor(story.CHAPTERS[day - 1]?.prop) || 'star', 'keep'), art(rec.gold ? 'prizeGold' : 'prize' + (day % 6), 'box'))
+          art(artFor(story.chapter(day)?.prop) || 'star', 'keep'), art(rec.gold ? 'prizeGold' : 'prize' + (day % 6), 'box'))
         : h('span', { class: 'won', 'aria-hidden': 'true' },
           h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }), art(rec.gold ? 'prizeGold' : 'prize' + (day % 6))));
       if (rec.gold) el.classList.add('gold-won');
@@ -734,7 +734,7 @@ function openKeepsake(day) {
   const rec = store.dayRecord(day);
   const already = !!rec.unwrapped;
   const prize = artURL(rec.gold ? 'prizeGold' : 'prize' + (day % 6));
-  const keep = artFor(story.CHAPTERS[day - 1]?.prop) || 'star';
+  const keep = artFor(story.chapter(day)?.prop) || 'star';
   const img = (src, cls) => h('img', { class: cls, src, alt: '', draggable: 'false' });
   // the door is redrawn once this card closes (the calendar never redraws under an open card)
   let unwrapped = false;
@@ -1161,6 +1161,7 @@ function playDay(day, { autostart = false, together = false, group = [] } = {}) 
   let goalNow = 0;
   const status = (state = 'playing', pts = score) => net.setStatus(state, day, pts, { goal: goalNow, t: Math.round(handle?.time || 0) });
   net.setStatus('playing', day, 0);
+  net.startRound(day);   // the server notes the start: a score needs a round it saw begin
   gameFamily?._destroy();
   const fam2 = gameFamily = createFamily(day);
   fam2._useCrowd(crowd);
@@ -1207,8 +1208,8 @@ function startWatch(m) {
 function showResult(day, game, points, done, together = false, group = []) {
   const res = store.recordRound(day, points, done);
   if (res.counted) net.submitScore(day, points, done);
-  // a round started together: if everyone in it wins, everyone gets a gold present
-  if (together && done && res.onTime) net.reportWon(day);
+  // (a round started together: if everyone in it wins, everyone gets a gold
+  // present; the server decides that from the saved scores)
 
   const hero = done
     ? h('div', { class: 'result-present' + (res.opened ? ' opening' : '') }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji toy' }, game.icon))
@@ -1280,6 +1281,54 @@ function showResult(day, game, points, done, together = false, group = []) {
   document.body.append(overlay);
   if (res.opened) celebrate('confetti', 3000);
 }
+
+// ---------------------------------------------------------------- letting newcomers in
+
+/** A newcomer's screen until someone in the family lets them in (checked every few seconds). */
+function renderWaiting() {
+  const me = store.player();
+  app.replaceChildren(h('div', { class: 'screen' },
+    h('div', { class: 'card waiting-card' },
+      bringToLife(h('div', { class: 'waiting-face' }, avatar(me, 120))),
+      h('h2', {}, t('waitTitle')),
+      h('p', {}, t('waitText')),
+      h('div', { class: 'boot-dots' }, h('i'), h('i'), h('i')),
+      h('button', { class: 'text-btn', onclick: () => { sfx.tap(); confirmLeave(); } }, t('waitCancel')))));
+}
+
+/** Someone new asked to join: any member can let them in (one card at a time). */
+const answered = new Set();
+function checkNewcomers() {
+  if (isPreview() || view !== 'calendar' || document.querySelector('.overlay, .welcome')) return;
+  const m = net.pendingMembers().find(x => !answered.has(x.id));
+  if (!m) return;
+  answered.add(m.id);
+  const close = () => { overlay.remove(); setTimeout(checkNewcomers, 300); };
+  const answer = yes => {
+    sfx.tap();
+    close();
+    net.answerNewcomer(m.id, yes).then(() => { if (yes) { sfx.bonus(); celebrate('confetti', 1800); } }).catch(() => answered.delete(m.id));
+  };
+  const overlay = h('div', { class: 'overlay' },
+    h('div', { class: 'card newcomer-card' },
+      bringToLife(h('div', { class: 'waiting-face' }, avatar(m, 110))),
+      h('h2', {}, t('joinAsk', { name: displayName(m) || t('someone') })),
+      h('p', {}, t('joinHint')),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'big-btn play-btn', onclick: () => answer(true) }, h('span', { class: 'btn-word' }, t('letIn')))),
+      h('button', { class: 'text-btn', onclick: () => answer(false) }, t('notNow'))));
+  document.body.append(overlay);
+}
+
+net.on('admitted', () => { sfx.bonus(); celebrate('confetti', 2500); renderCalendar(); });
+net.on('turnedAway', () => {
+  closeOverlays();
+  renderCalendar();
+  const overlay = h('div', { class: 'overlay' },
+    h('div', { class: 'card' }, h('h2', {}, t('turnedAway')),
+      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: () => overlay.remove() }, '👍'))));
+  document.body.append(overlay);
+});
 
 /** The one clear button on a door's cards: a play triangle and the word "Play". */
 function playBtn(onclick, pulse = false) {
@@ -1394,6 +1443,7 @@ net.on('family', () => {
   checkMyName();
   floatNewHugs();
   checkMyFace();
+  checkNewcomers();
 });
 
 // someone just started a round: offer to watch them
@@ -1616,7 +1666,9 @@ async function boot() {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const presence = new Promise(r => { const off = net.on('presence', () => { off(); r(); }); });
     const fonts = document.fonts ? Promise.all(['700 1em Fraunces', '800 1em Nunito', '600 1em Nunito'].map(f => document.fonts.load(f).catch(() => {}))) : null;
-    await Promise.race([Promise.all([net.refresh(), Promise.race([presence, wait(1500)]), fonts]), wait(5000)]);
+    const opened = [];
+    for (let d = 1; d <= DAYS; d++) if (store.isUnlocked(d)) opened.push(d);
+    await Promise.race([Promise.all([net.refresh(), Promise.race([presence, wait(1500)]), fonts, story.loadStory(opened)]), wait(5000)]);
     view = 'calendar';
   }
   renderCalendar({ toToday: false });
@@ -1635,5 +1687,5 @@ function afterBoot(fetched) {
     if (net.familyCode() && !store.player().pin && !(code && code !== net.familyCode())) askSetPin(null, { canSkip: true });
   }
   // the family arrived while the star was up: the checks its arrival runs
-  if (fetched && net.familyData()) { checkMyName(); floatNewHugs(); checkMyFace(); }
+  if (fetched && net.familyData()) { checkMyName(); floatNewHugs(); checkMyFace(); checkNewcomers(); }
 }
