@@ -110,7 +110,6 @@ const TEXT = {
     yourFamily: 'Your family',
     storyLater: 'The story goes on when door {n} opens',
     partyWait: 'Waiting for door {n}',
-    readAloud: 'Read it to me',
     leaveAsk: 'Leave family {code}? Your character, presents and points there will be deleted. If you join again later, you start fresh.',
     editCharacter: 'My character',
     changePin: 'Change PIN',
@@ -281,7 +280,6 @@ const TEXT = {
     yourFamily: 'Twoja rodzina',
     storyLater: 'Ciąg dalszy, gdy otworzą się drzwi {n}',
     partyWait: 'Czekamy na drzwi {n}',
-    readAloud: 'Przeczytaj mi',
     leaveAsk: 'Opuścić rodzinę {code}? Twoja postać, prezenty i punkty w tej rodzinie zostaną usunięte. Jeśli dołączysz ponownie, zaczniesz od nowa.',
     editCharacter: 'Moja postać',
     changePin: 'Zmień PIN',
@@ -451,7 +449,6 @@ const TEXT = {
     yourFamily: 'Familia ta',
     storyLater: 'Povestea continuă când se deschide ușița {n}',
     partyWait: 'Așteptăm ușița {n}',
-    readAloud: 'Citește-mi',
     leaveAsk: 'Ieși din familia {code}? Personajul, cadourile și punctele tale de acolo vor fi șterse. Dacă revii mai târziu, o iei de la capăt.',
     editCharacter: 'Personajul meu',
     changePin: 'Schimbă PIN-ul',
@@ -621,7 +618,6 @@ const TEXT = {
     yourFamily: 'Din familj',
     storyLater: 'Sagan fortsätter när lucka {n} öppnas',
     partyWait: 'Väntar på lucka {n}',
-    readAloud: 'Läs för mig',
     leaveAsk: 'Lämna familjen {code}? Din figur, dina paket och poäng där raderas. Går du med igen senare börjar du om från början.',
     editCharacter: 'Min figur',
     changePin: 'Byt PIN',
@@ -791,7 +787,6 @@ const TEXT = {
     yourFamily: 'Tu familia',
     storyLater: 'El cuento sigue cuando se abra la puertita {n}',
     partyWait: 'Esperando la puertita {n}',
-    readAloud: 'Léemelo',
     leaveAsk: '¿Salir de la familia {code}? Se borrarán tu personaje, tus regalos y tus puntos allí. Si vuelves a unirte, empezarás de cero.',
     editCharacter: 'Mi personaje',
     changePin: 'Cambiar PIN',
@@ -959,7 +954,6 @@ const DESCRIPTION = {
 };
 
 /** Speech voice locale for reading the story aloud. */
-export const SPEECH = { en: 'en-GB', pl: 'pl-PL', ro: 'ro-RO', sv: 'sv-SE', es: 'es-ES' };
 
 let current = detect();
 const listeners = new Set();
