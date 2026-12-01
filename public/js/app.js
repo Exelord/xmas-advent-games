@@ -1259,7 +1259,9 @@ function askPreviewPass() {
 
 // ---------------------------------------------------------------- boot
 
-renderCalendar();
+// a fresh page load (or refresh) always starts at the top of the trail
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+renderCalendar({ toToday: false });
 if (previewRequested() && !isPreview()) askPreviewPass();
 else if (store.player()) {
   const code = net.codeFromUrl();
