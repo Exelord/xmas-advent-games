@@ -1099,13 +1099,13 @@ function enterLobby(day) {
   openLobby(day, app, {
     game,
     title: gameTitle(day, game),
-    onPlay: together => playDay(day, { autostart: together ? true : 'count', together }),
+    onPlay: (together, group) => playDay(day, { autostart: together ? true : 'count', together, group }),
     onWatch: m => startWatch(m),
     onHome: () => renderCalendar(),
   });
 }
 
-function playDay(day, { autostart = false, together = false } = {}) {
+function playDay(day, { autostart = false, together = false, group = [] } = {}) {
   const game = gameFor(day);
   view = 'game';
   stopMusic();
@@ -1171,7 +1171,7 @@ function playDay(day, { autostart = false, together = false } = {}) {
       const c = crowd;
       setTimeout(() => c.destroy(), 1500);
       status('result', points);
-      showResult(day, game, points, done, together);
+      showResult(day, game, points, done, together, group);
     },
   });
   return handle;
@@ -1188,7 +1188,7 @@ function startWatch(m) {
   watchPlayer(m, app, { flyEmoji, onSwitch: o => { switching = true; startWatch(o); }, onClose: () => { if (view === 'watch' && !switching) renderCalendar(); } });
 }
 
-function showResult(day, game, points, done, together = false) {
+function showResult(day, game, points, done, together = false, group = []) {
   const res = store.recordRound(day, points, done);
   if (res.counted) net.submitScore(day, points, done);
   // a round started together: if everyone in it wins, everyone gets a gold present
@@ -1204,13 +1204,29 @@ function showResult(day, game, points, done, together = false) {
   else if (done) note.append(h('span', { class: 'tag fun' }, '🎈 ' + t('justForFun')));
   else note.append(h('span', { class: 'tag fun' }, t('soClose')));
 
-  // how the family did on this door
+  // played together: only the ones in this round, with how their round goes
+  // (a present once they reach the goal, dots while they still play);
+  // alone: how the family did on this door
   const famRow = h('div', { class: 'result-family' });
-  for (const m of net.playedDay(day)) {
-    if (m.id === store.player().id) continue;
-    const r = net.dayOf(m.id, day);
-    famRow.append(h('div', { class: 'rf' + (net.isGold(m.id, day) ? ' gold' : '') }, avatar(m, 40), h('span', { class: 'emoji' }, r.d ? '🎁' : '…')));
-  }
+  const goalN = game.goal?.n || 10;
+  const paintRow = () => {
+    if (together) {
+      famRow.replaceChildren(...group.map(id => net.member(id)).filter(Boolean).map(m => {
+        const st = net.statusOf(m.id);
+        const won = !!st && st.day === day && (st.goal || 0) >= goalN;
+        return h('div', { class: 'rf' + (hero.classList.contains('gold') ? ' gold' : '') }, avatar(m, 40), h('span', { class: 'emoji' }, won ? '🎁' : '…'));
+      }));
+      return;
+    }
+    famRow.replaceChildren();
+    for (const m of net.playedDay(day)) {
+      if (m.id === store.player().id) continue;
+      const r = net.dayOf(m.id, day);
+      famRow.append(h('div', { class: 'rf' }, avatar(m, 40), h('span', { class: 'emoji' }, r.d ? '🎁' : '…')));
+    }
+  };
+  paintRow();
+  const offRow = together ? net.on('presence', paintRow) : () => {};
 
   // the gold present arrives once the last one in our round has won too
   const goldNow = () => {
@@ -1220,12 +1236,17 @@ function showResult(day, game, points, done, together = false) {
     note.replaceChildren(h('span', { class: 'tag gold-tag' }, '✨ ', t('goldPresent')));
     celebrate('confetti', 3000);
     sfx.bonus?.();
+    paintRow();
   };
-  const offGold = net.on('gold', () => { if (store.dayRecord(day).gold && overlay.isConnected) goldNow(); });
-  if (done && store.dayRecord(day).gold && together) setTimeout(goldNow, 300);
+  // only the gold of THIS round: the room names everyone in it, me and the ones I started with
+  const me = store.player().id;
+  const offGold = net.on('gold', msg => {
+    if (!together || !done || msg.type !== 'gold' || msg.day !== day || !overlay.isConnected) return;
+    if ([me, ...group].every(id => msg.ids.includes(id))) goldNow();
+  });
 
   const finale = res.opened && day === DAYS;
-  const close = () => { offGold(); overlay.remove(); };
+  const close = () => { offGold(); offRow(); overlay.remove(); };
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card' },
       hero,
