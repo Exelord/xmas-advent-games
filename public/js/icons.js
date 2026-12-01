@@ -12,24 +12,13 @@
 //   iconize(node)   swap the emoji in a subtree
 //   startIconizer() keep the whole page emoji free
 
-import { face, artFor, artURL, registerArt } from './art.js';
+import { artFor, artURL, registerArt } from './art.js';
+import { INK, SW, st, line, shine, face, starAt } from './shapes.js';
 import { avatarSvg, KINDS } from './avatar.js';
 
-const INK = '#3b2a4d';
-const SW = 3.2;
-const st = (fill, extra = '') => `fill="${fill}" stroke="${INK}" stroke-width="${SW}" stroke-linejoin="round" stroke-linecap="round" ${extra}`;
-const line = (w = SW, c = INK) => `fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-const shine = (x, y, r = 6) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .6}" transform="rotate(-35 ${x} ${y})" fill="#fff" opacity=".7"/>`;
+// the ink, strokes and the one star are shared with every other drawing (shapes.js)
 // a thick ink stroke with a coloured stroke on top: chunky arrows, ticks, crosses
 const chunky = (d, c, w = 12) => `<path d="${d}" ${line(w + SW * 2)}/><path d="${d}" ${line(w, c)}/>`;
-const starPath = (cx, cy, R, r, n = 5) => {
-  let d = '';
-  for (let i = 0; i < n * 2; i++) {
-    const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r : R;
-    d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rr).toFixed(1) + ' ' + (cy + Math.sin(a) * rr).toFixed(1);
-  }
-  return d + 'Z';
-};
 const heartPath = (x, y, k) => `M${x} ${y + 30 * k} C${x - 20 * k} ${y + 15 * k} ${x - 30 * k} ${y + 4 * k} ${x - 27 * k} ${y - 8 * k} C${x - 24 * k} ${y - 20 * k} ${x - 8 * k} ${y - 23 * k} ${x} ${y - 11 * k} C${x + 8 * k} ${y - 23 * k} ${x + 24 * k} ${y - 20 * k} ${x + 27 * k} ${y - 8 * k} C${x + 30 * k} ${y + 4 * k} ${x + 20 * k} ${y + 15 * k} ${x} ${y + 30 * k} Z`;
 const heart = (x, y, k, c = '#ff5d73') => `<path d="${heartPath(x, y, k)}" ${st(c)}/>`;
 // a mitten-y hand with a thumb: open palm, the base of a few gestures
@@ -71,7 +60,7 @@ const medal = (c, rim, n) => `<path d="M30 4 L46 42 L56 38 L42 4 Z" ${st('#5aa6f
   + `<circle cx="50" cy="64" r="30" ${st(c)}/><circle cx="50" cy="64" r="21" fill="none" stroke="${rim}" stroke-width="4"/>`
   + shine(38, 52, 6)
   + (n ? `<text x="50" y="76" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="32" fill="${rim}" stroke="${INK}" stroke-width="1.6">${n}</text>`
-    : `<path d="${starPath(50, 65, 14, 6.5)}" fill="#fff6c8" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`);
+    : starAt(50, 66, 32, 'plain', '#fff6c8'));
 
 // a padlock, shut or open
 const lock = open => (open
@@ -120,7 +109,7 @@ const D = {
   backspace: () => `<path d="M34 18 H86 Q94 18 94 26 V74 Q94 82 86 82 H34 L6 50 Z" ${st('#fff4dc')}/>` + chunky('M46 36 L72 64 M72 36 L46 64', '#ff5d73', 8),
   lock: () => lock(false),
   unlock: () => lock(true),
-  key2: () => lock(false) + `<path d="${starPath(84, 16, 14, 6)}" ${st('#fff6c8')}/>`,
+  key2: () => lock(false) + starAt(82, 18, 34, 'plain', '#fff6c8'),
   eye: () => `<path d="M6 50 Q50 4 94 50 Q50 96 6 50 Z" ${st('#fff')}/><circle cx="50" cy="50" r="20" ${st('#5aa6ff')}/><circle cx="50" cy="50" r="9" fill="${INK}"/><circle cx="56" cy="44" r="4" fill="#fff"/>`,
   eyeShut: () => `<path d="M8 44 Q50 84 92 44" ${line(6)}/><path d="M24 60 L16 72 M40 68 L36 82 M60 68 L64 82 M76 60 L84 72" ${line(4.4)}/>`,
   clipboard: () => `<rect x="16" y="14" width="68" height="80" rx="8" ${st('#c98a55')}/><rect x="26" y="26" width="48" height="60" rx="4" ${st('#fff')}/>`
@@ -176,7 +165,7 @@ const D = {
     + `<path d="M8 40 H60 Q76 40 76 26 Q76 14 64 14 Q54 14 54 24 M8 58 H80 Q94 58 94 72 Q94 84 82 84 Q72 84 72 74 M16 76 H48" ${line(7, '#e8f6ff')}/>`,
   heartGold: () => heart(50, 48, 1.4, '#ffd23f') + shine(30, 32, 7) + face(50, 50, 1),
   hearts: () => heart(36, 54, .95, '#ff5d73') + heart(70, 30, .7, '#ff8fb1') + face(36, 56, .7),
-  starEmpty: () => `<path d="${starPath(50, 54, 40, 21)}" fill="#fff4dc" fill-opacity=".35" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`,
+  starEmpty: () => starAt(50, 50, 96, 'empty'),
   holly: () => `<path d="M50 56 C40 34 18 30 8 40 C18 42 16 52 24 56 C20 62 26 70 34 66 C38 74 48 70 50 56 Z" ${st('#3cb371')}/>`
     + `<path d="M50 56 C60 34 82 30 92 40 C82 42 84 52 76 56 C80 62 74 70 66 66 C62 74 52 70 50 56 Z" ${st('#2f9e5b')}/>`
     + `<circle cx="42" cy="62" r="10" ${st('#e8323f')}/><circle cx="58" cy="62" r="10" ${st('#e8323f')}/><circle cx="50" cy="74" r="10" ${st('#e8323f')}/>` + shine(46, 70, 3),
@@ -191,7 +180,7 @@ const D = {
   ticket: () => `<g transform="rotate(-14 50 50)"><path d="M10 28 H90 V42 A8 8 0 0 0 90 58 V72 H10 V58 A8 8 0 0 0 10 42 Z" ${st('#ffd23f')}/>`
     + `<path d="M68 30 V70" ${line(2.6)} stroke-dasharray="2 5"/><rect x="18" y="36" width="42" height="28" rx="4" fill="none" stroke="#b07420" stroke-width="2.4"/>`
     + `<circle cx="28" cy="50" r="3.6" fill="${INK}"/><circle cx="39" cy="44" r="3.6" fill="${INK}"/><circle cx="50" cy="54" r="3.6" fill="${INK}"/>`
-    + `<path d="${starPath(79, 50, 8, 3.6)}" fill="#b07420"/></g>` + shine(28, 30, 5),
+    + starAt(79, 51, 20, 'plain', '#b07420') + `</g>` + shine(28, 30, 5),
   door: () => `<path d="M18 94 V40 Q18 8 50 8 Q82 8 82 40 V94 Z" ${st('#c8423c')}/><path d="M28 94 V44 Q28 18 50 18 Q72 18 72 44 V94" ${line(2.6)} opacity=".5"/>`
     + `<circle cx="50" cy="38" r="14" fill="none" stroke="#2f9e5b" stroke-width="7"/><circle cx="50" cy="38" r="14" fill="none" stroke="${INK}" stroke-width="2" opacity=".6"/>`
     + `<circle cx="44" cy="28" r="2.6" fill="#ff5d73"/><circle cx="58" cy="44" r="2.6" fill="#ff5d73"/><circle cx="66" cy="64" r="4" ${st('#ffd23f', 'stroke-width="2"')}/><rect x="10" y="90" width="80" height="8" rx="4" ${st('#fff')}/>`,

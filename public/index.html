@@ -15,7 +15,7 @@
   <meta property="og:image:alt" content="A family of little characters in a snowy moonlit village: 24 Days to Christmas">
   <meta name="twitter:card" content="summary_large_image">
   <title>Advent Games</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='42' y='78' width='16' height='18' rx='3' fill='%239a5b34' stroke='%233b2a4d' stroke-width='5'/><path d='M50 6 L86 52 L74 52 L92 80 L8 80 L26 52 L14 52 Z' fill='%232f9e5b' stroke='%233b2a4d' stroke-width='6' stroke-linejoin='round'/><circle cx='34' cy='70' r='6' fill='%23ff5d73'/><circle cx='66' cy='64' r='6' fill='%23ffd23f'/><circle cx='50' cy='44' r='5' fill='%235aa6ff'/></svg>">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,500..800,0..100,0..1;1,9..144,500..800,0..100,0..1&family=Nunito:wght@600..900&display=swap">
@@ -25,11 +25,7 @@
   <div id="snow" aria-hidden="true"></div>
   <!-- shown from the first paint until the family has arrived (app.js boot), so nothing jumps when people appear -->
   <div id="boot" role="status" aria-label="Loading">
-    <svg viewBox="0 0 100 100" width="84" height="84" aria-hidden="true">
-      <circle cx="50" cy="50" r="34" fill="#ffd36b" opacity=".18"/>
-      <path d="M50 12 L60 38 L88 40 L66 57 L74 85 L50 69 L26 85 L34 57 L12 40 L40 38 Z" fill="#ffd36b" stroke="#3b2a4d" stroke-width="5" stroke-linejoin="round"/>
-      <ellipse cx="42" cy="38" rx="6" ry="3.6" transform="rotate(-35 42 38)" fill="#fff" opacity=".7"/>
-    </svg>
+    <!-- star:start (the star from js/shapes.js, written by scripts/static-art.mjs) --><svg width="84" height="84" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 108"><path d="M50.0 14.4L62.4 36.9L87.6 41.8L70.1 60.5L73.3 86.0L50.0 75.2L26.7 86.0L29.9 60.5L12.4 41.8L37.6 36.9Z" fill="#3b2a4d" stroke="#3b2a4d" stroke-width="15.4" stroke-linejoin="round"/><path d="M50.0 14.4L62.4 36.9L87.6 41.8L70.1 60.5L73.3 86.0L50.0 75.2L26.7 86.0L29.9 60.5L12.4 41.8L37.6 36.9Z" fill="#ffd23f" stroke="#ffd23f" stroke-width="9" stroke-linejoin="round"/><path d="M34 34 l6 -8" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#fff" opacity=".7"/><ellipse cx="42.125" cy="56" rx="3.402" ry="4.158" fill="#3b2a4d"/><ellipse cx="57.875" cy="56" rx="3.402" ry="4.158" fill="#3b2a4d"/><circle cx="43.448" cy="54.299" r="1.4364000000000001" fill="#fff"/><circle cx="59.198" cy="54.299" r="1.4364000000000001" fill="#fff"/><ellipse cx="37.925" cy="62.3" rx="4.2" ry="2.7300000000000004" fill="#ff8fa3" opacity=".75"/><ellipse cx="62.075" cy="62.3" rx="4.2" ry="2.7300000000000004" fill="#ff8fa3" opacity=".75"/><path d="M45.8 61.25 q4.2 4.7250000000000005 8.4 0" fill="none" stroke="#3b2a4d" stroke-width="2.52" stroke-linecap="round" stroke-linejoin="round"/></svg><!-- star:end -->
     <div class="boot-dots"><i></i><i></i><i></i></div>
   </div>
   <main id="app"></main>

@@ -1,6 +1,7 @@
 // Backdrop pieces that give each game its own cosy, nostalgic setting.
 // All drawn with CSS, appended behind the game sprites.
 import { h, rand } from './fx.js';
+import { artURL } from './art.js';
 
 function layer(stage, style, ...children) {
   const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', zIndex: 0, ...style } }, ...children);
@@ -50,12 +51,13 @@ export function stars(stage, n = 40, maxY = 60) {
   return cv;
 }
 
+/** the moon: the same sleepy moon as on the trail (art.js), with a soft glow */
 export function moon(stage, left = '78%', top = '10%', size = 70) {
   layer(stage, {
     left, top, width: size + 'px', height: size + 'px', borderRadius: '50%',
-    background: 'radial-gradient(circle at 40% 40%, #fffbe8, #f3e3b0 60%, #d9c58a)',
-    boxShadow: '0 0 40px 12px rgba(255, 240, 190, .35), 0 0 120px 40px rgba(255, 240, 190, .12)',
-  });
+    background: 'radial-gradient(circle, rgba(255, 240, 190, .32), rgba(255, 240, 190, 0) 70%)',
+    boxShadow: '0 0 120px 40px rgba(255, 240, 190, .1)',
+  }, h('img', { src: artURL('moon'), alt: '', draggable: 'false', style: { width: '100%', height: '100%', display: 'block' } }));
 }
 
 export function aurora(stage) {

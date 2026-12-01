@@ -8,71 +8,30 @@
 //
 // Every drawing is 100x100 with a soft ink outline and warm colours.
 
-const INK = '#3b2a4d';
-const SW = 3.2;
+import { INK, SW, st, line, face, shine, star, tree, pine, gift, place, treeIn100, GIFT_COLORS, GIFT_GOLD } from './shapes.js';
+import { avatarSvg, hatMarkup } from './avatar.js';
 
-// ---------------------------------------------------------------- pieces
+export { face };
+void SW; void pine; void place;
 
-const st = (fill, extra = '') => `fill="${fill}" stroke="${INK}" stroke-width="${SW}" stroke-linejoin="round" stroke-linecap="round" ${extra}`;
-const line = (w = SW) => `fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+// ---------------------------------------------------------------- characters
+// The characters (Filip the elf, Rudolf the reindeer, the snowman, Santa...)
+// are the very same drawings as the avatars in the character maker, just
+// without the round badge, made big enough to fill the 100x100 box.
 
-/** a little happy face: shiny eyes, rosy cheeks, a smile */
-export function face(x, y, k = 1, { mouth = 'smile', blush = true, sleepy = false } = {}) {
-  const ex = 7.5 * k, er = 3.6 * k;
-  let s = '';
-  if (sleepy) {
-    s += `<path d="M${x - ex - er} ${y} q${er} ${er * 1.1} ${er * 2} 0 M${x + ex - er} ${y} q${er} ${er * 1.1} ${er * 2} 0" ${line(2.4 * k)}/>`;
-  } else {
-    s += `<ellipse cx="${x - ex}" cy="${y}" rx="${er * .9}" ry="${er * 1.1}" fill="${INK}"/><ellipse cx="${x + ex}" cy="${y}" rx="${er * .9}" ry="${er * 1.1}" fill="${INK}"/>`
-      + `<circle cx="${x - ex + er * .35}" cy="${y - er * .45}" r="${er * .38}" fill="#fff"/><circle cx="${x + ex + er * .35}" cy="${y - er * .45}" r="${er * .38}" fill="#fff"/>`;
-  }
-  if (blush) s += `<ellipse cx="${x - ex - 4 * k}" cy="${y + 6 * k}" rx="${4 * k}" ry="${2.6 * k}" fill="#ff8fa3" opacity=".75"/><ellipse cx="${x + ex + 4 * k}" cy="${y + 6 * k}" rx="${4 * k}" ry="${2.6 * k}" fill="#ff8fa3" opacity=".75"/>`;
-  if (mouth === 'smile') s += `<path d="M${x - 4 * k} ${y + 5 * k} q${4 * k} ${4.5 * k} ${8 * k} 0" ${line(2.4 * k)}/>`;
-  else if (mouth === 'open') s += `<path d="M${x - 4.5 * k} ${y + 4.5 * k} q${4.5 * k} ${8 * k} ${9 * k} 0 Z" fill="#c8423c" stroke="${INK}" stroke-width="${2 * k}" stroke-linejoin="round"/>`;
-  else if (mouth === 'o') s += `<ellipse cx="${x}" cy="${y + 7 * k}" rx="${2.6 * k}" ry="${3.2 * k}" fill="#c8423c" stroke="${INK}" stroke-width="${1.8 * k}"/>`;
-  return s;
-}
-
-/** a shine on a round thing */
-const shine = (x, y, r = 6) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .6}" transform="rotate(-35 ${x} ${y})" fill="#fff" opacity=".7"/>`;
-
-const starPath = (cx, cy, R, r, n = 5) => {
-  let d = '';
-  for (let i = 0; i < n * 2; i++) {
-    const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r : R;
-    d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rr).toFixed(1) + ' ' + (cy + Math.sin(a) * rr).toFixed(1);
-  }
-  return d + 'Z';
-};
-// a softer star: rounded points via a thick round-joined stroke of the same colour
-const softStar = (cx, cy, R, fill, k = 1) => `<path d="${starPath(cx, cy, R * .9, R * .5)}" fill="${fill}" stroke="${fill}" stroke-width="${8 * k}" stroke-linejoin="round"/>`
-  + `<path d="${starPath(cx, cy, R * .9, R * .5)}" fill="none" stroke="${INK}" stroke-width="${8 * k + SW * 2}" stroke-linejoin="round" opacity="0"/>`;
-function roundStar(cx, cy, R, fill) {
-  // outline first (wider), then the fill on top: a cartoon star with soft points
-  const d = starPath(cx, cy, R * .86, R * .46);
-  return `<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${9 + SW * 2}" stroke-linejoin="round"/>`
-    + `<path d="${d}" fill="${fill}" stroke="${fill}" stroke-width="9" stroke-linejoin="round"/>`;
-}
-void softStar;
-
-function elf(skin = '#f6c9a0', hair = '#7a4a2a') {
-  // the hat sits on top of the head (drawn after it), so the head never pokes through the hat
-  return `<path d="M14 52 Q8 40 18 38 Q26 44 26 54 Z" ${st(skin)}/><path d="M86 52 Q92 40 82 38 Q74 44 74 54 Z" ${st(skin)}/>`
-    + `<circle cx="50" cy="58" r="30" ${st(skin)}/>`
-    + `<path d="M24 46 Q30 36 40 42 Q50 34 60 42 Q70 36 76 46" ${st(hair)}/>`
-    + `<path d="M50 9 L78 40 H22 Z" ${st('#3aa35b')}/>`
-    + `<circle cx="50" cy="9" r="6" ${st('#fff')}/>`
-    + `<rect x="18" y="36" width="64" height="11" rx="5.5" ${st('#e8473f')}/>`
-    + `<circle cx="34" cy="41.5" r="2.4" fill="#ffd84d"/><circle cx="50" cy="41.5" r="2.4" fill="#ffd84d"/><circle cx="66" cy="41.5" r="2.4" fill="#ffd84d"/>`
-    + face(50, 60, 1.1, { mouth: 'open' });
-}
+/** a character from the avatar maker: face code, hat, and how to fit it in the box */
+const character = (faceCode, hat = 'none', { k = 1.42, cx = 50, cy = 44 } = {}) =>
+  `<g transform="translate(50 52) scale(${k}) translate(-${cx} -${cy})">${avatarSvg({ face: faceCode, hat, color: '#e63946' }, { bare: true })}</g>`;
+/** Filip, the elf of the story (every elf in the games is Filip's family: same drawing, other looks) */
+export const FILIP = '🧝1111100';
+const elf = (code = FILIP) => character(code, 'elf', { k: 1, cy: 34 });
 
 // ---------------------------------------------------------------- drawings
 
 const D = {
-  star: () => roundStar(50, 54, 46, '#ffd23f') + `<path d="M34 34 l6 -8" ${line(3)} stroke="#fff" opacity=".7"/>` + face(50, 56, 1.05),
+  star: () => star(),
   shootingStar: () => `<path d="M8 86 Q30 70 46 58" fill="none" stroke="#ffe9a8" stroke-width="10" stroke-linecap="round" opacity=".7"/><path d="M14 92 Q34 80 48 66" fill="none" stroke="#ffd0e0" stroke-width="5" stroke-linecap="round" opacity=".7"/>`
-    + roundStar(60, 42, 34, '#ffd23f') + face(60, 44, .8),
+    + place(star(), 60, 44, 74, 54),
   sparkle: () => `<path d="M50 6 Q56 44 94 50 Q56 56 50 94 Q44 56 6 50 Q44 44 50 6 Z" ${st('#ffe680')}/><path d="M78 14 Q80 22 88 24 Q80 26 78 34 Q76 26 68 24 Q76 22 78 14 Z" fill="#fff" stroke="${INK}" stroke-width="2"/>` + face(50, 50, .75, { blush: false }),
   heart: () => `<path d="M50 88 C20 66 6 50 10 32 C14 14 38 10 50 28 C62 10 86 14 90 32 C94 50 80 66 50 88 Z" ${st('#ff5d73')}/>` + shine(30, 32, 7) + face(50, 50, 1),
   moon: () => `<path d="M64 8 A42 42 0 1 0 92 70 A34 34 0 1 1 64 8 Z" ${st('#ffe08a')}/>` + `<circle cx="30" cy="40" r="3" fill="#efc96a"/><circle cx="40" cy="78" r="4" fill="#efc96a"/>` + face(36, 58, .9, { sleepy: true }),
@@ -82,46 +41,31 @@ const D = {
     for (let i = 0; i < 6; i++) s += `<g transform="rotate(${i * 60} 50 50)"><path d="M50 50 V8 M50 22 L40 12 M50 22 L60 12 M50 34 L42 27 M50 34 L58 27" fill="none" stroke="#bfe3ff" stroke-width="5" stroke-linecap="round"/></g>`;
     return s + `<circle cx="50" cy="50" r="17" ${st('#e8f6ff')}/>` + face(50, 49, .75);
   },
-  tree: () => `<rect x="43" y="80" width="14" height="14" rx="2" ${st('#9a5b34')}/>`
-    + `<path d="M50 8 L84 52 Q74 54 70 52 L90 82 Q50 90 10 82 L30 52 Q26 54 16 52 Z" ${st('#2f9e5b')}/>`
-    + `<path d="M24 80 Q50 86 76 80" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>`
-    + `<circle cx="28" cy="74" r="4.5" ${st('#ff5d73', 'stroke-width="2"')}/><circle cx="74" cy="72" r="4.5" ${st('#ffd23f', 'stroke-width="2"')}/><circle cx="66" cy="44" r="4" ${st('#5aa6ff', 'stroke-width="2"')}/><circle cx="34" cy="46" r="4" ${st('#ffd23f', 'stroke-width="2"')}/>`
-    + roundStar(50, 10, 11, '#ffd23f') + face(50, 62, .95),
-  gift: (c = '#ff5d73', r = '#ffd23f') => `<rect x="12" y="36" width="76" height="56" rx="8" ${st(c)}/><rect x="8" y="26" width="84" height="18" rx="6" ${st(c)}/>`
-    + `<rect x="44" y="26" width="12" height="66" ${st(r)}/>`
-    + `<path d="M50 26 C36 4 18 14 30 24 Q38 28 50 26 Z" ${st(r)}/><path d="M50 26 C64 4 82 14 70 24 Q62 28 50 26 Z" ${st(r)}/>`
-    + face(30, 64, .85) + `<path d="M64 60 l4 4 l4 -4 M64 70 l4 4 l4 -4" fill="none" stroke="#fff" stroke-width="2.5" opacity=".6" stroke-linecap="round"/>`,
-  // a present that was won: shiny paper, a big bow, a gift tag and sparkles
-  prize: (c = '#ff5d73', r = '#ffd23f', dark = '#c8323f') => `<rect x="14" y="40" width="72" height="52" rx="9" ${st(c)}/>`
-    + `<path d="M14 72 H86 V83 Q86 92 77 92 H23 Q14 92 14 83 Z" fill="${dark}" opacity=".35"/>`
-    + `<rect x="9" y="29" width="82" height="18" rx="7" ${st(c)}/>`
-    + `<path d="M18 33 Q30 31 40 33" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/><path d="M20 48 V64" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>`
-    + `<rect x="43" y="29" width="14" height="63" ${st(r)}/><rect x="9" y="56" width="82" height="9" fill="${r}" stroke="${INK}" stroke-width="2.4" opacity=".95"/>`
-    + `<path d="M50 30 C30 2 10 14 24 25 Q34 32 50 30 Z" ${st(r)}/><path d="M50 30 C70 2 90 14 76 25 Q66 32 50 30 Z" ${st(r)}/>`
-    + `<path d="M50 30 C36 14 26 18 30 23 Q38 28 50 30 Z M50 30 C64 14 74 18 70 23 Q62 28 50 30 Z" fill="#fff" opacity=".35"/>`
-    + `<circle cx="50" cy="29" r="7" ${st(r)}/>`
+  tree: () => treeIn100({ lit: true, top: 'none', glow: false }),
+  // the same tree with nothing on it: forests, hills, the woods in the games
+  pine: () => treeIn100({ lit: false, deco: false, top: 'none', glow: false }),
+  gift: (c = GIFT_COLORS[0]) => gift(c),
+  prize: (c = GIFT_COLORS[0]) => gift(c)
     + `<path d="M8 12 Q9 18 15 19 Q9 20 8 26 Q7 20 1 19 Q7 18 8 12 Z" fill="#fff6c8" stroke="${INK}" stroke-width="1.6"/>`
-    + `<path d="M90 2 Q91.5 9 98 10 Q91.5 11 90 18 Q88.5 11 82 10 Q88.5 9 90 2 Z" fill="#fff6c8" stroke="${INK}" stroke-width="1.6"/>`
-    + face(30, 80, .75),
-  prize0: () => D.prize('#ff5d73', '#ffd23f', '#c8323f'),
-  prize1: () => D.prize('#5aa6ff', '#ff8fb1', '#2f6fd0'),
-  prize2: () => D.prize('#3cb371', '#ff5d73', '#1f7a4a'),
-  prize3: () => D.prize('#b07bff', '#ffd23f', '#6f45c8'),
-  prize4: () => D.prize('#ffc93c', '#e8473f', '#c88a10'),
-  prize5: () => D.prize('#ff8fb1', '#5aa6ff', '#d0507a'),
-  // the gold present: everyone who played a round together won it
-  prizeGold: () => `<circle cx="50" cy="56" r="46" fill="#ffe27a" opacity=".28"/>` + D.prize('#ffcf3a', '#fff3c4', '#b8860b')
+    + `<path d="M90 2 Q91.5 9 98 10 Q91.5 11 90 18 Q88.5 11 82 10 Q88.5 9 90 2 Z" fill="#fff6c8" stroke="${INK}" stroke-width="1.6"/>`,
+  prize0: () => D.prize(GIFT_COLORS[0]),
+  prize1: () => D.prize(GIFT_COLORS[1]),
+  prize2: () => D.prize(GIFT_COLORS[2]),
+  prize3: () => D.prize(GIFT_COLORS[3]),
+  prize4: () => D.prize(GIFT_COLORS[4]),
+  prize5: () => D.prize(GIFT_COLORS[5]),
+  prizeGold: () => `<circle cx="50" cy="56" r="46" fill="#ffe27a" opacity=".28"/>` + D.prize(GIFT_GOLD)
     + `<path d="M78 40 Q79 45 84 46 Q79 47 78 52 Q77 47 72 46 Q77 45 78 40 Z M24 54 Q25 58 29 59 Q25 60 24 64 Q23 60 19 59 Q23 58 24 54 Z" fill="#fff" stroke="${INK}" stroke-width="1.4"/>`,
-  elfHat: () => `<path d="M14 80 Q40 6 82 10 Q70 30 74 80 Z" ${st('#3aa35b')}/><circle cx="84" cy="10" r="8" ${st('#fff')}/><rect x="6" y="74" width="80" height="16" rx="8" ${st('#e8473f')}/><circle cx="28" cy="82" r="2.6" fill="#ffd84d"/><circle cx="46" cy="82" r="2.6" fill="#ffd84d"/><circle cx="64" cy="82" r="2.6" fill="#ffd84d"/>`,
-  giftPurple: () => D.gift('#b07bff', '#ffd23f'),
+  elfHat: () => `<g transform="translate(50 60) scale(1.5) translate(-50 -14)">${hatMarkup('elf')}</g>`,
+  giftPurple: () => gift(GIFT_COLORS[3]),
   sunHat: () => `<ellipse cx="50" cy="68" rx="46" ry="14" ${st('#ffd98a')}/><path d="M26 66 Q26 30 50 30 Q74 30 74 66 Z" ${st('#ffd98a')}/><path d="M26 58 Q50 66 74 58 V66 Q50 72 26 66 Z" ${st('#ff8fb1')}/><circle cx="70" cy="58" r="7" ${st('#ff5d73')}/>`,
   cap: () => `<path d="M20 66 Q18 26 52 24 Q82 26 80 62 Z" ${st('#5aa6ff')}/><path d="M66 62 Q92 60 98 70 Q86 76 64 72 Z" ${st('#3b7fd8')}/><circle cx="50" cy="24" r="5" ${st('#ffd23f')}/><path d="M50 26 V64" ${line(2.4)}/>`,
   gradCap: () => `<path d="M30 52 V70 Q50 80 70 70 V52" ${st('#3b3a5a')}/><path d="M6 44 L50 26 L94 44 L50 62 Z" ${st('#3b3a5a')}/><path d="M50 44 L82 52 V74" ${line(2.6)} stroke="#ffd23f"/><circle cx="82" cy="78" r="5" ${st('#ffd23f')}/>`,
   nose: () => `<path d="M8 50 Q10 40 22 40 L94 48 Q96 52 92 54 L22 62 Q10 62 8 50 Z" ${st('#ff8a3d')}/><path d="M34 44 v4 M54 46 v4 M70 48 v3" ${line(2.2)}/>`,
   faceHappy: () => face(50, 46, 2.6, { mouth: 'open' }),
   faceSleepy: () => face(50, 46, 2.6, { sleepy: true, mouth: 'none', blush: false }) + `<path d="M44 66 q6 3 12 0" ${line(4)}/>`,
-  giftBlue: () => D.gift('#5aa6ff', '#ff8fb1'),
-  giftGreen: () => D.gift('#3cb371', '#ff5d73'),
+  giftBlue: () => gift(GIFT_COLORS[1]),
+  giftGreen: () => gift(GIFT_COLORS[2]),
   bell: () => `<path d="M50 10 C28 10 24 34 24 50 C24 62 16 70 12 76 H88 C84 70 76 62 76 50 C76 34 72 10 50 10 Z" ${st('#ffc93c')}/>`
     + `<path d="M12 76 Q50 84 88 76" ${line()}/><circle cx="50" cy="86" r="8" ${st('#ff8a3d')}/><circle cx="50" cy="8" r="5" ${st('#ff5d73')}/>`
     + shine(34, 30, 6) + face(50, 50, 1),
@@ -130,11 +74,7 @@ const D = {
   house: () => `<rect x="20" y="44" width="60" height="48" rx="4" ${st('#e9a46a')}/><path d="M10 48 L50 12 L90 48" ${st('#c8423c')}/>`
     + `<path d="M10 48 Q14 40 24 40 L50 18 L76 40 Q86 40 90 48 Q80 54 70 48 Q60 56 50 48 Q40 56 30 48 Q20 54 10 48 Z" ${st('#fff')}/>`
     + `<rect x="42" y="66" width="16" height="26" rx="8" ${st('#8a4a2f')}/><rect x="26" y="56" width="12" height="12" rx="2" ${st('#ffd27a')}/><rect x="62" y="56" width="12" height="12" rx="2" ${st('#ffd27a')}/>`,
-  santa: () => `<path d="M22 44 Q30 10 62 12 Q86 16 88 40" ${st('#e8473f')}/><circle cx="88" cy="42" r="8" ${st('#fff')}/>`
-    + `<circle cx="50" cy="54" r="26" ${st('#f8cfae')}/>`
-    + `<path d="M22 58 Q24 94 50 94 Q76 94 78 58 Q70 70 60 66 Q50 74 40 66 Q30 70 22 58 Z" ${st('#fff')}/>`
-    + `<rect x="16" y="36" width="64" height="14" rx="7" ${st('#fff')}/>`
-    + face(50, 56, .9) + `<ellipse cx="50" cy="63" rx="5" ry="4" ${st('#ff9b8a', 'stroke-width="2"')}/>`,
+  santa: () => character('🧑1742030', 'santa', { k: 1.16, cy: 42 }),
   teddy: () => `<circle cx="24" cy="24" r="13" ${st('#c98a55')}/><circle cx="76" cy="24" r="13" ${st('#c98a55')}/><circle cx="24" cy="24" r="6" fill="#f2c9a0"/><circle cx="76" cy="24" r="6" fill="#f2c9a0"/>`
     + `<circle cx="50" cy="54" r="38" ${st('#c98a55')}/><ellipse cx="50" cy="68" rx="16" ry="12" ${st('#f2c9a0')}/><ellipse cx="50" cy="62" rx="5" ry="3.6" fill="${INK}"/>`
     + face(50, 48, 1.1, { mouth: 'none' }) + `<path d="M45 70 q5 4 10 0" ${line(2.4)}/>`,
@@ -186,8 +126,7 @@ const D = {
   topHat: () => `<rect x="26" y="14" width="48" height="58" rx="6" ${st('#3b3a5a')}/><rect x="8" y="68" width="84" height="14" rx="7" ${st('#3b3a5a')}/><rect x="26" y="52" width="48" height="10" fill="#e8473f" stroke="${INK}" stroke-width="2.4"/>`,
   bird: () => `<path d="M16 54 Q16 20 50 20 Q80 20 82 50 Q84 82 48 84 Q22 84 16 54 Z" ${st('#e8473f')}/><path d="M40 62 Q50 50 70 56 Q64 74 44 72 Z" ${st('#c8323f')}/>`
     + `<path d="M80 40 L96 46 L80 52 Z" ${st('#ffb43c')}/><path d="M30 22 Q30 6 40 10 Q38 16 40 22" ${st('#e8473f')}/><path d="M24 62 Q36 74 50 70" fill="#fff4dc" opacity=".8"/>` + face(58, 40, .75, { mouth: 'none' }),
-  cat: () => `<path d="M18 40 L20 10 L40 26 H60 L80 10 L82 40" ${st('#ffb066')}/><ellipse cx="50" cy="56" rx="36" ry="32" ${st('#ffb066')}/>`
-    + `<path d="M14 58 H30 M14 66 H30 M70 58 H86 M70 66 H86" ${line(2)}/>` + face(50, 54, .95, { sleepy: true }),
+  cat: () => character('🐱'),
   mug: () => `<path d="M76 40 Q96 40 94 58 Q92 74 74 72" fill="none" stroke="${INK}" stroke-width="${9 + SW}" stroke-linecap="round"/><path d="M76 40 Q96 40 94 58 Q92 74 74 72" fill="none" stroke="#e8473f" stroke-width="9" stroke-linecap="round"/>`
     + `<path d="M14 30 H80 L76 84 Q74 94 64 94 H30 Q20 94 18 84 Z" ${st('#e8473f')}/><ellipse cx="47" cy="30" rx="33" ry="8" ${st('#7a4a2f')}/>`
     + `<circle cx="40" cy="26" r="6" ${st('#fff')}/><circle cx="54" cy="27" r="5" ${st('#ffd0e0')}/>` + face(47, 60, 1),
@@ -195,18 +134,9 @@ const D = {
   fish: (c = '#5aa6ff') => `<path d="M70 50 L94 30 V70 Z" ${st(c)}/><ellipse cx="44" cy="50" rx="36" ry="26" ${st(c)}/><path d="M40 26 Q50 14 62 28" ${st(c)}/>`
     + `<path d="M48 40 Q56 50 48 60" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/>` + face(28, 48, .7),
   fishOrange: () => D.fish('#ff9b3d'),
-  penguin: () => `<ellipse cx="50" cy="56" rx="34" ry="38" ${st('#3b3a5a')}/><ellipse cx="50" cy="62" rx="24" ry="30" ${st('#fff')}/>`
-    + `<path d="M16 50 Q6 66 16 76 M84 50 Q94 66 84 76" ${st('#3b3a5a')}/><path d="M34 94 h12 M54 94 h12" ${line(7)} stroke="#ff9b3d"/>`
-    + face(50, 40, .9, { mouth: 'none' }) + `<path d="M44 46 L56 46 L50 54 Z" ${st('#ff9b3d', 'stroke-width="2"')}/>`,
-  reindeer: () => `<path d="M30 30 Q16 14 22 4 M24 18 Q14 16 10 8 M70 30 Q84 14 78 4 M76 18 Q86 16 90 8" ${line(8)}/><path d="M30 30 Q16 14 22 4 M24 18 Q14 16 10 8 M70 30 Q84 14 78 4 M76 18 Q86 16 90 8" fill="none" stroke="#a8743f" stroke-width="5" stroke-linecap="round"/>`
-    + `<ellipse cx="18" cy="42" rx="12" ry="7" transform="rotate(-25 18 42)" ${st('#b5743f')}/><ellipse cx="82" cy="42" rx="12" ry="7" transform="rotate(25 82 42)" ${st('#b5743f')}/>`
-    + `<path d="M50 24 C74 24 80 42 78 58 C76 80 64 94 50 94 C36 94 24 80 22 58 C20 42 26 24 50 24 Z" ${st('#b5743f')}/>`
-    + `<ellipse cx="50" cy="74" rx="18" ry="14" ${st('#f2d2a8')}/><circle cx="50" cy="66" r="7" ${st('#e8323f')}/>` + shine(48, 64, 2)
-    + face(50, 48, .9, { mouth: 'none' }) + `<path d="M45 80 q5 4 10 0" ${line(2.4)}/>`,
-  snowman: () => `<circle cx="50" cy="70" r="28" ${st('#fff')}/><circle cx="50" cy="32" r="24" ${st('#fff')}/>`
-    + `<path d="M26 48 Q50 60 74 48 L76 58 Q50 70 24 58 Z" ${st('#e8473f')}/><path d="M66 56 L74 80 L62 78 Z" ${st('#e8473f')}/>`
-    + `<circle cx="50" cy="74" r="3.4" fill="${INK}"/><circle cx="50" cy="86" r="3.4" fill="${INK}"/>`
-    + face(50, 28, 1, { mouth: 'none' }) + `<path d="M50 34 L66 38 L50 41 Z" ${st('#ff8a3d', 'stroke-width="2"')}/><path d="M42 44 q8 4 16 0" ${line(2.4)}/>`,
+  penguin: () => character('🐧'),
+  reindeer: () => character('🦌', 'none', { k: 1.22, cy: 40 }),
+  snowman: () => character('⛄', 'top', { k: 1.22, cy: 40 }),
   ornament: (c = '#ff5d73') => `<rect x="42" y="6" width="16" height="12" rx="3" ${st('#ffd23f')}/><circle cx="50" cy="56" r="38" ${st(c)}/>`
     + `<path d="M14 50 Q50 62 86 50" fill="none" stroke="#fff" stroke-width="5" opacity=".6"/>` + shine(34, 36, 8) + face(50, 62, 1),
   bulb: () => `<rect x="38" y="70" width="24" height="20" rx="4" ${st('#c9d2e8')}/><path d="M50 8 C76 8 84 34 72 52 C66 60 64 66 62 70 H38 C36 66 34 60 28 52 C16 34 24 8 50 8 Z" ${st('#ffd23f')}/>` + shine(38, 26, 6) + face(50, 40, 1),
@@ -214,7 +144,7 @@ const D = {
     + `<path d="M16 56 H84 M18 72 H82" ${line(2.4)}/>` + face(50, 64, .9),
   lantern: () => `<path d="M40 6 H60" ${line(4)}/><path d="M50 6 V14" ${line(3)}/><path d="M30 20 Q50 12 70 20 L76 76 Q50 84 24 76 Z" ${st('#e8473f')}/><path d="M38 22 V78 M62 22 V78" ${line(2.4)}/><rect x="36" y="82" width="28" height="10" rx="3" ${st('#ffd23f')}/>` + face(50, 50, .85),
   globe: () => `<rect x="18" y="80" width="64" height="16" rx="6" ${st('#a0603a')}/><circle cx="50" cy="46" r="40" ${st('#cfe9ff', 'fill-opacity=".9"')}/>`
-    + `<path d="M14 60 Q50 72 86 60 Q84 74 50 86 Q16 74 14 60 Z" fill="#fff"/><path d="M42 60 L50 44 L58 60 Z" ${st('#3cb371')}/>` + shine(32, 26, 8)
+    + `<path d="M14 60 Q50 72 86 60 Q84 74 50 86 Q16 74 14 60 Z" fill="#fff"/><svg x="38" y="36" width="24" height="28" viewBox="0 0 220 272">${tree({ top: 'none', glow: false })}</svg>` + shine(32, 26, 8)
     + `<g fill="#fff"><circle cx="30" cy="40" r="2"/><circle cx="64" cy="30" r="2"/><circle cx="70" cy="50" r="2"/><circle cx="44" cy="22" r="2"/></g>`,
   telescope: () => `<path d="M20 92 L46 56 L72 92" ${line(5)}/><path d="M14 54 L74 20 L84 36 L24 70 Z" ${st('#5aa6ff')}/><rect x="72" y="14" width="16" height="26" rx="4" transform="rotate(-30 80 27)" ${st('#ffd23f')}/>`,
   rocket: () => `<path d="M50 4 C70 20 72 50 64 72 H36 C28 50 30 20 50 4 Z" ${st('#fff')}/><path d="M36 54 L18 76 L36 72 M64 54 L82 76 L64 72" ${st('#e8473f')}/>`
@@ -246,19 +176,23 @@ const D = {
   eyes: () => `<ellipse cx="32" cy="50" rx="20" ry="26" ${st('#fff')}/><ellipse cx="68" cy="50" rx="20" ry="26" ${st('#fff')}/><circle cx="36" cy="54" r="10" fill="${INK}"/><circle cx="72" cy="54" r="10" fill="${INK}"/><circle cx="39" cy="50" r="3.4" fill="#fff"/><circle cx="75" cy="50" r="3.4" fill="#fff"/>`,
   village: () => D.house(),
   elf: () => elf(),
-  elf1: () => elf('#fde0c5', '#e0b04a'), elf2: () => elf('#f6c9a0', '#7a4a2a'), elf3: () => elf('#d9a274', '#3a2a2a'),
-  elf4: () => elf('#a8693f', '#2a1a1a'), elf5: () => elf('#6e432a', '#1a1010'),
+  // Filip's cousins: the same elf with other skin and hair
+  elf1: () => elf('🧝0130000'), elf2: () => elf('🧝2122200'), elf3: () => elf('🧝3201100'),
+  elf4: () => elf('🧝4002000'), elf5: () => elf('🧝5331200'),
+  fox: () => character('🦊'),
+  bunny: () => character('🐰', 'none', { k: 1.2, cy: 40 }),
+  owl: () => character('🦉'),
   redBall: () => D.ornament('#ff5d73'),
 };
 
 // emoji -> drawing. Anything not listed keeps its emoji.
 const EMOJI = {
   '⭐': 'star', '🌟': 'star', '★': 'star', '🌠': 'shootingStar', '✨': 'sparkles', '❤️': 'heart', '♥': 'heart', '💖': 'heart',
-  '🌙': 'moon', '❄️': 'snowflake', '❄': 'snowflake', '🎄': 'tree', '🌲': 'tree', '🎁': 'gift', '🔔': 'bell', '🎵': 'note', '🎶': 'note',
+  '🌙': 'moon', '❄️': 'snowflake', '❄': 'snowflake', '🎄': 'tree', '🌲': 'pine', '🎁': 'gift', '🔔': 'bell', '🎵': 'note', '🎶': 'note',
   '🏠': 'house', '🏡': 'house', '🏘️': 'house', '🎅': 'santa', '🧸': 'teddy', '🍪': 'cookie', '🍬': 'candy', '🍭': 'lollipop', '🍒': 'cherry',
   '🍓': 'strawberry', '🍎': 'apple', '🥕': 'carrot', '🧦': 'sock', '🕯️': 'candle', '🎀': 'bow', '🎈': 'balloon', '⛸️': 'skate',
   '🥁': 'drum', '🛷': 'sleigh', '🧤': 'mitten', '🚂': 'train', '🦆': 'duck', '🪀': 'yoyo', '👑': 'crown', '🎩': 'topHat', '👒': 'sunHat', '🧢': 'cap', '🎓': 'gradCap', '🐦': 'bird',
-  '🐈': 'cat', '☕': 'mug', '☁️': 'cloud', '🐟': 'fish', '🐠': 'fishOrange', '🐧': 'penguin', '🦌': 'reindeer', '⛄': 'snowman', '☃️': 'snowman',
+  '🐈': 'cat', '☕': 'mug', '☁️': 'cloud', '🐟': 'fish', '🐠': 'fishOrange', '🐧': 'penguin', '🦌': 'reindeer', '🦊': 'fox', '🐰': 'bunny', '🦉': 'owl', '⛄': 'snowman', '☃️': 'snowman',
   '🔴': 'redBall', '💡': 'bulb', '🧺': 'basket', '🏮': 'lantern', '🔮': 'globe', '🔭': 'telescope', '🚀': 'rocket', '🚗': 'car',
   '🤖': 'robot', '🐴': 'horse', '🪁': 'kite', '🪆': 'doll', '🧩': 'puzzle', '🎲': 'dice', '🎺': 'trumpet', '🔑': 'key', '⚙️': 'gear',
   '🔨': 'hammer', '🧵': 'thread', '🪅': 'pinata', '🌌': 'aurora', '👀': 'eyes', '🧝': 'elf',
@@ -276,7 +210,13 @@ export function artFor(emoji) {
   return null;
 }
 
+// gift0..gift7: the present in every wrapping (the pile under the tree)
+GIFT_COLORS.forEach((c, i) => { D['gift' + i] = () => gift(c); });
+
 export const ART_NAMES = Object.keys(D);
+
+/** a drawing's markup in its 100x100 box, to draw into a bigger picture (colour arguments as the drawing takes them) */
+export const drawing = (name, ...args) => (D[name] ? D[name](...args) : '');
 
 /** more drawings (icons.js adds the buttons, signs and little faces) */
 export function registerArt(drawings, emoji) {

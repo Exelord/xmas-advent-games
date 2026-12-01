@@ -12,6 +12,7 @@
 // `color` is the player's colour: the badge behind them and their scarf.
 
 import { bringToLife } from './life.js';
+import { starAt } from './shapes.js';
 
 const OUT = '#4a2c2a';      // soft brown outline
 const INK = '#2b1a17';      // eyes
@@ -377,19 +378,24 @@ function hatSvg(hat, t, color) {
     case 'bow': return `<g transform="translate(64 ${t + 2}) rotate(15)"><path d="M0 0 L-14 -9 L-14 9 Z M0 0 L14 -9 L14 9 Z" fill="#e63946" ${o}/><circle r="4.4" fill="#ff5a6e" ${o} stroke-width="1.6"/></g>`;
     case 'holly': return `<g transform="translate(36 ${t + 4}) rotate(-15)"><path d="M0 0 C-6 -4 -14 -2 -18 2 C-14 3 -12 6 -14 9 C-8 6 -4 6 0 0Z" fill="#2fa34f" ${o} stroke-width="1.6"/>` +
       `<path d="M0 0 C6 -4 14 -2 18 2 C14 3 12 6 14 9 C8 6 4 6 0 0Z" fill="#228a40" ${o} stroke-width="1.6"/><g fill="#e63946" ${o} stroke-width="1.2"><circle cx="-2" cy="-3" r="3"/><circle cx="3" cy="-4" r="3"/><circle cx="0.5" cy="1" r="3"/></g></g>`;
+    // the same star as everywhere else (shapes.js), on a little gold headband
     case 'star': return `<path d="M24 ${t + 14} C26 ${t - 2} 74 ${t - 2} 76 ${t + 14}" fill="none" stroke="#e8a317" stroke-width="3.4" stroke-linecap="round"/>` +
-      `<line x1="50" y1="${t + 2}" x2="50" y2="${t - 10}" stroke="#e8a317" stroke-width="2"/><circle cx="50" cy="${t - 16}" r="12" fill="#ffd84d" opacity=".35"/>` +
-      `<path d="M50 ${t - 25} L53 ${t - 18} L60 ${t - 17} L55 ${t - 12} L56.5 ${t - 5} L50 ${t - 9} L43.5 ${t - 5} L45 ${t - 12} L40 ${t - 17} L47 ${t - 18}Z" fill="#ffd84d" ${o} stroke-width="1.6"/>`;
+      `<line x1="50" y1="${t + 2}" x2="50" y2="${t - 8}" stroke="#e8a317" stroke-width="2"/><circle cx="50" cy="${t - 16}" r="12" fill="#ffd84d" opacity=".35"/>` +
+      starAt(50, t - 15, 24);
     default: return '';
   }
 }
+
+/** a hat on its own (the elf hat in the games is Filip's hat), top of the head at y = 14 */
+export function hatMarkup(hat, color = '#e63946') { return hatSvg(hatId(hat), 14, color); }
 
 // ------------------------------------------------------------------ render
 
 let uidSeq = 0;
 
 /** The SVG markup of a character (a 100x100 badge; hats may poke out the top). */
-export function avatarSvg(ch, { blink = true } = {}) {
+export function avatarSvg(ch, { blink = true, bare = false } = {}) {
+  if (bare) blink = false;
   const look = parseFace(ch.face);
   const k = KIND[look.kind] || KIND['🧑'];
   const color = /^#[0-9a-f]{6}$/i.test(ch.color || '') ? ch.color : '#e63946';
@@ -403,17 +409,17 @@ export function avatarSvg(ch, { blink = true } = {}) {
   const top = k.top ?? 25;
 
   let s = '';
-  // badge
-  s += `<defs><radialGradient id="bg${uid}" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="${tint(color, 0.5)}"/><stop offset="1" stop-color="${color}"/></radialGradient>` +
+  // badge (a bare character, the drawing art.js uses everywhere else, has no badge and no jumper)
+  if (!bare) s += `<defs><radialGradient id="bg${uid}" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="${tint(color, 0.5)}"/><stop offset="1" stop-color="${color}"/></radialGradient>` +
     `<clipPath id="cl${uid}"><circle cx="50" cy="50" r="50"/></clipPath></defs>`;
-  s += `<circle cx="50" cy="50" r="50" fill="url(#bg${uid})"/>`;
-  s += `<g fill="#fff" opacity=".35"><circle cx="16" cy="30" r="1.6"/><circle cx="86" cy="22" r="1.3"/><circle cx="82" cy="62" r="1.6"/><circle cx="12" cy="64" r="1.2"/><circle cx="26" cy="12" r="1"/></g>`;
+  if (!bare) s += `<circle cx="50" cy="50" r="50" fill="url(#bg${uid})"/>`;
+  if (!bare) s += `<g fill="#fff" opacity=".35"><circle cx="16" cy="30" r="1.6"/><circle cx="86" cy="22" r="1.3"/><circle cx="82" cy="62" r="1.6"/><circle cx="12" cy="64" r="1.2"/><circle cx="26" cy="12" r="1"/></g>`;
 
   // body (clipped to the badge)
   // the character moves inside its round frame (life.js), the frame itself stays still:
   // av-char-b is the body (clipped by the frame), av-char the head and mittens
   const still = 'style="transform-origin:50px 100px"';
-  s += `<g clip-path="url(#cl${uid})"><g class="av-char-b" ${still}>${k.person ? hairBack(look.hair, hairC) : ''}${body(look.scarf, color, uid)}</g></g>`;
+  if (!bare) s += `<g clip-path="url(#cl${uid})"><g class="av-char-b" ${still}>${k.person ? hairBack(look.hair, hairC) : ''}${body(look.scarf, color, uid)}</g></g>`;
   s += `<g class="av-char" ${still}>`;
 
   // head (a little big, for a cosy chibi look)
@@ -468,6 +474,7 @@ export function avatarSvg(ch, { blink = true } = {}) {
     `<rect x="-7" y="-15" width="14" height="19" rx="7" fill="#f5ead6" ${o} stroke-width="1.8"/><path d="M-3 -9 l3 -3 l3 3" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>` +
     `<rect x="-7.5" y="2" width="15" height="6" rx="3" fill="${color}" ${o} stroke-width="1.6"/></g></g>`).join('');
   s += `</g>`;
+  if (bare) return s;
   return `<svg class="av-svg" data-kind="${look.kind}" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${s}</svg>`;
 }
 
