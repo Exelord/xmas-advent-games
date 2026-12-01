@@ -24,6 +24,7 @@ let statusDirty = false;      // score/goal changes not sent because nobody else
 let lastScoreSent = 0;
 let jarPending = { day: null, n: 0 };
 let jarTimer = null;
+let goAt = {};                // { [day]: Date.now() when the lobby's round starts together }
 
 function loadFam() {
   let f = {};
@@ -312,14 +313,15 @@ function othersOnline() {
   return online.some(o => o.id !== me);
 }
 
-/** extra: { goal, t, watch } (goal steps so far, seconds into the round, who I'm watching)
+/** extra: { goal, t, watch, ready } (goal steps so far, seconds into the round, who I'm watching,
+ *  ready in a game lobby)
  *  A change of state, door or goal step goes out at once. Score-only updates
  *  go out at most once a second, and not at all while nobody else is online
  *  to see them (they are sent as soon as someone arrives). */
 export function setStatus(state, day = null, score = 0, extra = {}) {
-  const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null };
+  const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null, ready: !!extra.ready };
   if (Object.keys(next).every(k => myStatus[k] === next[k])) return;
-  const big = ['state', 'day', 'goal', 'watch'].some(k => myStatus[k] !== next[k]);
+  const big = ['state', 'day', 'goal', 'watch', 'ready'].some(k => myStatus[k] !== next[k]);
   myStatus = next;
   const now = Date.now();
   if (!big && (!othersOnline() || now - lastScoreSent < 1000)) { statusDirty = true; return; }
@@ -367,6 +369,17 @@ export function jarOf(day) {
   return fam.code && ws && ws.readyState === 1 ? (jars[day] || 0) : null;
 }
 
+/** Everyone online waiting in the lobby of door `day` (me included). */
+export function lobbyOf(day) {
+  return online.filter(o => o.state === 'lobby' && o.day === day);
+}
+
+/** When the lobby of door `day` starts its round together (a Date.now() time),
+ *  or null while not everyone there is ready. */
+export function lobbyGo(day) {
+  return goAt[day] ?? null;
+}
+
 /** Who is watching `id` play right now. */
 export function watchersOf(id) {
   return online.filter(o => o.state === 'watching' && o.watch === id).map(o => o.id);
@@ -389,6 +402,13 @@ export function connect() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'presence') {
       online = msg.online;
+      // the room says how long until each ready lobby starts; keep the first
+      // time we heard it, so later presence updates don't make it jump
+      const go = msg.go || {};
+      const now = Date.now();
+      const next = {};
+      for (const [d, ms] of Object.entries(go)) next[d] = goAt[d] ?? now + Number(ms || 0);
+      goAt = next;
       if (statusDirty && othersOnline()) sendStatus();   // someone arrived: show them my round
       if (online.some(o => !member(o.id))) refresh();
       emit('presence', online);
@@ -410,6 +430,7 @@ export function connect() {
   ws.onclose = () => {
     emit('connection', false);
     online = [];
+    goAt = {};
     emit('presence', online);
     if (!fam.code) return;
     wsRetry = Math.min(wsRetry + 1, 6);
@@ -429,6 +450,7 @@ function hangUp() {
   ws = null;
   wsRetry = 0;
   online = [];
+  goAt = {};
   emit('connection', false);
   emit('presence', online);
 }

@@ -19,6 +19,7 @@ import { artFor, artURL } from './art.js';
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
 import { watchPlayer } from './watch.js';
+import { openLobby } from './lobby.js';
 import { todayTree, familyCard, faceTree, giftGrid, NUDGE } from './today.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
@@ -30,7 +31,7 @@ const DOOR_ORDER = Array.from({ length: DAYS }, (_, i) => i + 1);
 const SOUND_ICONS = ['🔇', '🔈', '🔊'];
 const CHEER_EMOJI = ['👏', '❤️', '🎉', '🤗', '⭐', '😘'];
 
-let view = 'calendar'; // calendar | game | watch
+let view = 'calendar'; // calendar | lobby | game | watch
 let crowd = null;      // crowd of the running game
 let gameFamily = null; // api.family of the running game
 let topTotal = null;
@@ -682,7 +683,7 @@ function door(day, today) {
   }
   const meId = store.player()?.id;
   // someone is playing this door right now
-  if (net.onlineList().some(o => o.state === 'playing' && o.day === day && o.id !== meId)) el.classList.add('live');
+  if (net.onlineList().some(o => (o.state === 'playing' || o.state === 'lobby') && o.day === day && o.id !== meId)) el.classList.add('live');
 
   el.addEventListener('click', () => {
     unlock();
@@ -696,7 +697,7 @@ function door(day, today) {
     sfx.tap();
     // a won present: tap it to unwrap it again and see what was inside
     if (rec.done) openKeepsake(day);
-    else playDay(day);
+    else enterLobby(day);
   });
   return el;
 }
@@ -742,7 +743,7 @@ function openKeepsake(day) {
   const card = h('div', { class: 'card keepsake' },
     box, words,
     h('div', { class: 'btn-row' },
-      h('button', { class: 'big-btn blue emoji', 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); playDay(day); } }, '🔁'),
+      h('button', { class: 'big-btn blue emoji', 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); enterLobby(day); } }, '🔁'),
       h('button', { class: 'big-btn emoji', 'aria-label': t('done'), onclick: () => { close(); sfx.tap(); } }, '👍')));
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } }, card);
   document.body.append(overlay);
@@ -1069,7 +1070,25 @@ function inviteCard(code, fresh = false) {
 
 // ---------------------------------------------------------------- game
 
-function playDay(day) {
+/** The lobby in front of a door's game (lobby.js): see who is here, wait for
+ *  the family and start together, or play alone right away. */
+function enterLobby(day) {
+  const game = gameFor(day);
+  if (!game) return;
+  view = 'lobby';
+  closeOverlays();
+  document.querySelector('.devbar')?.remove();
+  stopMusic();
+  if (game.music && level() >= 2) startMusic(game.music, { quiet: true });
+  openLobby(day, app, {
+    game,
+    title: gameTitle(day, game),
+    onPlay: together => playDay(day, { autostart: together ? true : 'count' }),
+    onHome: () => renderCalendar(),
+  });
+}
+
+function playDay(day, { autostart = false } = {}) {
   const game = gameFor(day);
   view = 'game';
   stopMusic();
@@ -1107,6 +1126,7 @@ function playDay(day) {
   let handle = null;
   handle = runGame(game, screen, {
     family: fam2,
+    autostart,
     title: gameTitle(day, game),
     footer: crowd.el,
     badge: h('div', { class: 'game-me' }, avatar(store.player(), 50)),
@@ -1173,7 +1193,7 @@ function showResult(day, game, points, done) {
       note,
       famRow.childElementCount ? famRow : null,
       h('div', { class: 'btn-row' },
-        h('button', { class: 'big-btn blue emoji' + (done ? '' : ' pulse'), 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); playDay(day); } }, '🔁'),
+        h('button', { class: 'big-btn blue emoji' + (done ? '' : ' pulse'), 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); enterLobby(day); } }, '🔁'),
         finale
           ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
           : h('button', { class: 'big-btn emoji' + (done ? ' pulse' : ''), 'aria-label': t('home'), onclick: () => { close(); sfx.tap(); renderCalendar(); } }, '🏠'),
@@ -1307,6 +1327,13 @@ net.on('presence', list => {
   }
   wasPlaying.clear();
   for (const o of list) if (o.state === 'playing' && o.day) wasPlaying.add(o.id);
+  // someone is waiting in a door's lobby: offer to join them
+  for (const o of list) {
+    const inLobby = o.state === 'lobby' && o.day;
+    if (inLobby && !wasInLobby.has(o.id) && o.id !== me && view === 'calendar') lobbyToast(o);
+  }
+  wasInLobby.clear();
+  for (const o of list) if (o.state === 'lobby' && o.day) wasInLobby.add(o.id);
   // presence comes often while someone plays (score, goal, seconds): redraw the
   // whole calendar only when who is online / what they play changes, otherwise
   // just the small family strip
@@ -1317,6 +1344,15 @@ net.on('presence', list => {
   if (strip) strip.replaceWith(familyStrip());
 });
 let presenceSig = '';
+const wasInLobby = new Set();
+
+/** A relative waits in the lobby of a door I can play: their face, the game, a wave; tap to join. */
+function lobbyToast(o) {
+  const m = net.member(o.id);
+  if (!m || !store.isUnlocked(o.day) || !gameFor(o.day)) return;
+  toast(m, h('span', { class: 'emoji' }, gameFor(o.day).icon), h('span', { class: 'toast-text' }, t('lobbyJoin')), h('span', { class: 'emoji big' }, '👋'), () => enterLobby(o.day));
+  sfx.bell();
+}
 
 net.on('scored', msg => {
   const m = net.member(msg.from);
@@ -1338,6 +1374,9 @@ net.on('cheer', msg => {
       gameFamily?._cheer(from.id, msg.emoji);
       sfx.chime();
     } else {
+      // a wave from a relative waiting in a lobby: come and play together
+      const st = net.statusOf(from.id);
+      if (msg.emoji === '👋' && st?.state === 'lobby' && st.day && view === 'calendar') { lobbyToast(st); return; }
       // a relative's face floats by with the hug; it waits in the mailbox too
       floatHug(from, msg.emoji);
       if (msg.emoji !== NUDGE) {

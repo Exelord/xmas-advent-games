@@ -1103,3 +1103,66 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   --paper: var(--page-paper); --paper-2: var(--page-paper-2); --paper-edge: var(--page-paper-edge);
   --paper-lift: var(--page-paper-lift); --ink-soft: var(--page-ink-soft);
 }
+
+/* ---------------------------------------------------------------- game lobby
+   The waiting room in front of a game (lobby.js): the game's picture, the
+   faces of everyone in the lobby on little chairs, a green tick when they are
+   ready, and a big gold countdown once everyone is. */
+.screen.lobby { position: relative; }
+.screen.lobby > .game-top { position: absolute; top: 0; left: 0; right: 0; }
+.lobby-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  padding: calc(72px + var(--safe-top)) 16px calc(16px + var(--safe-bottom)); }
+.lobby-card { padding-top: 40px; }
+.lobby-game { position: relative; width: 96px; height: 96px; margin: 0 auto 2px; display: grid; place-items: center;
+  border-radius: 50%; background: radial-gradient(circle at 50% 40%, var(--paper-lift), var(--paper-deep));
+  box-shadow: inset 0 0 0 2px var(--paper-gold), 0 6px 14px rgba(0,0,0,.35); }
+.lobby-game img { width: 72px; height: 72px; }
+.lobby-game .emoji { font-size: 58px; }
+.lobby-door { position: absolute; right: -6px; top: -4px; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px;
+  display: grid; place-items: center; font: 700 19px var(--serif); color: #3b2a4d;
+  background: linear-gradient(180deg, #ffe39a, var(--gold)); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.lobby-card h2 { font-size: 26px; margin: 8px 0 12px; }
+.lobby-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 14px; margin: 4px 0 6px; }
+.seat { width: 92px; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .35s cubic-bezier(.2,1.6,.4,1); }
+.seat-face { position: relative; width: 84px; height: 84px; border-radius: 50%;
+  background: var(--paper-deep); box-shadow: 0 0 0 3px var(--paper-edge); transition: box-shadow .25s; }
+.seat-face .avatar { border-radius: 50%; }
+.seat.me .seat-face { box-shadow: 0 0 0 3px #ffe7ad; }
+.seat.ready .seat-face { box-shadow: 0 0 0 4px #3dae72, 0 0 18px 2px rgba(61, 174, 114, .45); }
+.seat-badge { position: absolute; right: -6px; bottom: -4px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 24px; background: var(--paper); box-shadow: 0 0 0 2px var(--paper-edge); }
+.seat:not(.ready) .seat-badge { opacity: .8; }
+.seat-name { max-width: 100%; font-size: 15px; font-weight: 800; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* an empty chair: a soft snowy hollow, waiting for someone */
+.seat.empty .seat-face { background: radial-gradient(circle at 50% 38%, rgba(200, 215, 255, .14), rgba(200, 215, 255, .03) 70%);
+  box-shadow: inset 0 0 0 2px rgba(200, 215, 255, .14); }
+.seat.empty .seat-face::after { content: ""; position: absolute; inset: 24px 28px 18px; border-radius: 50% 50% 40% 40%;
+  background: radial-gradient(circle at 50% 28%, rgba(200, 215, 255, .16) 0 11px, transparent 12px),
+              radial-gradient(ellipse 60% 40% at 50% 100%, rgba(200, 215, 255, .14) 0 98%, transparent); }
+.lobby-line { margin: 8px auto 4px; max-width: 360px; font-weight: 700; }
+.lobby-count:empty { display: none; }
+.lobby-count { margin: 6px 0 0; }
+.count-num { display: inline-grid; place-items: center; width: 104px; height: 104px; border-radius: 50%;
+  font: 700 64px/1 var(--serif); color: #3b2a4d; background: radial-gradient(circle at 40% 32%, #fff3c4, var(--gold) 70%);
+  box-shadow: 0 0 0 4px rgba(242, 193, 78, .35), 0 8px 22px rgba(0,0,0,.4); animation: countbeat 1s ease-out infinite; }
+@keyframes countbeat { 0% { transform: scale(1.18); } 30% { transform: scale(1); } }
+.lobby-card.counting .seat.ready .seat-face { animation: seathop 1s ease-in-out infinite; }
+@keyframes seathop { 0%, 100% { transform: translateY(0); } 15% { transform: translateY(-8px); } 30% { transform: translateY(0); } }
+.lobby-elsewhere:empty { display: none; }
+.lobby-elsewhere { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.lobby-elsewhere-label { display: block; font-size: 14px; font-weight: 800; color: var(--ink-soft); margin-bottom: 6px; }
+.lobby-away { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.away-face { position: relative; width: 52px; height: 52px; border-radius: 50%; padding: 0; background: none; border: 0; transition: transform .12s; }
+.away-face:active { transform: scale(.9); }
+.away-face .avatar { border-radius: 50%; opacity: .75; box-shadow: 0 0 0 2px var(--paper-edge); }
+.away-face > .emoji { position: absolute; right: -6px; bottom: -4px; font-size: 20px; }
+.away-face.waved .avatar { opacity: 1; box-shadow: 0 0 0 3px var(--lamp); }
+/* lobby buttons carry a word too, for grandparents; the picture says it for little ones */
+.card .lobby-btn { font-size: 26px; padding: 0 22px 5px 16px; }
+.lobby-btn .btn-label { font: 800 18px var(--sans); white-space: nowrap; }
+.lobby-btn.small { height: 52px; font-size: 22px; }
+.lobby-btn.small .btn-label { font-size: 15px; }
+.lobby-btn.ready-on { background: linear-gradient(180deg, #3dae72, #2a8a58); box-shadow: inset 0 -5px 0 rgba(0,0,0,.22), 0 0 0 3px rgba(61, 174, 114, .35); }
+.card > .btn-row.lobby-btns:last-child { flex-wrap: wrap; }
+.toast-text { font-size: 17px; font-weight: 800; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .count-num, .lobby-card.counting .seat.ready .seat-face { animation: none; } }

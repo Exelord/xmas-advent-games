@@ -418,6 +418,8 @@ async function versionedAsset(req, env, url) {
 const STALE_MS = 70 * 1000;
 // jar steps are saved to storage at most this often (broadcast right away)
 const JAR_SAVE_MS = 3000;
+// the game lobby: once everyone waiting for the same door taps Ready, the round starts this long after
+const LOBBY_COUNT_MS = 10 * 1000;
 const PING = '{"type":"ping"}', PONG = '{"type":"pong"}';
 
 export class FamilyRoom extends DurableObject {
@@ -427,6 +429,7 @@ export class FamilyRoom extends DurableObject {
     this.lastLive = new Map();
     this.jars = null; // { season, jars: { day: n } }, loaded lazily from storage
     this.jarTimer = null;
+    this.goAt = {};    // day -> when the lobby's round starts (everyone there is ready)
     // Pings are answered by the runtime without waking this object, so an open
     // tab costs nothing between real messages. Their time still counts as
     // "seen" (see lastSeen).
@@ -488,7 +491,7 @@ export class FamilyRoom extends DurableObject {
       const start = Number(url.searchParams.get('start')) || 0;
       if (start && start !== this.famStart) { this.famStart = start; await this.ctx.storage.put('famStart', start); }
       this.ctx.acceptWebSocket(server, [player]);
-      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, since: Date.now(), seen: Date.now() });
+      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, ready: false, since: Date.now(), seen: Date.now() });
       this.sendPresence();
       await this.keepSweeping();
       try { server.send(JSON.stringify({ type: 'jars', ...(await this.loadJars()) })); } catch { /* closing */ }
@@ -545,11 +548,31 @@ export class FamilyRoom extends DurableObject {
       // a player with several tabs: show the most "active" one
       if (!prev || (a.state === 'playing' && prev.state !== 'playing')) seen.set(a.id, a);
     }
-    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null }) => ({ id, state, day, score, goal, t, watch }));
+    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null, ready = false }) => ({ id, state, day, score, goal, t, watch, ready }));
+  }
+
+  /** Game lobbies: everyone waiting for the same door. When two or more are
+   *  there and all of them tapped Ready, the round starts LOBBY_COUNT_MS later
+   *  for all of them at once. Someone new arriving (not ready yet) or anyone
+   *  taking back their Ready stops the countdown. Returns { day: ms left }. */
+  lobbies(online) {
+    const byDay = {};
+    for (const o of online) if (o.state === 'lobby' && o.day) (byDay[o.day] ||= []).push(o);
+    const now = Date.now();
+    const go = {};
+    for (const day of Object.keys(this.goAt)) if (!byDay[day]) delete this.goAt[day];
+    for (const [day, list] of Object.entries(byDay)) {
+      if (list.length >= 2 && list.every(o => o.ready)) {
+        this.goAt[day] ||= now + LOBBY_COUNT_MS;
+        go[day] = Math.max(0, this.goAt[day] - now);
+      } else delete this.goAt[day];
+    }
+    return go;
   }
 
   sendPresence() {
-    this.broadcast(JSON.stringify({ type: 'presence', online: this.online() }));
+    const online = this.online();
+    this.broadcast(JSON.stringify({ type: 'presence', online, go: this.lobbies(online) }));
   }
 
   broadcast(text, exceptWs = null) {
@@ -575,12 +598,13 @@ export class FamilyRoom extends DurableObject {
     }
     if (msg.type !== 'status') ws.serializeAttachment(a);
     if (msg.type === 'status') {
-      a.state = ['calendar', 'playing', 'result', 'watching'].includes(msg.state) ? msg.state : 'calendar';
+      a.state = ['calendar', 'lobby', 'playing', 'result', 'watching'].includes(msg.state) ? msg.state : 'calendar';
       a.day = Number.isInteger(msg.day) ? msg.day : null;
       a.score = Math.max(0, Math.min(MAX_POINTS, Number(msg.score) || 0));
       a.goal = Math.max(0, Math.min(99, Math.floor(Number(msg.goal) || 0)));
       a.t = Math.max(0, Math.min(600, Math.round(Number(msg.t) || 0)));
       a.watch = a.state === 'watching' && msg.watch ? String(msg.watch).slice(0, 40) : null;
+      a.ready = a.state === 'lobby' && msg.ready === true;
       ws.serializeAttachment(a);
       this.sendPresence();
       return;

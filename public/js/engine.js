@@ -19,7 +19,7 @@ const SLOP = 28; // extra px around every target: near misses count
 // with handle.replayTap(nx, ny), and the score and goal meter show their real
 // numbers via handle.setHud(score, goal). It never finishes by itself.
 
-export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, title, watch = null }) {
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, title, watch = null, autostart = false }) {
   const duration = (game.duration ?? 45) * 1000;
   const goal = game.goal || { n: 10, icon: '⭐' };
   let goalCount = 0;
@@ -357,6 +357,14 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     };
   }
 
+  // started from a game lobby: after the family's countdown (autostart true)
+  // the round goes at once; 'count' (playing alone) still counts 3, 2, 1
+  if (autostart === true) {
+    sfx.go();
+    running = true;
+    return { quit, get time() { return clock / 1000; } };
+  }
+
   const go = h('div', { class: 'countdown-big' },
     h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start') + (title ? ': ' + title : ''), style: { pointerEvents: 'auto' }, onclick: start }, '▶️'),
     title ? h('div', { class: 'game-title' }, title) : null);
@@ -382,6 +390,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     step();
   }
 
+  if (autostart === 'count') start();
   return { quit, get time() { return clock / 1000; } };
 }
 
