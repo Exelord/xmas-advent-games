@@ -1287,11 +1287,18 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .text-btn:active { opacity: 1; }
 
 /* ---------------------------------------------------------------- family photo album */
-/* a clothesline under each open door's page, little polaroids pegged on it;
-   always the same height, so the trail never jumps when photos arrive */
-.stop.with-photos .story { margin-bottom: 104px; }
-.stop.mid.with-photos .story { margin-bottom: 96px; }
-.photo-line { position: absolute; left: 4px; right: 4px; top: calc(100% + 14px); height: 76px; display: flex; justify-content: center; align-items: flex-start; gap: 8px; z-index: 2; }
+/* the line of best photos at the top of the trail: each day's winner pegged
+   on a clothesline, newest first, scrolling sideways */
+.winners-line { position: relative; margin: 4px -16px 10px; height: 104px; }
+.winners-line .pl-string { top: 2px; left: 0; right: 0; height: 22px; }
+.wl-strip { position: relative; height: 100%; display: flex; gap: 14px; padding: 16px 22px 0; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.wl-strip::-webkit-scrollbar { display: none; }
+.wl-photo { width: 58px; scroll-snap-align: start; }
+.wl-photo .pl-img { width: 52px; height: 69px; }
+.wl-date { display: block; font: 700 10px/1.1 var(--sans); color: #6b5a7d; text-align: center; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52px; }
+.wl-photo .pl-frame { padding-bottom: 3px; }
+.wl-crown { position: absolute; right: -8px; top: 2px; font-size: 18px; transform: rotate(14deg); }
 .pl-string { position: absolute; left: -6px; right: -6px; top: -10px; height: 18px; pointer-events: none;
   border-bottom: 2px solid rgba(120, 84, 52, .75); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
 .pl-photo { position: relative; width: 46px; flex: 0 0 auto; padding: 0; margin-top: 2px; background: none; border: 0;
@@ -1321,7 +1328,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* the camera card */
 .cam-card { padding-top: 34px; }
 .cam-sub { margin: 2px 0 12px; }
-.cam-view { position: relative; width: min(100%, 280px, 40vh); aspect-ratio: 3 / 4; margin: 0 auto; border-radius: 6px; overflow: hidden;
+.cam-view { position: relative; width: min(100%, 260px, 34vh); aspect-ratio: 3 / 4; margin: 0 auto; border-radius: 6px; overflow: hidden;
   background: linear-gradient(160deg, #22356a, #101a3d); box-shadow: 0 0 0 10px #fbf6ea, 0 0 0 11px rgba(0, 0, 0, .15), 0 14px 30px rgba(0, 0, 0, .5); }
 .cam-video, .cam-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cam-video { transform: scaleX(-1); }
@@ -1455,3 +1462,27 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   .surprise .sp-who, .surprise-note { animation: none !important; transition: none !important; }
 }
+
+/* the day's theme on the camera card */
+.cam-theme { margin: 2px 0 4px; display: flex; flex-direction: column; gap: 2px; }
+.cam-theme small { font-size: 14px; opacity: .8; }
+.cam-theme b { font-family: var(--serif); font-size: 24px; font-weight: 650; color: #ffe9a8; line-height: 1.2; }
+.ss-crown { font-size: 22px; }
+
+/* the vote: the day's photos as polaroids, tap one */
+.vote-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 10px auto 0; max-width: 340px; }
+.vote-grid.many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.vote-photo { position: relative; padding: 0; background: none; border: 0; transition: transform .15s; }
+.vote-photo:nth-child(odd) { transform: rotate(-2deg); }
+.vote-photo:nth-child(even) { transform: rotate(2deg); }
+.vote-photo .pl-frame { padding: 5px 5px 4px; }
+.vote-img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: linear-gradient(160deg, #2a3d6e, #17234a); }
+.vote-name { display: block; font: 800 13px/1.6 var(--sans); color: #3b2a4d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vote-photo.mine { opacity: .45; }
+.vote-photo.on { transform: scale(1.06) rotate(0deg); z-index: 1; }
+.vote-photo.on .pl-frame { box-shadow: 0 0 0 4px #ffd23f, 0 0 22px rgba(255, 214, 120, .8), 0 8px 18px rgba(5, 10, 30, .5); }
+.vote-tick { position: absolute; right: -8px; top: -8px; font-size: 28px; display: none; }
+.vote-photo.on .vote-tick { display: block; }
+.vote-card .btn-word { font-family: var(--sans); font-size: 18px; font-weight: 900; }
+.cam-gap { height: 56px; }
+.wl-photo .pl-img { width: 52px; }

@@ -13,6 +13,7 @@
 //   DELETE /api/photos/:day            take my photo off a door
 //   GET  /api/photos/:day/:player      one photo (?s=th for the thumbnail)
 //   POST /api/photos/:day/:player/react  toggle a reaction on a photo
+//   POST /api/photos/:day/vote         my vote on a door's photos (the next day)
 //
 // Photos are for the family only: every photo call needs the player's id and
 // device token (x-player / x-token headers), and only reaches that player's
@@ -333,6 +334,13 @@ async function handleApi(req, env, url) {
 // anything but the picture (EXIF: where and when it was taken, the camera).
 
 const PHOTO_MAX = 160 * 1024, THUMB_MAX = 24 * 1024;
+
+// A door's photos are taken in its own 24 hours (like its present). In the
+// next door's 24 hours the family votes on them, with that day's question;
+// after that the winner is known and gets an extra present.
+const photoOpen = (season, day, now) => now >= doorOpens(season, day) && now < doorOpens(season, day) + DAY_MS + ROUND_GRACE_MS;
+const voteOpen = (season, day, now) => now >= doorOpens(season, day) + DAY_MS + ROUND_GRACE_MS && now < doorOpens(season, day) + 2 * DAY_MS;
+const voteDone = (season, day, now) => now >= doorOpens(season, day) + 2 * DAY_MS;
 export const REACTIONS = ['❤️', '😄', '👏', '🥰', '🤗', '⭐'];
 
 function fromB64(s, max) {
@@ -388,12 +396,27 @@ async function photosApi(req, env, url, parts) {
   const season = seasonOf(new Date());
   const [, , dayS, who, act] = parts;
 
-  if (!dayS && method === 'GET') return json({ season, photos: await r.listPhotos(season), reactions: REACTIONS });
+  if (!dayS && method === 'GET') return json({ season, ...(await r.listPhotos(season, p.id)), reactions: REACTIONS });
 
   const day = Math.floor(Number(dayS));
   if (!(day >= 1 && day <= DAYS)) return bad('bad day');
   // a door's photos exist once it is open
   if (Date.now() < doorOpens(season, day)) return bad('not open yet', 403);
+
+  const now = Date.now();
+  // the vote on a door's photos: in the next door's 24 hours, one vote each, never for myself
+  if (who === 'vote' && !act && method === 'POST') {
+    if (!voteOpen(season, day, now)) return bad('no vote now', 403);
+    const body = await readBody(req, 1024);
+    const owner = cleanText(body?.for, 40);
+    if (!owner || owner === p.id) return bad('pick someone else');
+    const ok = await r.votePhoto(season, day, p.id, owner);
+    if (!ok) return bad('no such photo', 404);
+    return json({ ok: true });
+  }
+  // a door's own photo is taken (or retaken, or taken down) only in its 24 hours,
+  // so the photos are settled when the family votes on them
+  if (!who && (method === 'PUT' || method === 'DELETE') && !photoOpen(season, day, now)) return bad('photo time is over', 403);
 
   if (!who && method === 'PUT') {
     const body = await readBody(req, 320 * 1024);
@@ -832,14 +855,43 @@ export class FamilyRoom extends DurableObject {
   //   pm:<season>:<day>:<player>  { at, r: { emoji: [player ids] } }
   //   ph:...  the photo, pt:...  its thumbnail (ArrayBuffers)
 
-  async listPhotos(season) {
+  /** The season's photos, plus the votes: my own vote on each door, and once
+   *  a door's vote is over, the count and the winners (ties all win). */
+  async listPhotos(season, me) {
     const metas = await this.ctx.storage.list({ prefix: `pm:${season}:` });
-    const out = [];
+    const photos = [];
     for (const [k, v] of metas) {
       const [, , day, id] = k.split(':');
-      out.push({ day: Number(day), id, at: v.at, r: v.r || {} });
+      photos.push({ day: Number(day), id, at: v.at, r: v.r || {} });
     }
-    return out;
+    const votes = {};
+    const now = Date.now();
+    for (const [k, v] of await this.ctx.storage.list({ prefix: `pv:${season}:` })) {
+      const day = Number(k.split(':')[2]);
+      const ballots = Object.entries(v).filter(([voter, owner]) => photos.some(x => x.day === day && x.id === owner) && voter !== owner);
+      const out = { mine: v[me] || null, n: ballots.length };
+      if (voteDone(season, day, now)) {
+        const tally = {};
+        for (const [, owner] of ballots) tally[owner] = (tally[owner] || 0) + 1;
+        const top = Math.max(0, ...Object.values(tally));
+        out.tally = tally;
+        out.wins = top > 0 ? Object.keys(tally).filter(id => tally[id] === top) : [];
+      }
+      votes[day] = out;
+    }
+    return { photos, votes };
+  }
+
+  /** My vote on a door's photos (I can change it until the vote ends). */
+  async votePhoto(season, day, voter, owner) {
+    const photos = await this.ctx.storage.list({ prefix: `pm:${season}:${day}:` });
+    if (photos.size < 2 || !photos.has(`pm:${season}:${day}:${owner}`)) return false;
+    const key = `pv:${season}:${day}`;
+    const v = (await this.ctx.storage.get(key)) || {};
+    v[voter] = owner;
+    await this.ctx.storage.put(key, v);
+    this.broadcast(JSON.stringify({ type: 'photos', day, from: voter, vote: true }));
+    return true;
   }
 
   async putPhoto(season, day, id, img, th) {
@@ -896,6 +948,11 @@ export class FamilyRoom extends DurableObject {
       if (changed) await this.ctx.storage.put(k, v);
     }
     for (let i = 0; i < gone.length; i += 120) await this.ctx.storage.delete(gone.slice(i, i + 120));
+    // their votes, and votes for them
+    for (const [k, v] of await this.ctx.storage.list({ prefix: 'pv:' })) {
+      const left = Object.fromEntries(Object.entries(v).filter(([voter, owner]) => voter !== id && owner !== id));
+      if (Object.keys(left).length !== Object.keys(v).length) await this.ctx.storage.put(k, left);
+    }
     if (gone.length) this.broadcast(JSON.stringify({ type: 'photos', day: 0, from: id }));
   }
 

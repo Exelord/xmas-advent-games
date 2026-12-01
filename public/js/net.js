@@ -266,8 +266,12 @@ export function others() {
 }
 
 /** { presents, points } for a family member (counted rounds only). */
+// extra presents (a won photo vote), per member; set by photos.js
+let bonus = {};
+export function setBonus(map) { bonus = map || {}; }
+
 export function memberTotal(id) {
-  let presents = 0, points = 0;
+  let presents = bonus[id] || 0, points = 0;
   for (const r of Object.values(family?.scores?.[id] || {})) { presents += r.d; points += r.b; }
   return { presents, points };
 }
@@ -339,6 +343,10 @@ export function uploadPhoto(day, img, th) {
 
 export function deletePhoto(day) {
   return api('/photos/' + day, { method: 'DELETE' });
+}
+
+export function votePhoto(day, owner) {
+  return api(`/photos/${day}/vote`, { method: 'POST', body: { for: owner } });
 }
 
 export function reactPhoto(day, owner, e) {
