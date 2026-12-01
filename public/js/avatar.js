@@ -410,7 +410,11 @@ export function avatarSvg(ch, { blink = true } = {}) {
   s += `<g fill="#fff" opacity=".35"><circle cx="16" cy="30" r="1.6"/><circle cx="86" cy="22" r="1.3"/><circle cx="82" cy="62" r="1.6"/><circle cx="12" cy="64" r="1.2"/><circle cx="26" cy="12" r="1"/></g>`;
 
   // body (clipped to the badge)
-  s += `<g clip-path="url(#cl${uid})">${k.person ? hairBack(look.hair, hairC) : ''}${body(look.scarf, color, uid)}</g>`;
+  // the character moves inside its round frame (life.js), the frame itself stays still:
+  // av-char-b is the body (clipped by the frame), av-char the head and mittens
+  const still = 'style="transform-origin:50px 100px"';
+  s += `<g clip-path="url(#cl${uid})"><g class="av-char-b" ${still}>${k.person ? hairBack(look.hair, hairC) : ''}${body(look.scarf, color, uid)}</g></g>`;
+  s += `<g class="av-char" ${still}>`;
 
   // head (a little big, for a cosy chibi look)
   // Parts that come alive (life.js) sit in their own groups, each with its
@@ -460,6 +464,7 @@ export function avatarSvg(ch, { blink = true } = {}) {
     `<path d="M-6 -1 C-12 -2 -12 -9 -7 -9 L-5 -8 Z" fill="#f5ead6" ${o} stroke-width="1.8"/>` +
     `<rect x="-7" y="-15" width="14" height="19" rx="7" fill="#f5ead6" ${o} stroke-width="1.8"/><path d="M-3 -9 l3 -3 l3 3" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>` +
     `<rect x="-7.5" y="2" width="15" height="6" rx="3" fill="${color}" ${o} stroke-width="1.6"/></g></g>`).join('');
+  s += `</g>`;
   return `<svg class="av-svg" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${s}</svg>`;
 }
 

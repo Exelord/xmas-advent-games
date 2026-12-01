@@ -90,11 +90,13 @@ const free = el => (busyUntil.get(el) || 0) < now();
 const hold = (el, ms) => busyUntil.set(el, now() + ms);
 const part = (el, cls) => el.querySelector('.' + cls);
 const parts = (el, cls) => [...el.querySelectorAll('.' + cls)];
-const svg = el => el.querySelector('.av-svg');
+/** the character inside the frame (body + head + mittens); the round frame never moves */
+const svg = el => [...el.querySelectorAll('.av-char-b, .av-char')];
 /** sleeping faces (grey on the family tree, offline relatives) only doze */
 const dozy = el => !!el.closest('.ft-face:not(.on), .tt-faces, .crowd-member.dim');
 
 function run(node, frames, ms, delay = 0) {
+  if (Array.isArray(node)) { node.forEach(n => run(n, frames, ms, delay)); return null; }
   if (!node) return null;
   return node.animate(frames, { duration: ms, delay, easing: EASE });
 }
@@ -167,11 +169,11 @@ function nod(el) {
   hold(el, 1400);
 }
 
-function hop(el, delay = 0, high = 20) {
+function hop(el, delay = 0, high = 7) {
   run(svg(el), [
     { transform: 'translateY(0) scale(1,1)' },
     { transform: 'translateY(0) scale(1.06,.92)', offset: .15 },
-    { transform: `translateY(-${high}%) scale(.96,1.05)`, offset: .45 },
+    { transform: `translateY(-${high}px) scale(.96,1.05)`, offset: .45 },
     { transform: 'translateY(0) scale(1.05,.94)', offset: .78 },
     { transform: 'translateY(0) scale(1,1)' }], 760, delay);
   hold(el, 800 + delay);
@@ -228,7 +230,7 @@ function doze(el) {
 }
 
 function shiver(el) {
-  run(svg(el), [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ transform: `translateX(${i === 0 || i === 8 ? 0 : (i % 2 ? 3 : -3)}%)` })), 700);
+  run(svg(el), [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ transform: `translateX(${i === 0 || i === 8 ? 0 : (i % 2 ? 2 : -2)}px)` })), 700);
   blink(el, true, 700);
   hold(el, 1200);
 }
@@ -270,12 +272,12 @@ function lookAtEachOther(a, b, side) {
 }
 
 function highFive(a, b, side, gap) {
-  const lean = Math.min(14, gap * 6);
+  const lean = Math.min(8, gap * 5);
   const go = (el, s, delay) => {
     run(svg(el), [
       { transform: 'translateX(0) rotate(0)' },
-      { transform: `translateX(${s * lean}%) rotate(${s * 8}deg)`, offset: .45 },
-      { transform: `translateX(${s * lean}%) rotate(${s * 8}deg)`, offset: .6 },
+      { transform: `translateX(${s * lean}px) rotate(${s * 6}deg)`, offset: .45 },
+      { transform: `translateX(${s * lean}px) rotate(${s * 6}deg)`, offset: .6 },
       { transform: 'translateX(0) rotate(0)' }], 1300, delay);
     const hand = part(el, 'av-hand.' + (s > 0 ? 'r' : 'l'));
     run(hand, [
@@ -301,7 +303,7 @@ function highFive(a, b, side, gap) {
 function hopTogether(a, b) {
   hop(a, 0);
   hop(b, 220);
-  setTimeout(() => { if (Math.random() < 0.5) { hop(a, 0, 10); hop(b, 200, 10); } }, 1100);
+  setTimeout(() => { if (Math.random() < 0.5) { hop(a, 0, 5); hop(b, 200, 5); } }, 1100);
   hold(a, 2200); hold(b, 2400);
 }
 
@@ -338,8 +340,8 @@ function snowball(a, b, side, again = true) {
       ball.animate([{ transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(1)`, opacity: 1 }, { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(2.2)`, opacity: 0 }], { duration: 260, easing: 'ease-out' }).onfinish = () => ball.remove();
       // poof! the friend gets a cold nose, and sometimes throws one back
       run(svg(b), [
-        { transform: 'translateX(0) scale(1,1)' }, { transform: `translateX(${side * 6}%) scale(1.06,.92)`, offset: .25 },
-        { transform: `translateX(${-side * 2}%) scale(.97,1.04)`, offset: .6 }, { transform: 'translateX(0) scale(1,1)' }], 600);
+        { transform: 'translateX(0) scale(1,1)' }, { transform: `translateX(${side * 4}px) scale(1.06,.92)`, offset: .25 },
+        { transform: `translateX(${-side * 2}px) scale(.97,1.04)`, offset: .6 }, { transform: 'translateX(0) scale(1,1)' }], 600);
       blink(b, true, 60);
       if (again && Math.random() < 0.25) setTimeout(() => { if (b.isConnected && a.isConnected) snowball(b, a, -side, false); }, 900);
     };
