@@ -1232,3 +1232,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .today-tree, .countdown.sign, .party-wait {
   background: var(--tex-snow) 0 0 / 150px 150px, var(--tex-grain) 0 0 / 200px 200px, var(--paper);
 }
+
+/* the door cards: one clear green "▶ Play" button with its word, and a quiet word to leave */
+.big-btn.play-btn { gap: 10px; padding: 0 30px 5px 24px; }
+.play-btn .emoji { font-size: 30px; line-height: 1; }
+.play-btn .btn-word { font-family: var(--sans); font-size: 24px; font-weight: 900; letter-spacing: .2px; }
+.card .big-btn.play-btn { min-width: 168px; }
+.text-btn { display: block; margin: 14px auto 0; padding: 8px 18px; border: 0; background: none; color: inherit; opacity: .75;
+  font-family: var(--sans); font-size: 16px; font-weight: 800; cursor: pointer; }
+.text-btn:active { opacity: 1; }
