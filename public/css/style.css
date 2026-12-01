@@ -808,7 +808,10 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
    below its door so the trail reads as a winding path, not a list of rows */
 .stop { position: relative; display: grid; grid-template-columns: minmax(96px, 120px) minmax(0, 300px); justify-content: space-between; column-gap: 18px; align-items: start; margin-bottom: clamp(84px, 22vw, 120px); z-index: 1; }
 .stop.right { grid-template-columns: minmax(0, 300px) minmax(96px, 120px); }
-.stop .story { margin-top: 46px; }
+/* the story comes first on the way down, then its door: the door stands
+   at the foot of its chapter, a little lower than the page ends */
+.stop .story { margin-top: 0; margin-bottom: 70px; }
+.stop .door-spot { align-self: end; }
 .stop.right .door-spot { order: 2; }
 .stop .door-spot { position: relative; z-index: 1; }
 .stop .door-spot .door { width: 100%; }
@@ -822,7 +825,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   background: radial-gradient(closest-side, rgba(255, 214, 130, .75), rgba(255, 190, 90, .25) 55%, rgba(255, 190, 90, 0));
 }
 .stop.mid { grid-template-columns: 1fr; justify-items: center; justify-content: stretch; margin-top: 16px; }
-.stop.mid .story { margin-top: 26px; }
+.stop.mid .story { order: -1; margin: 0 0 26px; }
 .stop.mid .door-spot { width: min(100%, 420px); }
 .stop.mid .story { width: min(100%, 460px); }
 .stop .door .num { font-size: 42px; }
