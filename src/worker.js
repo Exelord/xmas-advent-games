@@ -1,11 +1,17 @@
 // Cloudflare Worker: serves the site (static assets) and the family API.
 //
 //   POST /api/families                 create a family            -> { code, name }
-//   GET  /api/families/:code?player=   family, members, scores, hugs for me
-//   PUT  /api/players/:id              create/update my character (token protects it)
+//   GET  /api/families/:code?player=   family, members, scores, hugs for me (X-Token header);
+//                                      without a member's token only the names and faces
+//   PUT  /api/players/:id              create/update my character (token protects it);
+//                                      a newcomer waits until someone lets them in
+//   POST /api/players/:id/approve      let a newcomer in (yes) or turn them away (any member)
 //   POST /api/players/:id/claim        "that's me": continue as this family member on a new device
 //   POST /api/players/:id/leave        leave the family: delete my profile and progress (PIN needed if set)
-//   POST /api/scores                   submit a finished round
+//   POST /api/rounds                   a round starts                 -> { round }
+//   POST /api/scores                   submit a finished round (with its round)
+//   GET  /api/ticket?seed=&lang=       the golden ticket's holes for the doors open so far
+//   POST /api/preview                  test mode: unlock future doors with the passphrase
 //   POST /api/hugs                     leave a hug for someone (works when they are offline)
 //   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
 //   GET  /api/photos                   this season's family photos (list, no pictures)
@@ -24,6 +30,14 @@
 // A door's present (and family goals) only count while it is the newest door:
 // from 18:00 CET on its day until the next door opens. Points count any time
 // after the door opens. The server checks this, not just the browser.
+//
+// Security notes (see docs/SECURITY.md):
+//   - a door's game and story chapter are only served once the door opens
+//     (or in test mode, with the passphrase); the ticket's word never reaches
+//     the browser, only the holes of doors that already opened
+//   - a score needs a round that the server saw start at least ROUND_MIN_MS ago
+//   - every write is checked: ids, faces, colours, emoji, family membership
+//   - rate limits per IP (Workers rate limiting) and per player (PIN guesses)
 
 import { DurableObject } from 'cloudflare:workers';
 import { ASSET_VERSION } from './asset-version.js';
@@ -32,6 +46,35 @@ const DAYS = 24;
 const MAX_POINTS = 9999; // rising challenge levels (challenge.js) let sharp players go well past 1000
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const FACE_MAX = 16, NAME_MAX = 16;
+const FAMILY_MAX = 40;          // members in one family
+const BODY_MAX = 8 * 1024;      // bytes in a request body
+const ID_RE = /^[A-Za-z0-9_-]{4,40}$/;
+const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
+const HAT_RE = /^[a-z]{1,12}$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+// a reaction is one emoji (with its joiners and skin tones), nothing else
+const EMOJI_RE = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200d|\ufe0f|\u20e3){1,12}$/u;
+const cleanEmoji = (e, def) => { const s = String(e ?? ''); return s.length <= 16 && EMOJI_RE.test(s) ? s : def; };
+const cleanId = v => { const s = String(v ?? ''); return ID_RE.test(s) ? s : null; };
+
+// Which file is the game of each door. The browser only ever asks for
+// js/games/day-N.js; the worker serves this file once door N has opened.
+const GAME_FILES = {
+  1: 'snow-globe.js', 2: 'bauble-pop.js', 3: 'light-tree.js', 4: 'snowman.js',
+  5: 'feed-reindeer.js', 6: 'present-peek.js', 7: 'cookie-decorator.js', 8: 'jingle-band.js',
+  9: 'elf-peekaboo.js', 10: 'gingerbread-house.js', 11: 'star-map.js', 12: 'bird-feeder.js',
+  13: 'aurora-painter.js', 14: 'snowflake-catch.js', 15: 'sleigh-hop.js', 16: 'penguin-slide.js',
+  17: 'matching-mittens.js', 18: 'cocoa-tower.js', 19: 'ornament-sort.js', 20: 'snowball-toss.js',
+  21: 'ice-skater.js', 22: 'toy-workshop.js', 23: 'chimney-drop.js', 24: 'christmas-eve-flight.js',
+};
+// sha256 of the test-mode passphrase (same as public/js/preview.js)
+const PREVIEW_HASH = 'dfc0ed529bd982043d5225b994196d989d5ddaa1b86fdbc0ecec10c6692a7847';
+// a door's files are served this much before it opens, so a phone whose clock
+// runs a little fast still finds its game at 18:00
+const EARLY_MS = 2 * 60 * 1000;
+// a round lasts 45 s (plus a countdown and pauses); a score needs a round that started this long ago
+const ROUND_MIN_MS = 30 * 1000;
+const ROUND_MAX_MS = 3 * 60 * 60 * 1000;
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -54,7 +97,17 @@ function cleanCode(c) {
 }
 
 function cleanText(s, max) {
-  return String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+  // no control characters, no markup, no right-to-left tricks
+  return String(s ?? '').replace(/[\u0000-\u001f\u007f<>"`\\\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max);
+}
+
+/** Read a small JSON body (null when missing, broken or too big). */
+async function readJson(req) {
+  const len = Number(req.headers.get('content-length') || 0);
+  if (len > BODY_MAX) return null;
+  const text = await req.text().catch(() => '');
+  if (!text || text.length > BODY_MAX) return null;
+  try { const v = JSON.parse(text); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; }
 }
 
 // Door N opens on December N at 18:00 CET (17:00 UTC) for everyone, and its
@@ -69,6 +122,31 @@ function seasonOf(d) {
   return d.getUTCMonth() <= 1 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
 }
 
+/** Has door `day` opened (for files: a couple of minutes early)? */
+function doorOpen(day, now = Date.now(), early = 0) {
+  return now >= doorOpens(seasonOf(new Date(now)), day) - early;
+}
+
+/** Test mode: the passphrase, kept in an http-only cookie by POST /api/preview. */
+async function previewOk(req) {
+  const m = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)xp=([^;]{1,200})/);
+  if (!m) return false;
+  let pass = '';
+  try { pass = decodeURIComponent(m[1]); } catch { return false; }
+  return (await sha256(pass.trim())) === PREVIEW_HASH;
+}
+
+/** Local development (wrangler dev): every door is open. */
+const isLocal = url => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+
+/** Per-IP rate limit (Workers rate limiting binding); true when over the limit. */
+async function limited(env, binding, req, what) {
+  const rl = env[binding];
+  if (!rl?.limit) return false;
+  const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
+  try { return !(await rl.limit({ key: what + ':' + ip })).success; } catch { return false; }
+}
+
 /** Does this token belong to the player? (their first device, or one added by a claim) */
 async function ownsPlayer(env, p, token) {
   const hash = await sha256(token);
@@ -79,10 +157,12 @@ async function ownsPlayer(env, p, token) {
 
 /** The player, if this token is theirs. Comes with fam_created (when their
  *  family started) so callers don't need a second query for it. */
-async function authPlayer(env, id, token) {
-  if (!id || !token) return null;
+async function authPlayer(env, id, token, { pending = false } = {}) {
+  id = cleanId(id);
+  if (!id || !TOKEN_RE.test(String(token || ''))) return null;
   const p = await env.DB.prepare('SELECT p.*, f.created AS fam_created FROM players p LEFT JOIN families f ON f.code = p.family WHERE p.id = ?').bind(id).first();
-  if (!p) return null;
+  // a newcomer nobody has let in yet can only look at the door (and leave)
+  if (!p || (!p.approved && !pending)) return null;
   return (await ownsPlayer(env, p, token)) ? p : null;
 }
 
@@ -90,6 +170,23 @@ async function authPlayer(env, id, token) {
 const PIN_RE = /^\d{4}$/;
 const pinHash = (id, pin) => sha256('pin:' + id + ':' + pin);
 const TRIES = 5, TRY_WINDOW = 15 * 60000;
+// and at most this many wrong PINs a day, so guessing all 10 000 takes years
+const DAY_TRIES = 15;
+
+/** Too many wrong PINs lately? */
+async function pinLocked(env, playerId) {
+  const now = Date.now();
+  const r = await env.DB.prepare('SELECT SUM(at > ?) AS recent, COUNT(*) AS day FROM claim_tries WHERE player_id = ? AND at > ?')
+    .bind(now - TRY_WINDOW, playerId, now - DAY_MS).first();
+  return (r?.recent || 0) >= TRIES || (r?.day || 0) >= DAY_TRIES;
+}
+async function wrongPin(env, playerId) {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO claim_tries (player_id, at) VALUES (?, ?)').bind(playerId, now),
+    env.DB.prepare('DELETE FROM claim_tries WHERE at < ?').bind(now - DAY_MS),
+  ]);
+}
 
 // Faces are unique within a family. A face is a kind emoji plus a look code
 // ('🐱', '🧑2513104'): animals, snowman and gingerbread are unique by kind,
@@ -107,6 +204,81 @@ function faceKey(face) {
   return kind + d(0, 1, 6) + d(1, 0, 8) + d(2, 1, 8);
 }
 
+/** A face as the page makes it: a kind emoji plus a short look code. */
+function validFace(face) {
+  const m = String(face || '').match(/^(.*?)([0-9a-z]{0,10})$/u);
+  return !!m && KINDS.includes(m[1]);
+}
+
+// ---------------------------------------------------------------- the golden ticket's word
+// The word lives only here. The page gets the dots (holes) of the doors that
+// have opened, so nobody can read the word before Christmas Eve.
+const TICKET_WORDS = { en: 'BELIEVE', pl: 'WIERZĘ', ro: 'CREDE', sv: 'TRO', es: 'CREE' };
+const TK_ZONE = { x: 58, y: 106, w: 394, h: 114 };
+const TK_LAST_SHARE = 0.2; // the last door uncovers a fifth of the word
+// 5 x 7 dot letters (Ę has its little tail below)
+const GLYPHS = {
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
+  D: ['11100', '10010', '10001', '10001', '10001', '10010', '11100'],
+  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  Ę: ['11111', '10000', '10000', '11110', '10000', '10000', '11111', '00010', '00011'],
+  I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+  V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+  W: ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+};
+function seeded(str) {
+  let s = 2166136261;
+  for (const c of String(str)) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
+  return () => {
+    s = Math.imul(s ^ (s >>> 15), 2246822507);
+    s = Math.imul(s ^ (s >>> 13), 3266489909);
+    s ^= s >>> 16;
+    return (s >>> 0) / 4294967296;
+  };
+}
+/** Every dot of the word, laid out on the ticket, each with the door that punches it. */
+function wordHoles(word, seed) {
+  const letters = [...word].map(ch => GLYPHS[ch] || GLYPHS.O);
+  const cols = letters.length * 6 - 1;
+  const baseRows = 7;
+  const rows = Math.max(...letters.map(g => g.length));
+  const pitch = Math.min(TK_ZONE.w / cols, TK_ZONE.h / (baseRows + 1.2), 17);
+  const x0 = TK_ZONE.x + (TK_ZONE.w - (cols - 1) * pitch) / 2;
+  const y0 = TK_ZONE.y + (TK_ZONE.h - (baseRows - 1) * pitch) / 2 - (rows > baseRows ? pitch * 0.45 : 0);
+  const holes = [];
+  letters.forEach((g, li) => g.forEach((row, ri) => [...row].forEach((bit, ci) => {
+    if (bit === '1') holes.push({ x: x0 + (li * 6 + ci) * pitch, y: y0 + ri * pitch });
+  })));
+  const rnd = seeded(seed + ':' + word);
+  for (let i = holes.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [holes[i], holes[j]] = [holes[j], holes[i]];
+  }
+  const last = Math.max(1, Math.round(holes.length * TK_LAST_SHARE));
+  const early = holes.length - last;
+  const weights = Array.from({ length: DAYS - 1 }, () => 0.4 + rnd() * 1.6);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  let given = 0, acc = 0;
+  const counts = weights.map(w => {
+    acc += w;
+    const upto = Math.round((acc / sum) * early);
+    const n = upto - given;
+    given = upto;
+    return n;
+  });
+  counts.push(last);
+  let k = 0;
+  counts.forEach((n, d) => { for (let i = 0; i < n; i++) holes[k++].day = d + 1; });
+  return { holes, r: pitch * 0.34, pitch };
+}
+
 function publicPlayer(p) {
   return { id: p.id, name: p.name, face: p.face, hat: p.hat, color: p.color };
 }
@@ -117,7 +289,7 @@ function room(env, code) {
 
 async function tellRoom(env, code, msg) {
   try {
-    await room(env, code).fetch('https://room/broadcast', { method: 'POST', body: JSON.stringify(msg) });
+    await room(env, code).fetch(msg.type === 'scored' ? 'https://room/scored' : 'https://room/broadcast', { method: 'POST', body: JSON.stringify(msg) });
   } catch { /* live room is best effort */ }
 }
 
@@ -127,7 +299,8 @@ async function handleApi(req, env, url) {
 
   // ---- families
   if (parts[1] === 'families' && parts.length === 2 && method === 'POST') {
-    const body = await req.json().catch(() => ({}));
+    if (await limited(env, 'STRICT_LIMIT', req, 'family')) return bad('slow down', 429);
+    const body = (await readJson(req)) || {};
     const name = cleanText(body.name, 30);
     for (let i = 0; i < 5; i++) {
       const code = newCode();
@@ -144,35 +317,54 @@ async function handleApi(req, env, url) {
   if (parts[1] === 'families' && parts.length === 3 && method === 'GET') {
     const code = cleanCode(parts[2]);
     const fam = await env.DB.prepare('SELECT code, name, created FROM families WHERE code = ?').bind(code).first();
-    if (!fam) return bad('no such family', 404);
-    const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
-    const me = url.searchParams.get('player');
-    const [members, scores, hugs] = await env.DB.batch([
-      env.DB.prepare('SELECT id, name, face, hat, color, last_seen, created, pin_hash IS NOT NULL AS has_pin FROM players WHERE family = ? ORDER BY created').bind(code),
-      env.DB.prepare('SELECT s.player_id, s.day, s.best, s.done FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ?').bind(code, season),
-      env.DB.prepare('SELECT from_id, emoji, created FROM hugs WHERE family = ? AND to_id = ? AND created > ? ORDER BY created DESC LIMIT 30').bind(code, me || '', Date.now() - 3 * 86400000),
+    if (!fam) {
+      // a wrong code: someone may be guessing codes, so wrong ones are limited per IP
+      if (await limited(env, 'STRICT_LIMIT', req, 'guess')) return bad('slow down', 429);
+      return bad('no such family', 404);
+    }
+    const s = Math.floor(Number(url.searchParams.get('season')));
+    const season = s >= 2025 && s <= 2100 ? s : seasonOf(new Date());
+    const meId = cleanId(req.headers.get('X-Player') || url.searchParams.get('player'));
+    const p = meId ? await authPlayer(env, meId, req.headers.get('X-Token'), { pending: true }) : null;
+    const mine = p && p.family === code;
+    const all = await env.DB.prepare('SELECT id, name, face, hat, color, last_seen, created, pin_hash IS NOT NULL AS has_pin, approved FROM players WHERE family = ? ORDER BY created').bind(code).all();
+    const members = all.results.filter(m => m.approved).map(({ approved, ...m }) => m);
+    if (!mine || !p.approved) {
+      // someone with the code who isn't in (yet): the faces to pick "that's me" from, nothing else
+      return json({
+        family: { code: fam.code, name: fam.name, created: fam.created }, season,
+        members: members.map(m => ({ id: m.id, name: m.name, face: m.face, hat: m.hat, color: m.color, created: m.created, has_pin: m.has_pin })),
+        scores: {}, hugs: [], pending: [], me: mine ? 'pending' : 'none',
+      });
+    }
+    const [scores, hugs] = await env.DB.batch([
+      env.DB.prepare('SELECT s.player_id, s.day, s.best, s.done FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ? AND p.approved = 1').bind(code, season),
+      env.DB.prepare('SELECT from_id, emoji, created FROM hugs WHERE family = ? AND to_id = ? AND created > ? ORDER BY created DESC LIMIT 30').bind(code, p.id, Date.now() - 3 * 86400000),
     ]);
     const byPlayer = {};
     for (const s of scores.results) (byPlayer[s.player_id] ||= {})[s.day] = { b: s.best, d: s.done ? 1 : 0 };
-    return json({ family: fam, season, members: members.results, scores: byPlayer, hugs: hugs.results });
+    // newcomers waiting at the door: any member can let them in
+    const pending = all.results.filter(m => !m.approved).map(m => ({ id: m.id, name: m.name, face: m.face, hat: m.hat, color: m.color, created: m.created }));
+    return json({ family: fam, season, members, scores: byPlayer, hugs: hugs.results, pending, me: 'member' });
   }
 
   // ---- players
   if (parts[1] === 'players' && parts.length === 3 && method === 'PUT') {
-    const id = cleanText(parts[2], 40);
-    const body = await req.json().catch(() => null);
-    if (!body || !id || !body.token || String(body.token).length < 20) return bad('missing fields');
+    const id = cleanId(parts[2]);
+    const body = await readJson(req);
+    if (!body || !id || !TOKEN_RE.test(String(body.token || ''))) return bad('missing fields');
     const family = cleanCode(body.family);
     const fam = await env.DB.prepare('SELECT code FROM families WHERE code = ?').bind(family).first();
     if (!fam) return bad('no such family', 404);
-    const ch = body.character || {};
+    const ch = body.character && typeof body.character === 'object' ? body.character : {};
+    const face = cleanText(ch.face, FACE_MAX);
     const row = {
-      name: cleanText(ch.name, NAME_MAX), face: cleanText(ch.face, FACE_MAX) || '🦌',
-      hat: cleanText(ch.hat, FACE_MAX) || 'none', color: cleanText(ch.color, 9) || '#e63946',
+      name: cleanText(ch.name, NAME_MAX), face: validFace(face) ? face : '🦌',
+      hat: HAT_RE.test(String(ch.hat || '')) ? ch.hat : 'none', color: COLOR_RE.test(String(ch.color || '')) ? ch.color : '#e63946',
     };
     const hash = await sha256(body.token);
     const pin = PIN_RE.test(String(body.pin || '')) ? await pinHash(id, body.pin) : null;
-    const existing = await env.DB.prepare('SELECT id, token_hash, family, created FROM players WHERE id = ?').bind(id).first();
+    const existing = await env.DB.prepare('SELECT id, token_hash, family, created, approved FROM players WHERE id = ?').bind(id).first();
     const now = Date.now();
     if (existing && !await ownsPlayer(env, existing, body.token)) return bad('not yours', 403);
     // profiles belong to one family; playing in another family makes a separate profile there
@@ -180,20 +372,48 @@ async function handleApi(req, env, url) {
     // the face must be free in this family; whoever joined first keeps it
     const arriving = !existing || existing.family !== family;
     const key = faceKey(row.face);
-    const fam2 = await env.DB.prepare('SELECT id, name, face, created FROM players WHERE family = ? AND id != ?').bind(family, id).all();
+    const fam2 = await env.DB.prepare('SELECT id, name, face, created, approved FROM players WHERE family = ? AND id != ?').bind(family, id).all();
     const clash = fam2.results.find(m => faceKey(m.face) === key && (arriving || m.created < existing.created));
     if (clash) return json({ error: 'face taken', by: { id: clash.id, name: clash.name } }, 409);
+    if (arriving && fam2.results.length >= FAMILY_MAX) return bad('family is full', 409);
+    // a newcomer waits until someone in the family lets them in; the very first one starts the family
+    const waiting = fam2.results.filter(m => !m.approved).length;
+    if (arriving && waiting >= 5) return bad('too many waiting', 429);
+    const approved = existing ? existing.approved : (fam2.results.some(m => m.approved) ? 0 : 1);
     if (existing) {
       await env.DB.prepare('UPDATE players SET family = ?, name = ?, face = ?, hat = ?, color = ?, last_seen = ? WHERE id = ?')
         .bind(family, row.name, row.face, row.hat, row.color, now, id).run();
       if (pin) await env.DB.prepare('UPDATE players SET pin_hash = ? WHERE id = ?').bind(pin, id).run();
       if (existing.family !== family) await tellRoom(env, existing.family, { type: 'members' });
     } else {
-      await env.DB.prepare('INSERT INTO players (id, family, token_hash, name, face, hat, color, created, last_seen, pin_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, family, hash, row.name, row.face, row.hat, row.color, now, now, pin).run();
+      await env.DB.prepare('INSERT INTO players (id, family, token_hash, name, face, hat, color, created, last_seen, pin_hash, approved) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, family, hash, row.name, row.face, row.hat, row.color, now, now, pin, approved).run();
     }
     await tellRoom(env, family, { type: 'members' });
-    return json({ ok: true, player: { id, ...row } });
+    return json({ ok: true, approved: !!approved, player: { id, ...row } });
+  }
+
+  // Let a newcomer in, or turn them away (their profile is removed; they can
+  // ask again). Anyone already in the family can answer.
+  if (parts[1] === 'players' && parts.length === 4 && parts[3] === 'approve' && method === 'POST') {
+    const body = await readJson(req);
+    if (!body) return bad('missing body');
+    const p = await authPlayer(env, body.playerId, body.token);
+    if (!p || !p.approved) return bad('not yours', 403);
+    const id = cleanId(parts[2]);
+    const n = id && await env.DB.prepare('SELECT id FROM players WHERE id = ? AND family = ? AND approved = 0').bind(id, p.family).first();
+    if (!n) return bad('nobody waiting', 404);
+    if (body.yes === true) {
+      await env.DB.prepare('UPDATE players SET approved = 1 WHERE id = ?').bind(id).run();
+    } else {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM player_tokens WHERE player_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM claim_tries WHERE player_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM players WHERE id = ? AND approved = 0').bind(id),
+      ]);
+    }
+    await tellRoom(env, p.family, { type: 'members' });
+    return json({ ok: true });
   }
 
   // "That's me": someone who joins with the family code on a new device (or
@@ -201,21 +421,17 @@ async function handleApi(req, env, url) {
   // and enters their PIN. The new device gets its own token,
   // so the old device keeps working too.
   if (parts[1] === 'players' && parts.length === 4 && parts[3] === 'claim' && method === 'POST') {
-    const id = cleanText(parts[2], 40);
-    const body = await req.json().catch(() => null);
-    if (!body || !id || !body.token || String(body.token).length < 20) return bad('missing fields');
+    if (await limited(env, 'STRICT_LIMIT', req, 'claim')) return bad('too many tries', 429);
+    const id = cleanId(parts[2]);
+    const body = await readJson(req);
+    if (!body || !id || !TOKEN_RE.test(String(body.token || ''))) return bad('missing fields');
     const family = cleanCode(body.family);
     const p = await env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(id).first();
     if (!p || p.family !== family) return bad('not in this family', 404);
     if (!p.pin_hash) return bad('no pin', 409);
-    const since = Date.now() - TRY_WINDOW;
-    const tries = await env.DB.prepare('SELECT COUNT(*) AS n FROM claim_tries WHERE player_id = ? AND at > ?').bind(p.id, since).first();
-    if ((tries?.n || 0) >= TRIES) return bad('too many tries', 429);
+    if (await pinLocked(env, p.id)) return bad('too many tries', 429);
     if (!PIN_RE.test(String(body.pin || '')) || await pinHash(p.id, body.pin) !== p.pin_hash) {
-      await env.DB.batch([
-        env.DB.prepare('INSERT INTO claim_tries (player_id, at) VALUES (?, ?)').bind(p.id, Date.now()),
-        env.DB.prepare('DELETE FROM claim_tries WHERE at < ?').bind(since),
-      ]);
+      await wrongPin(env, p.id);
       return bad('wrong pin', 403);
     }
     const hash = await sha256(body.token);
@@ -231,16 +447,14 @@ async function handleApi(req, env, url) {
   // later starts fresh. Needs this device's token, and the PIN when one is
   // set (same 5-try lock as claims).
   if (parts[1] === 'players' && parts.length === 4 && parts[3] === 'leave' && method === 'POST') {
-    const body = await req.json().catch(() => null);
+    const body = await readJson(req);
     if (!body) return bad('missing body');
-    const p = await authPlayer(env, cleanText(parts[2], 40), body.token);
+    const p = await authPlayer(env, parts[2], body.token, { pending: true });
     if (!p) return bad('not yours', 403);
     if (p.pin_hash) {
-      const since = Date.now() - TRY_WINDOW;
-      const tries = await env.DB.prepare('SELECT COUNT(*) AS n FROM claim_tries WHERE player_id = ? AND at > ?').bind(p.id, since).first();
-      if ((tries?.n || 0) >= TRIES) return bad('too many tries', 429);
+      if (await pinLocked(env, p.id)) return bad('too many tries', 429);
       if (!PIN_RE.test(String(body.pin || '')) || await pinHash(p.id, body.pin) !== p.pin_hash) {
-        await env.DB.prepare('INSERT INTO claim_tries (player_id, at) VALUES (?, ?)').bind(p.id, Date.now()).run();
+        await wrongPin(env, p.id);
         return bad('wrong pin', 403);
       }
     }
@@ -249,6 +463,7 @@ async function handleApi(req, env, url) {
       env.DB.prepare('DELETE FROM player_tokens WHERE player_id = ?').bind(p.id),
       env.DB.prepare('DELETE FROM claim_tries WHERE player_id = ?').bind(p.id),
       env.DB.prepare('DELETE FROM hugs WHERE from_id = ? OR to_id = ?').bind(p.id, p.id),
+      env.DB.prepare('DELETE FROM rounds WHERE player_id = ?').bind(p.id),
       env.DB.prepare('DELETE FROM players WHERE id = ?').bind(p.id),
     ]);
     // their photos and reactions go with them
@@ -257,16 +472,43 @@ async function handleApi(req, env, url) {
     return json({ ok: true });
   }
 
-  // ---- scores
-  if (parts[1] === 'scores' && method === 'POST') {
-    const body = await req.json().catch(() => null);
+  // ---- rounds: the server notes when a round starts, so a score can't be sent
+  // without really playing (a round is 45 s; see ROUND_MIN_MS)
+  if (parts[1] === 'rounds' && parts.length === 2 && method === 'POST') {
+    const body = await readJson(req);
     if (!body) return bad('missing body');
     const p = await authPlayer(env, body.playerId, body.token);
-    if (!p) return bad('unknown player', 403);
+    if (!p || !p.approved) return bad('unknown player', 403);
+    const day = Math.floor(Number(body.day));
+    if (!(day >= 1 && day <= DAYS)) return bad('bad day');
+    if (!doorOpen(day)) return bad('door not open yet', 403);
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM rounds WHERE player_id = ? AND started < ?').bind(p.id, now - ROUND_MAX_MS),
+      env.DB.prepare('INSERT INTO rounds (id, player_id, day, started) VALUES (?, ?, ?, ?)').bind(id, p.id, day, now),
+    ]);
+    return json({ round: id });
+  }
+
+  // ---- scores
+  if (parts[1] === 'scores' && method === 'POST') {
+    const body = await readJson(req);
+    if (!body) return bad('missing body');
+    const p = await authPlayer(env, body.playerId, body.token);
+    if (!p || !p.approved) return bad('unknown player', 403);
     const day = Math.floor(Number(body.day));
     const points = Math.max(0, Math.min(MAX_POINTS, Math.floor(Number(body.points) || 0)));
     if (!(day >= 1 && day <= DAYS)) return bad('bad day');
     const nowUtc = Date.now();
+    // the round this score is from: started by this player, for this door,
+    // long enough ago to have been played, and used only once
+    const roundId = String(body.round || '');
+    if (!/^[0-9a-f]{32}$/.test(roundId)) return bad('no round', 409);
+    const round = await env.DB.prepare('DELETE FROM rounds WHERE id = ? AND player_id = ? AND day = ? RETURNING started').bind(roundId, p.id, day).first();
+    if (!round) return bad('no round', 409);
+    const took = nowUtc - round.started;
+    if (took < ROUND_MIN_MS || took > ROUND_MAX_MS) return bad('round too short', 409);
     const season = seasonOf(new Date(nowUtc));
     const opens = doorOpens(season, day);
     // points count whenever the door is open; the present (and family goals)
@@ -292,20 +534,66 @@ async function handleApi(req, env, url) {
     } else {
       await seen.run();
     }
-    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!body.done, counted, onTime, best, isDone });
+    // won: this round won the present on time (the room's gold presents go by this, not by what a page says)
+    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!body.done, counted, onTime, best, isDone, won: !!done });
     return json({ counted, onTime, best, done: isDone, season });
   }
 
   // ---- hugs (kept for when the other person comes online)
   if (parts[1] === 'hugs' && method === 'POST') {
-    const body = await req.json().catch(() => null);
+    const body = await readJson(req);
     if (!body) return bad('missing body');
     const p = await authPlayer(env, body.playerId, body.token);
-    if (!p) return bad('unknown player', 403);
-    const emoji = cleanText(body.emoji, 8) || '🤗';
-    const to = cleanText(body.to, 40) || null;
-    await env.DB.prepare('INSERT INTO hugs (family, from_id, to_id, emoji, created) VALUES (?, ?, ?, ?, ?)').bind(p.family, p.id, to, emoji, Date.now()).run();
-    return json({ ok: true });
+    if (!p || !p.approved) return bad('unknown player', 403);
+    const emoji = cleanEmoji(body.emoji, '🤗');
+    const to = cleanId(body.to);
+    if (!to) return bad('who to?');
+    const now = Date.now();
+    // only to someone in my own family, and at most 30 a minute (a toddler on the button)
+    const r = await env.DB.prepare(`INSERT INTO hugs (family, from_id, to_id, emoji, created)
+      SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM players WHERE id = ? AND family = ?)
+        AND (SELECT COUNT(*) FROM hugs WHERE family = ? AND from_id = ? AND created > ?) < 30`)
+      .bind(p.family, p.id, to, emoji, now, to, p.family, p.family, p.id, now - 60000).run();
+    return r.meta.changes ? json({ ok: true }) : bad('not sent', 429);
+  }
+
+  // ---- the golden ticket: its word stays here; the page gets the holes of
+  // the doors that have opened (all of them in test mode)
+  if (parts[1] === 'ticket' && parts.length === 2 && method === 'GET') {
+    // a family member's own ticket or a relative's (same family); test mode needs the passphrase
+    const all = isLocal(url) || await previewOk(req);
+    let seed = 'me';
+    if (!all) {
+      const p = await authPlayer(env, req.headers.get('X-Player'), req.headers.get('X-Token'));
+      if (!p || !p.approved) return bad('unknown player', 403);
+      seed = cleanId(url.searchParams.get('seed')) || p.id;
+      if (seed !== p.id && !await env.DB.prepare('SELECT 1 FROM players WHERE id = ? AND family = ? AND approved = 1').bind(seed, p.family).first()) return bad('not in your family', 403);
+    } else seed = cleanId(url.searchParams.get('seed')) || 'me';
+    const word = TICKET_WORDS[url.searchParams.get('lang')] || TICKET_WORDS.en;
+    const now = Date.now();
+    const t = wordHoles(word, seed);
+    const g = wordHoles(word, 'grid');
+    const xs = g.holes.map(o => o.x), ys = g.holes.map(o => o.y);
+    const round1 = v => Math.round(v * 100) / 100;
+    return json({
+      total: t.holes.length, r: round1(t.r), pitch: round1(t.pitch),
+      grid: { minX: round1(Math.min(...xs)), maxX: round1(Math.max(...xs)), minY: round1(Math.min(...ys)), maxY: round1(Math.max(...ys)) },
+      holes: t.holes.filter(o => all || doorOpen(o.day, now)).map(o => ({ x: round1(o.x), y: round1(o.y), day: o.day })),
+    });
+  }
+
+  // ---- test mode: the passphrase opens every door (kept in an http-only cookie)
+  if (parts[1] === 'preview' && parts.length === 2) {
+    if (method === 'DELETE') return new Response(null, { status: 204, headers: { 'Set-Cookie': 'xp=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict' } });
+    if (method !== 'POST') return bad('not found', 404);
+    if (await limited(env, 'STRICT_LIMIT', req, 'preview')) return bad('slow down', 429);
+    const body = await readJson(req);
+    const pass = String(body?.pass || '').trim().slice(0, 100);
+    if ((await sha256(pass)) !== PREVIEW_HASH) return bad('wrong passphrase', 403);
+    return new Response('{"ok":true}', { headers: {
+      'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+      'Set-Cookie': `xp=${encodeURIComponent(pass)}; Path=/; Max-Age=${30 * 86400}; HttpOnly; Secure; SameSite=Strict`,
+    } });
   }
 
   // ---- photos (family only)
@@ -315,8 +603,11 @@ async function handleApi(req, env, url) {
   if (parts[1] === 'live' && parts.length === 3) {
     if (req.headers.get('Upgrade') !== 'websocket') return bad('expected websocket', 426);
     const code = cleanCode(parts[2]);
+    // only pages of this site may open the family's live room
+    const origin = req.headers.get('Origin');
+    if (origin && new URL(origin).host !== url.host) return bad('wrong origin', 403);
     const p = await authPlayer(env, url.searchParams.get('player'), url.searchParams.get('token'));
-    if (!p || p.family !== code) return bad('not in this family', 403);
+    if (!p || p.family !== code || !p.approved) return bad('not in this family', 403);
     const fwd = new URL('https://room/connect');
     fwd.searchParams.set('player', p.id);
     // when the family was started (doors before it count fully, see the jar)
@@ -459,18 +750,87 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
+      if (await limited(env, 'API_LIMIT', req, 'api')) return secure(bad('slow down', 429));
+      // every call carries this device's token (the live room has it in its URL,
+      // as browsers can't add headers to a WebSocket); what it may do is checked per call
+      const open = url.pathname === '/api/preview' || url.pathname.startsWith('/api/live/');
+      if (!open && !TOKEN_RE.test(req.headers.get('X-Token') || '')) return secure(bad('no token', 401));
+      let res;
       try {
-        return await handleApi(req, env, url);
+        res = await handleApi(req, env, url);
       } catch (e) {
         console.error(e);
-        return bad('server error', 500);
+        res = bad('server error', 500);
       }
+      return res.status === 101 ? res : secure(res);
     }
-    if (url.pathname === '/' || url.pathname === '/index.html') return localizedPage(req, env, url);
-    if (url.pathname.startsWith('/v/')) return versionedAsset(req, env, url);
-    return env.ASSETS.fetch(req);
+    if (url.pathname === '/' || url.pathname === '/index.html') return secure(await localizedPage(req, env, url));
+    if (url.pathname.startsWith('/v/')) return secure(await versionedAsset(req, env, url));
+    const gated = await doorAsset(req, env, url, url.pathname);
+    if (gated) return secure(gated);
+    return secure(await env.ASSETS.fetch(req));
   },
 };
+
+// ---------------------------------------------------------------- security headers
+
+// Everything the site loads comes from itself, plus Google Fonts. (The same
+// policy is in public/_headers for files served without the worker.)
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' wss:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+function secure(res) {
+  const out = new Response(res.body, res);
+  const hd = out.headers;
+  hd.set('Content-Security-Policy', CSP);
+  hd.set('X-Content-Type-Options', 'nosniff');
+  hd.set('X-Frame-Options', 'DENY');
+  hd.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  hd.set('Strict-Transport-Security', 'max-age=31536000');
+  hd.set('Cross-Origin-Opener-Policy', 'same-origin');
+  hd.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
+  return out;
+}
+
+// ---------------------------------------------------------------- doors' own files
+// js/games/day-N.js is door N's game and js/story/N.js its story chapter.
+// Both are served only once the door has opened (in test mode and on a
+// developer's own computer, always). The games' real file names are never
+// served directly, so nobody can peek at a game by guessing its name.
+
+const GAME_NAMES = new Set(Object.values(GAME_FILES));
+
+async function doorAsset(req, env, url, path) {
+  let day = 0, file = null;
+  let m = path.match(/^\/js\/games\/day-(\d{1,2})\.js$/);
+  if (m) { day = Number(m[1]); file = GAME_FILES[day] && '/js/games/' + GAME_FILES[day]; }
+  else if ((m = path.match(/^\/js\/story\/(\d{1,2})\.js$/))) { day = Number(m[1]); file = path; }
+  else if ((m = path.match(/^\/js\/games\/([^/]+)$/)) && GAME_NAMES.has(m[1])) return notYet();
+  else return null;
+  if (!(day >= 1 && day <= DAYS) || !file) return notYet();
+  const open = doorOpen(day, Date.now(), EARLY_MS);
+  if (!open && !isLocal(url) && !(await previewOk(req))) return notYet();
+  const res = await env.ASSETS.fetch(new Request(new URL(file, url), { method: 'GET', headers: { Accept: req.headers.get('Accept') || '*/*' } }));
+  if (!res.ok) return res;
+  const out = new Response(res.body, res);
+  // a door seen early (test mode) must not stay in a shared cache
+  out.headers.set('Cache-Control', open ? 'no-cache' : 'private, no-store');
+  out.headers.delete('ETag');
+  return out;
+}
+
+const notYet = () => new Response('not found', { status: 404, headers: { 'cache-control': 'no-store', 'content-type': 'text/plain' } });
 
 // ---------------------------------------------------------------- link previews
 // A shared link shows a preview (title, text, picture). The page itself has an
@@ -526,6 +886,13 @@ async function versionedAsset(req, env, url) {
   const m = url.pathname.match(/^\/v\/([0-9a-f]+)(\/.*)$/);
   if (!m) return new Response('not found', { status: 404 });
   const inner = new URL(m[2] + url.search, url);
+  const gated = await doorAsset(req, env, inner, inner.pathname);
+  if (gated) {
+    if (!gated.ok) return gated;
+    const headers = new Headers(gated.headers);
+    if (headers.get('Cache-Control') === 'no-cache') headers.set('Cache-Control', m[1] === ASSET_VERSION ? 'public, max-age=31536000, immutable' : 'no-cache');
+    return new Response(gated.body, { status: gated.status, headers });
+  }
   const plain = new Request(inner, { method: req.method, headers: req.headers });
   plain.headers.delete('If-None-Match');
   plain.headers.delete('If-Modified-Since');
@@ -572,6 +939,7 @@ export class FamilyRoom extends DurableObject {
     super(ctx, env);
     this.lastSent = new Map();
     this.lastLive = new Map();
+    this.buckets = new WeakMap(); // socket -> { at, n }: messages in the last 2 s
     this.jars = null; // { season, jars: { day: n } }, loaded lazily from storage
     this.jarTimer = null;
     this.goAt = {};    // day -> when the lobby's round starts (everyone there is ready)
@@ -641,10 +1009,21 @@ export class FamilyRoom extends DurableObject {
       this.broadcast(await req.text());
       return new Response('ok');
     }
+    if (url.pathname === '/scored') {
+      // a round the server saved: if it won the present on time and was a
+      // round started together from the lobby, it counts toward gold
+      const text = await req.text();
+      this.broadcast(text);
+      try { const m = JSON.parse(text); if (m.won) await this.wonTogether(m.from, m.day); } catch { /* ignore */ }
+      return new Response('ok');
+    }
     if (url.pathname === '/connect') {
+      // a family of 40 with a few tabs each is far below this; it only stops floods
+      const all = this.ctx.getWebSockets();
+      const player = url.searchParams.get('player');
+      if (all.length >= 120 || this.ctx.getWebSockets(player).length >= 8) return new Response('too many', { status: 429 });
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
-      const player = url.searchParams.get('player');
       const start = Number(url.searchParams.get('start')) || 0;
       if (start && start !== this.famStart) { this.famStart = start; await this.ctx.storage.put('famStart', start); }
       this.ctx.acceptWebSocket(server, [player]);
@@ -758,8 +1137,16 @@ export class FamilyRoom extends DurableObject {
 
   async webSocketMessage(ws, raw) {
     if (typeof raw !== 'string' || raw.length > 500) return;
+    // a flood from one tab (a stuck loop or someone poking) is dropped: at most 40 messages in 2 s
+    const now0 = Date.now();
+    const b = this.buckets.get(ws) || { at: now0, n: 0 };
+    if (now0 - b.at > 2000) { b.at = now0; b.n = 0; }
+    b.n++;
+    this.buckets.set(ws, b);
+    if (b.n > 40) return;
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
     const a = ws.deserializeAttachment();
     if (!a) return;
     const wasStale = !this.alive(ws, a);
@@ -773,11 +1160,11 @@ export class FamilyRoom extends DurableObject {
     if (msg.type !== 'status') ws.serializeAttachment(a);
     if (msg.type === 'status') {
       a.state = ['calendar', 'lobby', 'playing', 'result', 'watching'].includes(msg.state) ? msg.state : 'calendar';
-      a.day = Number.isInteger(msg.day) ? msg.day : null;
+      a.day = Number.isInteger(msg.day) && msg.day >= 1 && msg.day <= DAYS ? msg.day : null;
       a.score = Math.max(0, Math.min(MAX_POINTS, Number(msg.score) || 0));
       a.goal = Math.max(0, Math.min(99, Math.floor(Number(msg.goal) || 0)));
       a.t = Math.max(0, Math.min(600, Math.round(Number(msg.t) || 0)));
-      a.watch = a.state === 'watching' && msg.watch ? String(msg.watch).slice(0, 40) : null;
+      a.watch = a.state === 'watching' ? cleanId(msg.watch) : null;
       a.ready = a.state === 'lobby' && msg.ready === true;
       a.watcher = a.state === 'lobby' && msg.watcher === true;
       a.push = a.ready && msg.push === true;
@@ -791,8 +1178,8 @@ export class FamilyRoom extends DurableObject {
       const last = this.lastSent.get(a.id) || 0;
       if (now - last < 250) return;
       this.lastSent.set(a.id, now);
-      const emoji = String(msg.emoji || '👏').slice(0, 8);
-      const to = msg.to ? String(msg.to).slice(0, 40) : null;
+      const emoji = cleanEmoji(msg.emoji, '👏');
+      const to = cleanId(msg.to);
       this.broadcast(JSON.stringify({ type: 'cheer', from: a.id, to, emoji }));
       return;
     }
@@ -801,35 +1188,14 @@ export class FamilyRoom extends DurableObject {
       const now = Date.now();
       if (a.state !== 'playing' || now - (this.lastLive.get(a.id) || 0) < 120) return;
       this.lastLive.set(a.id, now);
-      const day = Number.isInteger(msg.day) ? msg.day : a.day;
+      const day = a.day;
       const x = Math.max(0, Math.min(1, Number(msg.x) || 0)), y = Math.max(0, Math.min(1, Number(msg.y) || 0));
       this.broadcast(JSON.stringify({ type: 'live', from: a.id, day, k: 'tap', x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, hit: msg.hit === 0 ? 0 : 1 }), ws);
       return;
     }
-    if (msg.type === 'won') {
-      // I won this door's present in a round started together from the lobby
-      const day = Math.floor(Number(msg.day));
-      if (!(day >= 1 && day <= DAYS)) return;
-      const now = Date.now();
-      const opens = doorOpens(seasonOf(new Date(now)), day);
-      this.famStart ??= (await this.ctx.storage.get('famStart')) || 0;
-      if (now < opens || (now >= opens + DAY_MS + ROUND_GRACE_MS && opens >= this.famStart)) return;
-      const g = this.groups[day] ||= await this.ctx.storage.get('group:' + day);
-      // only the members of that round, and only soon after it started (a round is under a minute)
-      if (!g || !g.ids.includes(a.id) || now - g.at > 5 * 60000 || now < g.at) return;
-      if (!g.won.includes(a.id)) g.won.push(a.id);
-      await this.ctx.storage.put('group:' + day, g);
-      if (g.ids.every(id => g.won.includes(id))) {
-        const gs = await this.loadGolds();
-        gs.golds[day] = [...new Set([...(gs.golds[day] || []), ...g.ids])];
-        await this.ctx.storage.put('golds:' + gs.season, gs.golds);
-        this.broadcast(JSON.stringify({ type: 'gold', day, ids: g.ids }));
-      }
-      return;
-    }
     if (msg.type === 'jar') {
       const day = Math.floor(Number(msg.day));
-      if (!(day >= 1 && day <= DAYS) || a.state !== 'playing') return;
+      if (!(day >= 1 && day <= DAYS) || a.state !== 'playing' || a.day !== day) return;
       const now = Date.now();
       // only the newest door counts toward the family goal, the same window as presents
       // (doors that opened before the family was started count whenever played)
@@ -954,6 +1320,25 @@ export class FamilyRoom extends DurableObject {
       if (Object.keys(left).length !== Object.keys(v).length) await this.ctx.storage.put(k, left);
     }
     if (gone.length) this.broadcast(JSON.stringify({ type: 'photos', day: 0, from: id }));
+  }
+
+  /** Player `id` won door `day` in a round the server saved (see /scored).
+   *  If it was a round started together from the lobby and everyone in it
+   *  has now won, they all get a gold present. */
+  async wonTogether(id, day) {
+    if (!(day >= 1 && day <= DAYS)) return;
+    const now = Date.now();
+    const g = this.groups[day] ||= await this.ctx.storage.get('group:' + day);
+    // only the members of that round, and only soon after it started (a round is under a minute)
+    if (!g || !g.ids.includes(id) || now - g.at > 5 * 60000 || now < g.at) return;
+    if (!g.won.includes(id)) g.won.push(id);
+    await this.ctx.storage.put('group:' + day, g);
+    if (g.ids.every(i => g.won.includes(i))) {
+      const gs = await this.loadGolds();
+      gs.golds[day] = [...new Set([...(gs.golds[day] || []), ...g.ids])];
+      await this.ctx.storage.put('golds:' + gs.season, gs.golds);
+      this.broadcast(JSON.stringify({ type: 'gold', day, ids: g.ids }));
+    }
   }
 
   async webSocketClose(ws) {

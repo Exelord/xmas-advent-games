@@ -8,7 +8,9 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/", "/index.html", "/v/*"]
+    // doors' games and story chapters go through the worker, which serves
+    // them only once their door has opened
+    "run_worker_first": ["/api/*", "/", "/index.html", "/v/*", "/js/games/*", "/js/story/*"]
   },
   "d1_databases": [
     {
@@ -22,6 +24,13 @@
     "bindings": [{ "name": "ROOMS", "class_name": "FamilyRoom" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FamilyRoom"] }],
+  // Per-IP rate limits (Workers rate limiting): API_LIMIT for every API call,
+  // STRICT_LIMIT for creating families, wrong family codes, PIN claims and
+  // the test-mode passphrase.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "7201", "simple": { "limit": 300, "period": 60 } },
+    { "name": "STRICT_LIMIT", "namespace_id": "7202", "simple": { "limit": 20, "period": 60 } }
+  ],
   "observability": { "enabled": true },
   // Pull request builds (npx wrangler preview) use these settings. They get
   // their own Durable Object rooms automatically and a separate test database
@@ -38,6 +47,10 @@
     ],
     "durable_objects": {
       "bindings": [{ "name": "ROOMS", "class_name": "FamilyRoom" }]
-    }
+    },
+    "ratelimits": [
+      { "name": "API_LIMIT", "namespace_id": "7201", "simple": { "limit": 300, "period": 60 } },
+      { "name": "STRICT_LIMIT", "namespace_id": "7202", "simple": { "limit": 20, "period": 60 } }
+    ]
   }
 }

@@ -67,7 +67,8 @@ function authHeaders() {
 async function api(path, opts = {}) {
   const res = await fetch('/api' + path, {
     ...opts,
-    headers: { 'content-type': 'application/json', ...authHeaders() },
+    // every call carries this device's key; the server checks what it may do
+    headers: { 'content-type': 'application/json', 'x-token': token(), 'x-player': opts.player ?? store.player()?.id ?? '' },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -184,7 +185,7 @@ export function cancelNewProfile() {
 export async function claimPlayer(code, memberId, pin) {
   await api('/players/' + encodeURIComponent(memberId) + '/claim', { method: 'POST', body: { token: token(), family: code, pin } });
   fam.code = code;
-  const f = await api(`/families/${code}?player=${encodeURIComponent(memberId)}&season=${store.seasonYear()}`);
+  const f = await api(`/families/${code}?season=${store.seasonYear()}`, { player: memberId });
   const m = f.members.find(x => x.id === memberId);
   store.adoptPlayer({ ...m, pin }, f.scores[memberId] || {});
   fam.created = f.family?.created || 0;
@@ -228,17 +229,37 @@ export function leaveFamily() {
 export async function syncPlayer() {
   const p = store.player();
   if (!p || !fam.code) return;
-  await api('/players/' + encodeURIComponent(p.id), {
+  const r = await api('/players/' + encodeURIComponent(p.id), {
     method: 'PUT',
     body: { token: token(), family: fam.code, pin: p.pin, character: { name: p.name, face: p.face, hat: p.hat, color: p.color } },
   });
+  // a newcomer waits at the door until someone in the family lets them in
+  if (r && r.approved === false && !fam.waiting) { fam.waiting = true; saveFam(); }
 }
+
+/** Headers that say who this device is (for calls made outside this file). */
 
 export async function refresh() {
   if (!fam.code) return null;
   try {
     lastRefresh = Date.now();
-    family = await api(`/families/${fam.code}?player=${encodeURIComponent(store.player()?.id || '')}&season=${store.seasonYear()}`);
+    family = await api(`/families/${fam.code}?season=${store.seasonYear()}`);
+    // a newcomer waits until someone in the family lets them in
+    if (family.me === 'pending') {
+      family = null;
+      const fresh = !fam.waiting;
+      if (fresh) { fam.waiting = true; saveFam(); }
+      waitForDoor();
+      if (fresh) emit('family', null);
+      return null;
+    }
+    if (family.me !== 'member') {
+      family = null;
+      // they said no (or it was never a member here): this profile goes
+      if (fam.waiting) { leaveFamily(); emit('turnedAway'); }
+      return null;
+    }
+    if (fam.waiting) { fam.waiting = false; saveFam(); connect(); emit('admitted'); }
     if (family.family?.name !== fam.name || family.family?.created !== fam.created) {
       fam.name = family.family?.name || '';
       fam.created = family.family?.created || 0;
@@ -254,6 +275,27 @@ export async function refresh() {
     if (e.status === 404) leaveFamily();
     return null;
   }
+}
+
+// ---------------------------------------------------------------- letting newcomers in
+
+/** Am I waiting for someone in the family to let me in? */
+export function isWaiting() { return !!(fam.code && fam.waiting); }
+
+/** Newcomers waiting at the family's door (any member can let them in). */
+export function pendingMembers() { return family?.pending || []; }
+
+/** Let a newcomer in (yes) or turn them away. */
+export async function answerNewcomer(id, yes) {
+  await api('/players/' + encodeURIComponent(id) + '/approve', { method: 'POST', body: { playerId: store.player().id, token: token(), yes } });
+  await refresh();
+}
+
+// while waiting, ask every few seconds whether someone let me in
+let doorTimer = null;
+function waitForDoor() {
+  if (doorTimer) return;
+  doorTimer = setTimeout(() => { doorTimer = null; if (fam.waiting && !document.hidden) refresh(); else if (fam.waiting) waitForDoor(); }, 5000);
 }
 
 export function member(id) {
@@ -293,10 +335,28 @@ export function playedDay(day) {
 
 // ---------------------------------------------------------------- scores & hugs
 
+/** A round starts: the server notes the time (a score needs a round it saw
+ *  start). Tried a few times in the background; submitScore waits for it. */
+let roundP = null;
+export function startRound(day) {
+  roundP = null;
+  if (!fam.code || isPreview() || fam.waiting) return;
+  roundP = (async () => {
+    for (let i = 0; i < 4; i++) {
+      try { return { day, id: (await api('/rounds', { method: 'POST', body: { playerId: store.player().id, token: token(), day } })).round }; }
+      catch (e) { if (e.status && e.status < 500 && e.status !== 429) return null; await new Promise(r => setTimeout(r, 2000 * (i + 1))); }
+    }
+    return null;
+  })();
+}
+
 export async function submitScore(day, points, done) {
   if (!fam.code || isPreview()) return null;
   try {
-    const r = await api('/scores', { method: 'POST', body: { playerId: store.player().id, token: token(), day, points, done, tz: tz() } });
+    const round = await roundP;
+    roundP = null;
+    if (!round || round.day !== day) return null;
+    const r = await api('/scores', { method: 'POST', body: { playerId: store.player().id, token: token(), day, points, done, round: round.id, tz: tz() } });
     if (r.counted && family) {
       const me = store.player().id;
       (family.scores[me] ||= {})[day] = { b: r.best, d: r.done ? 1 : 0 };
@@ -421,12 +481,6 @@ export function jarOf(day) {
   return fam.code && ws && ws.readyState === 1 ? (jars[day] || 0) : null;
 }
 
-/** I won door `day` in a round started together from the lobby: tell the room
- *  (when everyone in that round wins, they all get a gold present). */
-export function reportWon(day) {
-  send({ type: 'won', day });
-}
-
 /** Did member `id` win door `day` gold (together with everyone they played with)? */
 export function isGold(id, day) {
   return !!golds[day]?.includes(id);
@@ -449,7 +503,7 @@ export function watchersOf(id) {
 }
 
 export function connect() {
-  if (!fam.code || !store.player() || isPreview() || document.hidden) return;
+  if (!fam.code || !store.player() || isPreview() || document.hidden || fam.waiting) return;
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
   clearTimeout(wsTimer);
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
