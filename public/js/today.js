@@ -78,7 +78,7 @@ function celebrateOnce(day) {
 /** The message sent to someone who hasn't played yet. */
 function nudgeText(m, day) {
   const g = gameFor(day);
-  return t('nudgeText', { name: displayName(m), game: g ? gameTitle(day, g) : '', icon: g?.icon || '🎄' }) + '\n' + net.inviteLink();
+  return t('nudgeText', { name: displayName(m), game: g ? gameTitle(day, g) : '' }) + '\n' + net.inviteLink();
 }
 
 // ---------------------------------------------------------------- the family tree card
@@ -158,7 +158,7 @@ export function faceTree(list, { allLit = false, gifts = null } = {}) {
       h('i', { class: 'ft-string' }), pic);
     face.style.setProperty('--c', x.m.color || '#f2c14e');
     if (x.opened) face.append(h('span', { class: 'ft-gift emoji' }, '🎁'));
-    else if (x.played === false) face.append(h('span', { class: 'ft-zz' }, 'z', h('small', {}, 'z')));
+    else if (x.played === false) face.append(h('span', { class: 'ft-zz emoji' }, '💤'));
     box.append(face);
   });
   return box;

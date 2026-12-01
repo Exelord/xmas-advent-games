@@ -43,4 +43,5 @@ browser, including every instrument of the carol band (no sample files). The
 24 carols and the menu tune ("Jingle Bells") are public domain, in our own
 arrangements; the list with composers is in `public/js/carols.js`. Hear them at
 `/jukebox.html`.
-Pictures are the device's own emoji.
+Pictures are our own storybook SVG drawings (`public/js/art.js`, `public/js/icons.js`);
+emoji are only used as names in the code and never shown.

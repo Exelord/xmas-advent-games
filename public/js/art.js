@@ -274,6 +274,12 @@ export function artFor(emoji) {
 
 export const ART_NAMES = Object.keys(D);
 
+/** more drawings (icons.js adds the buttons, signs and little faces) */
+export function registerArt(drawings, emoji) {
+  for (const [k, f] of Object.entries(drawings)) if (!D[k]) { D[k] = f; ART_NAMES.push(k); }
+  Object.assign(EMOJI, emoji);
+}
+
 const urls = new Map();
 /** data: URL of a drawing, built once */
 export function artURL(name) {
