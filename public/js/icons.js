@@ -90,19 +90,13 @@ const envelope = (seal) => `<rect x="8" y="22" width="84" height="60" rx="8" ${s
   + (seal ? heart(50, 56, .38, '#ff5d73') : '');
 
 // a pointing hand: a mitten with one finger out (dir: 1 up, -1 down)
-const pointer = (dir = 1) => `<g transform="${dir < 0 ? 'rotate(180 50 50)' : ''}">`
-  // the pointing finger: short and round, with a nail and a crease
-  + `<rect x="31" y="6" width="19" height="50" rx="9.5" ${st(SKIN)}/>`
-  + `<rect x="35" y="9" width="11" height="10" rx="4.5" fill="#fff1e4" stroke="${INK}" stroke-width="2"/><path d="M35 36 q5.5 3 11 0" ${line(2.2)}/>`
-  // the fist, three curled fingers stacked on it
-  + `<path d="M28 50 Q28 44 36 44 H72 Q82 44 82 54 V74 Q82 88 66 88 H42 Q28 88 28 74 Z" ${st(SKIN)}/>`
-  + `<rect x="48" y="43" width="34" height="14" rx="7" ${st(SKIN)}/><rect x="48" y="56" width="34" height="14" rx="7" ${st(SKIN)}/><rect x="48" y="69" width="31" height="13" rx="6.5" ${st(SKIN)}/>`
-  // the thumb folded across the front
-  + `<rect x="25" y="58" width="32" height="14" rx="7" transform="rotate(24 25 65)" ${st('#f0c09a')}/>`
-  // the sleeve, like the thumbs-up
-  + `<rect x="24" y="84" width="62" height="15" rx="6" ${st('#5aa6ff')}/><circle cx="74" cy="91.5" r="3.2" fill="#fff"/>`
-  + `<path d="M10 22 l7 4 M8 38 h8 M58 12 l7 -4" ${line(3.4, '#ffc93c')}/>`
-  + '</g>'
+// The pointing hand is Phosphor's "HandPointing" (duotone), MIT licence,
+// (c) 2023 Phosphor Icons, https://phosphoricons.com, in our colours.
+const PH_HAND_FILL = 'M216,116v36a80,80,0,0,1-80,80c-44.18,0-55.81-24-93.32-90a20,20,0,0,1,34.64-20L96,152V44a20,20,0,0,1,40,0v56a20,20,0,0,1,40,0v16a20,20,0,0,1,40,0Z';
+const PH_HAND_LINE = 'M196,88a27.86,27.86,0,0,0-13.35,3.39A28,28,0,0,0,144,74.7V44a28,28,0,0,0-56,0v80l-3.82-6.13A28,28,0,0,0,35.73,146l4.67,8.23C74.81,214.89,89.05,240,136,240a88.1,88.1,0,0,0,88-88V116A28,28,0,0,0,196,88Zm12,64a72.08,72.08,0,0,1-72,72c-37.63,0-47.84-18-81.68-77.68l-4.69-8.27,0-.05A12,12,0,0,1,54,121.61a11.88,11.88,0,0,1,6-1.6,12,12,0,0,1,10.41,6,1.76,1.76,0,0,0,.14.23l18.67,30A8,8,0,0,0,104,152V44a12,12,0,0,1,24,0v68a8,8,0,0,0,16,0V100a12,12,0,0,1,24,0v20a8,8,0,0,0,16,0v-4a12,12,0,0,1,24,0Z';
+const pointer = (dir = 1) => `<g transform="${dir < 0 ? 'rotate(180 50 50)' : ''}"><g transform="translate(-4 -4) scale(.43)">`
+  + `<path d="${PH_HAND_FILL}" fill="${SKIN}"/><path d="${PH_HAND_LINE}" fill="${INK}"/></g>`
+  + `<path d="M24 14 l8 5 M18 30 h9 M64 8 l7 -5" ${line(3.4, '#ffc93c')}/></g>`
 
 const D = {
   // --- buttons

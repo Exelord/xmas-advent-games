@@ -45,3 +45,4 @@ arrangements; the list with composers is in `public/js/carols.js`. Hear them at
 `/jukebox.html`.
 Pictures are our own storybook SVG drawings (`public/js/art.js`, `public/js/icons.js`);
 emoji are only used as names in the code and never shown.
+The pointing hand is Phosphor Icons' HandPointing (MIT, (c) 2023 Phosphor Icons, https://phosphoricons.com).
