@@ -592,7 +592,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ft-face.on .avatar { background: #fff8e6; box-shadow: 0 0 0 3px var(--c), 0 0 0 6px #ffe28a, 0 0 22px 8px rgba(255, 210, 100, .8); }
 /* the little gold hook each face hangs from */
 .ft-string { position: absolute; left: 50%; top: -9px; width: 6px; height: 8px; margin-left: -3px; border: 2px solid #d9a632; border-bottom: 0; border-radius: 4px 4px 0 0; }
-.ft-gift { position: absolute; right: -10px; bottom: -8px; font-size: 18px; }
 .ft-zz { position: absolute; right: -10px; top: -12px; font-size: 16px; line-height: 1; }
 .ft-total { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 800 22px var(--serif); color: var(--gold-ink); }
 .ft-total .emoji { font-size: 24px; }
@@ -928,6 +927,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 18px; background: var(--glass-2); border: 1px solid var(--line); }
 .tt-row.me { border: 2px solid var(--gold); background: #fff6dc; }
 .tt-row .tt-pos { width: 26px; font-size: 22px; text-align: center; }
+.tt-row .tt-score { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 15px; color: var(--ink-soft); }
+.tt-row .tt-score .emoji { font-size: 14px; }
 .tt-row .tt-pts { color: var(--gold); font-weight: 900; font-size: 18px; display: flex; align-items: center; gap: 3px; }
 .tt-row .tt-act { display: flex; gap: 6px; margin-left: auto; }
 .tt-row .tt-name { flex: 1; min-width: 60px; text-align: left; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

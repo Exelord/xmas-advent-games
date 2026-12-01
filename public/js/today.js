@@ -157,8 +157,7 @@ export function faceTree(list, { allLit = false, gifts = null } = {}) {
     const face = h('div', { class: 'ft-face' + (on ? ' on' : '') + (x.me ? ' me' : ''), style: { left: u * 100 + '%', top: v * 100 + '%', width: size * 100 + '%', animationDelay: i * 0.06 + 's' } },
       h('i', { class: 'ft-string' }), pic);
     face.style.setProperty('--c', x.m.color || '#f2c14e');
-    if (x.opened) face.append(h('span', { class: 'ft-gift emoji' }, '🎁'));
-    else if (x.played === false) face.append(h('span', { class: 'ft-zz emoji' }, '💤'));
+    if (x.played === false) face.append(h('span', { class: 'ft-zz emoji' }, '💤'));
     box.append(face);
   });
   return box;
@@ -195,9 +194,9 @@ export function familyCard({ onPlay }) {
       h('span', { class: 'tt-pos emoji' }, x.presents && medals[i] ? medals[i] : ''),
       avatar(x.m, 42),
       h('span', { class: 'tt-name' }, displayName(x.m)),
-      h('span', { class: 'tt-pts' }, h('span', { class: 'emoji' }, '🎁'), String(x.presents)));
+      h('span', { class: 'tt-pts' }, h('span', { class: 'emoji' }, '🎁'), String(x.presents), h('span', { class: 'tt-score' }, h('span', { class: 'emoji' }, '⭐'), String(x.points))));
     const act = h('span', { class: 'tt-act' });
-    if (x.played) act.append(h('span', { class: 'emoji tt-done' }, x.opened ? '🎁' : '✅'));
+    if (x.played) act.append(h('span', { class: 'emoji tt-done' }, '✅'));
     else if (x.played === false && x.me) act.append(h('button', { class: 'big-btn emoji pulse tt-play', 'aria-label': t('start'), onclick: () => { close(); onPlay(day); } }, '▶️'));
     else if (x.played === false && goal) {
       const text = nudgeText(x.m, day);
