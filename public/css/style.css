@@ -380,7 +380,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .overlay {
   position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 34, .78);
-  display: flex; align-items: center; justify-content: center; animation: fadein .2s;
+  display: flex; flex-direction: column; align-items: center; animation: fadein .2s;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;   /* the overlay scrolls a tall card as one piece */
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 @keyframes fadein { from { opacity: 0; } }
@@ -390,10 +391,10 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   --cream: var(--ink); --cream-dim: var(--ink-soft);
   --glass: var(--paper-2); --glass-2: rgba(200, 215, 255, .06); --line: rgba(200, 215, 255, .14);
   position: relative;
+  /* the card is one page: paper, texture, frame and words all move together.
+     A tall card does not scroll inside itself: the dark overlay around it
+     scrolls, so nothing can slide apart (no parallax, no iOS bounce gaps). */
   background:
-    radial-gradient(circle at 14% 9%, rgba(255,255,255,.55) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 86% 6%, rgba(255,255,255,.4) 0 .9px, transparent 1.4px),
-    radial-gradient(circle at 70% 15%, rgba(255,246,214,.35) 0 .8px, transparent 1.3px),
     radial-gradient(ellipse 80% 40% at 50% 0%, var(--paper-glow), transparent 70%),
     radial-gradient(ellipse 120% 60% at 50% 120%, rgba(255, 196, 110, .09), transparent 70%),
     var(--tex-knit) 50% 15px / 48px 22px repeat-x,
@@ -401,9 +402,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
     var(--tex-grain) 0 0 / 200px 200px,
     var(--paper);
   color: var(--ink); border-radius: 28px; border: 1px solid var(--paper-edge);
-  --card-pt: 44px;
-  padding: var(--card-pt) 20px 7px;   /* 7px: the bottom ::after strip is the rest of the bottom padding */ width: min(520px, 100%); max-height: 100%; overflow-y: auto; text-align: center;
-  background-attachment: local;   /* the paper (snow, knit band) scrolls with the words, not behind them */
+  padding: 44px 20px 22px; width: min(520px, 100%); margin: auto 0; flex: 0 0 auto; text-align: center;
   box-shadow: inset 0 0 0 7px var(--paper), inset 0 0 0 8.5px var(--paper-gold), 0 24px 60px rgba(0, 0, 0, .55);
   animation: pop .35s cubic-bezier(.2,1.6,.4,1);
 }
@@ -430,32 +429,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .big-btn.blue { background: linear-gradient(180deg, #5f95e0, #3a6dbd); }
 .btn-row { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
 /* The buttons at the bottom of a card float like an iOS toolbar: no bar
-   behind them, just the buttons, pinned a little above the card's bottom
-   edge while the words and pictures scroll underneath. ::after (below) keeps
-   the card's printed frame clean at the bottom, like ::before at the top. */
+   behind them, just the buttons. On a card taller than the phone they stay
+   pinned near the bottom of the screen while the card scrolls past. */
 .card > .btn-row:last-child {
-  position: sticky; bottom: 7px; z-index: 3;   /* sticky stops at the card's 7px padding: +7px puts the buttons 14px above the edge */
+  position: sticky; bottom: calc(14px + var(--safe-bottom)); z-index: 3;
   margin: 14px 0 0; padding: 0; background: none; pointer-events: none;
 }
 .card > .btn-row:last-child > * { pointer-events: auto; }
-.card::after {
-  content: ""; display: block; position: sticky; bottom: 0; z-index: 2; pointer-events: none;
-  height: 22px; margin: -15px -13px 0;
-  border: 1.5px solid var(--paper-gold); border-top: 0; border-radius: 0 0 20px 20px;
-  background: linear-gradient(0deg, var(--paper) 45%, var(--paper-fade));
-  box-shadow: 0 7px 0 7px var(--paper);
-}
-/* The top edge of a card stays clean while it scrolls: a thin sticky strip
-   of paper redraws the printed frame (gold line, round corners) and fades
-   out below it, so words and pictures slide under the frame, never over it.
-   It fills the card's top padding, so it takes no room from the content. */
-.card::before {
-  content: ""; display: block; position: sticky; top: calc(7px - var(--card-pt)); z-index: 2; pointer-events: none;
-  height: calc(var(--card-pt) - 7px); margin: calc(7px - var(--card-pt)) -13px 0;
-  border: 1.5px solid var(--paper-gold); border-bottom: 0; border-radius: 20px 20px 0 0;
-  background: linear-gradient(180deg, var(--paper) 45%, var(--paper-fade));
-  box-shadow: 0 -7px 0 7px var(--paper);
-}
 /* buttons in cards are smaller than the big ones on the page: still a fat
    target for little fingers (64px), but they leave room for the card itself */
 .card .big-btn { min-width: 76px; height: 52px; padding: 0 18px 4px; border-radius: 26px; font-size: 26px; gap: 6px;
@@ -571,12 +551,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .av-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
 /* PERFORMANCE: no filters on the main page (each one is an extra paint surface while scrolling) */
 .calendar-wrap .av-svg, .topbar .av-svg { filter: none; }
-.av-eyes { animation: blink 6s infinite; }
-/* no blinking on the calendar: it keeps the phone redrawing (battery) */
-.calendar-wrap .av-eyes, .topbar .av-eyes { animation: none; }
-@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+/* faces come alive through life.js: short one-shot animations on screen only, nothing loops */
+.av-fx { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 90; pointer-events: none; contain: layout style; }
+.av-snowball, .av-star { position: absolute; display: block; will-change: transform; }
+.av-snowball { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 45%, #dbe7f5 75%, #b8c8df); }
+.av-star { background: #ffd84d; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 
-.maker { --card-pt: 16px; }
+.maker { padding-top: 16px; }
 .maker-top { position: relative; display: flex; justify-content: center; margin: 12px 0 8px; }
 .maker-preview { display: inline-block; padding-top: 30px; filter: drop-shadow(0 0 30px rgba(255, 201, 74, .25)); }
 /* short phones: a smaller preview leaves room for the choices above the pinned buttons */
@@ -659,7 +640,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-green::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 26%, rgba(238,243,251,.95) 26% 30%, transparent 30% 53%, rgba(238,243,251,.95) 53% 57%, transparent 57%); }
 .gift-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
 .gift-slot { aspect-ratio: 1; border-radius: 12px; background: var(--glass-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--cream-dim); font-family: var(--serif); }
-.gift-slot .emoji { font-size: 24px; }
+.gift-slot .emoji { font-size: 24px; display: inline-block; }
 .gift-slot.got { background: radial-gradient(circle, #ffe7b0, #f7c978); color: #7a4a06; border-color: #e0a84a; animation: pop .4s backwards; }
 .grand-total { font-size: 56px; font-weight: 900; color: var(--gold); line-height: 1; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 
@@ -688,7 +669,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   #snow { display: none; }
-  .av-eyes { animation: none; }
 }
 
 /* ---------- scenery ---------- */
@@ -904,7 +884,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* the little wooden foot of a game piece, under each face */
 .pawn::after { content: ""; display: block; width: 24px; height: 9px; margin-top: -3px; border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
   background: linear-gradient(#fff8e6, #d9cdb0); box-shadow: 0 2px 0 rgba(30, 40, 80, .28); }
-.pawn.me .avatar { box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px #fff8e6, 0 3px 6px rgba(20, 30, 70, .3); animation: bob 1.6s ease-in-out infinite; }
+.pawn.me .avatar { box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px #fff8e6, 0 3px 6px rgba(20, 30, 70, .3); }
 .pawn.me::after { width: 30px; height: 10px; background: linear-gradient(#ffe08a, #c99a2e); }
 .pawn.hopping { z-index: 100000 !important; }
 /* Pip, Moss and Spark on the road by today's door, waiting for the next one.
@@ -969,7 +949,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-bulb { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; opacity: .4; transition: opacity .5s; }
 .tt-bulb.on { opacity: 1; box-shadow: 0 0 0 2px #d9a632, 0 0 10px 3px rgba(255, 176, 72, .5); }
 @keyframes twinkle-on { 50% { box-shadow: 0 0 0 3px var(--c), 0 0 24px 8px var(--c); } }
-.tt-gift { position: absolute; right: -8px; bottom: -6px; font-size: 14px; }
 .tt-info { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tt-count { font-size: 22px; font-weight: 800; color: var(--ink-soft); }
 .tt-count b { font-size: 34px; color: var(--gold-ink); font-family: var(--serif); }
@@ -1042,7 +1021,15 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ks-lid { clip-path: inset(0 0 56% 0); z-index: 2; transform-origin: 50% 40%; transition: transform .25s ease, opacity .25s; }
 .ks-body { clip-path: inset(44% 0 0 0); z-index: 1; transform-origin: 50% 100%; transition: transform .25s ease, opacity .25s; }
 .ks-keep { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; z-index: 3; opacity: 0; transform: translateY(30%) scale(.3); }
-.ks-keep .ks-keep-img { position: static; }
+.ks-keep .ks-keep-img { position: static; transform-origin: 50% 85%; }
+/* once out, the keepsake floats and sways in the lamp light, and glints twinkle round it (only while this card is open) */
+.ks-box.open .ks-keep-img { animation: ks-float 3.4s ease-in-out 1.1s infinite; }
+@keyframes ks-float { 0%, 100% { transform: none; } 30% { transform: translateY(-6%) rotate(-4deg); } 70% { transform: translateY(-3%) rotate(4deg); } }
+.ks-box .glint { position: absolute; z-index: 4; width: 11%; aspect-ratio: 1; opacity: 0; pointer-events: none;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); background: #fffbe6; }
+.ks-box .g1 { left: 14%; top: 18%; } .ks-box .g2 { right: 12%; top: 34%; width: 8%; } .ks-box .g3 { left: 26%; bottom: 14%; width: 7%; }
+.ks-box.open .glint { animation: glint 2.8s ease-in-out 1.2s infinite; }
+.ks-box.open .g2 { animation-delay: 2.1s; } .ks-box.open .g3 { animation-delay: 2.7s; }
 .ks-box.shaking { animation: ks-shake .9s ease-in-out; }
 @keyframes ks-shake {
   0%, 100% { transform: none; } 15% { transform: rotate(-7deg) scale(1.03); } 30% { transform: rotate(6deg) scale(.98, 1.04); }
@@ -1063,6 +1050,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .keepsake .ks-words h2 { margin: 4px 0 2px; }
 /* a won door looks tappable */
 .door.opened .won { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ks-box.open .ks-keep-img, .ks-box.open .glint { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .ks-box.shaking, .ks-box.open .ks-lid, .ks-box.open .ks-body, .ks-box.open .ks-keep { animation-duration: .01s; } }
 
 /* the next door's countdown: a cream paper tag tied on below the number */
@@ -1232,3 +1220,18 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lobby-watchers { margin: 6px 0 0; }
 .away-face.looking .avatar { opacity: 1; box-shadow: 0 0 0 2px #5aa6ff; }
 .away-face.looking.me .avatar { box-shadow: 0 0 0 3px #ffe7ad; }
+/* the cards on the game page (top bar pills, goal, title sign, level pill) get
+   the same quiet Christmas texture as the pop-up cards: one static background,
+   snowflakes + felt grain over the card colour, nothing moves */
+.game-top .pill, .game-top .round-btn:not(.me-btn), .goal-pill, .game-title, .ch-pill {
+  background: var(--tex-snow) 0 0 / 110px 110px, var(--tex-grain) 0 0 / 200px 200px, var(--hud-bg, #1c2c60);
+}
+.game-title { --hud-bg: var(--paper); }
+.ch-pill { --hud-bg: rgba(16, 24, 56, .72); }
+.goal-pill.done { --hud-bg: #1d4a43; }
+
+/* the cards on the calendar page get the same quiet Christmas texture as the
+   pop-ups: one static background, snowflakes + felt grain over the card colour */
+.today-tree, .countdown.sign, .party-wait {
+  background: var(--tex-snow) 0 0 / 150px 150px, var(--tex-grain) 0 0 / 200px 200px, var(--paper);
+}

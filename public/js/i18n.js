@@ -11,7 +11,7 @@ export const LANGS = ['en', 'pl', 'ro', 'sv', 'es'];
 const TEXT = {
   en: {
     appTitle: 'Advent Games',
-    calendarTitle: '24 Doors to Christmas',
+    calendarTitle: '24 Days to Christmas',
     langName: 'English',
     langSwitch: 'Language',
     // top bar and calendar
@@ -168,7 +168,7 @@ const TEXT = {
     lookTaken: '{name} already looks like this. Pick another one!',
     // welcome screen (anyone not in a family yet)
     wKicker: 'A family advent adventure',
-    wTitle: '24 Doors to Christmas',
+    wTitle: '24 Days to Christmas',
     wLead: "This Advent, let's play together, even from far away.",
     wStart: 'Start your family',
     wJoinCode: 'I have a family code',
@@ -209,7 +209,7 @@ const TEXT = {
   },
   pl: {
     appTitle: 'Gry Adwentowe',
-    calendarTitle: '24 drzwi do Świąt',
+    calendarTitle: '24 dni do Świąt',
     langName: 'Polski',
     langSwitch: 'Język',
     sound: 'Dźwięk',
@@ -358,7 +358,7 @@ const TEXT = {
     lookTaken: '{name} już tak wygląda. Wybierz coś innego!',
     // ekran powitalny (dla kogoś, kto nie jest jeszcze w rodzinie)
     wKicker: 'Rodzinna przygoda adwentowa',
-    wTitle: '24 drzwiczki do Świąt',
+    wTitle: '24 dni do Świąt',
     wLead: 'W tym Adwencie zagrajmy razem, nawet z daleka.',
     wStart: 'Załóż swoją rodzinę',
     wJoinCode: 'Mam kod rodziny',
@@ -399,7 +399,7 @@ const TEXT = {
   },
   ro: {
     appTitle: 'Jocuri de Advent',
-    calendarTitle: '24 de uși până la Crăciun',
+    calendarTitle: '24 de zile până la Crăciun',
     langName: 'Română',
     langSwitch: 'Limba',
     sound: 'Sunet',
@@ -548,7 +548,7 @@ const TEXT = {
     lookTaken: '{name} arată deja așa. Alege altceva!',
     // ecranul de bun venit (pentru cine nu e încă într-o familie)
     wKicker: 'O aventură de Advent în familie',
-    wTitle: '24 de ușițe până la Crăciun',
+    wTitle: '24 de zile până la Crăciun',
     wLead: 'În acest Advent, hai să ne jucăm împreună, chiar și de departe.',
     wStart: 'Creează-ți familia',
     wJoinCode: 'Am un cod de familie',
@@ -589,7 +589,7 @@ const TEXT = {
   },
   sv: {
     appTitle: 'Adventsspel',
-    calendarTitle: '24 luckor till jul',
+    calendarTitle: '24 dagar till jul',
     langName: 'Svenska',
     langSwitch: 'Språk',
     sound: 'Ljud',
@@ -738,7 +738,7 @@ const TEXT = {
     lookTaken: '{name} ser redan ut så här. Välj något annat!',
     // välkomstsidan (för den som inte är med i en familj än)
     wKicker: 'Ett adventsäventyr för hela familjen',
-    wTitle: '24 luckor till jul',
+    wTitle: '24 dagar till jul',
     wLead: 'I advent spelar vi tillsammans, även på långt avstånd.',
     wStart: 'Starta din familj',
     wJoinCode: 'Jag har en familjekod',
@@ -779,7 +779,7 @@ const TEXT = {
   },
   es: {
     appTitle: 'Juegos de Adviento',
-    calendarTitle: '24 puertitas hasta Navidad',
+    calendarTitle: '24 días para Navidad',
     langName: 'Español',
     langSwitch: 'Idioma',
     sound: 'Sonido',
@@ -928,7 +928,7 @@ const TEXT = {
     lookTaken: '{name} ya es así. ¡Elige otro!',
     // pantalla de bienvenida (para quien aún no está en una familia)
     wKicker: 'Una aventura de Adviento en familia',
-    wTitle: '24 puertitas hasta Navidad',
+    wTitle: '24 días para Navidad',
     wLead: 'Este Adviento jugamos juntos, aunque estemos lejos.',
     wStart: 'Crea tu familia',
     wJoinCode: 'Tengo un código de familia',
@@ -1084,6 +1084,21 @@ export function toggleLang() {
 export function onLangChange(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+/** The top-bar title, counting down: "24 days to Christmas" on Dec 1 ... "1 day
+ *  to Christmas" on Dec 24, then a merry Christmas. Proper plural in every language. */
+export function daysToChristmas(n) {
+  if (n <= 0) return { en: 'Merry Christmas!', pl: 'Wesołych Świąt!', ro: 'Crăciun fericit!', sv: 'God jul!', es: '¡Feliz Navidad!' }[current];
+  const hund = n % 100;
+  switch (current) {
+    case 'pl': return n === 1 ? '1 dzień do Świąt' : `${n} dni do Świąt`;
+    // Romanian: "de" after numbers from 20 up (20 de zile), not for 2-19
+    case 'ro': return n === 1 ? '1 zi până la Crăciun' : (hund >= 1 && hund <= 19) ? `${n} zile până la Crăciun` : `${n} de zile până la Crăciun`;
+    case 'sv': return n === 1 ? '1 dag till jul' : `${n} dagar till jul`;
+    case 'es': return n === 1 ? '1 día para Navidad' : `${n} días para Navidad`;
+    default: return n === 1 ? '1 day to Christmas' : `${n} days to Christmas`;
+  }
 }
 
 export function t(key, vars) {

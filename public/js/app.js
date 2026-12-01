@@ -8,8 +8,9 @@ import * as characters from './character.js';
 import { createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
+import { bringToLife } from './life.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
-import { t, gameTitle, langPicker, onLangChange } from './i18n.js';
+import { t, gameTitle, langPicker, onLangChange, daysToChristmas } from './i18n.js';
 import * as story from './story.js';
 import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
@@ -72,7 +73,7 @@ function renderCalendar({ toToday = true } = {}) {
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
-    h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), t('calendarTitle'), h('span', { class: 'flake' }, '❄')),
+    h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), daysToChristmas(sleepsToChristmas()), h('span', { class: 'flake' }, '❄')),
     h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: playDay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
   );
@@ -105,6 +106,13 @@ function renderCalendar({ toToday = true } = {}) {
   checkMyName();
   // start where the story is today
   if (toToday) requestAnimationFrame(() => scrollToToday(wrap));
+}
+
+/** Days left until Christmas Day by the calendar: 24 on Dec 1, 1 on Dec 24, 0 from Christmas on. */
+function sleepsToChristmas() {
+  const d = store.now();
+  const today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.max(0, Math.round((Date.UTC(store.seasonYear(d), 11, 25) - today) / 86400000));
 }
 
 /** The countdown sign is also the way to today's door: tap it and the trail
@@ -178,12 +186,12 @@ function snowTrail(today) {
   // the big tree waiting at the end of the trail
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
-    h('div', { class: 'big-tree' }, bigTree(eve)),
+    bringToLife(h('div', { class: 'big-tree' }, bigTree(eve)), 'gift'),
     eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending', 'ending') : null));
   return trail;
 }
 
-/** Where everyone's pawn stands: Map square -> members (me first). Square N is
+/** Where everyone's pawn stands: Map square -> members (most points first). Square N is
  *  door N, reached by winning N presents; 0 is the start of the trail. */
 function pawnSquares(lastOpen) {
   const me = store.player();
@@ -197,13 +205,16 @@ function pawnSquares(lastOpen) {
     const sq = Math.max(0, Math.min(won, lastOpen));
     if (!squares.has(sq)) squares.set(sq, []);
     // my own pawn is the one drawn from this device (my latest face and hat)
-    squares.get(sq)[isMe ? 'unshift' : 'push'](isMe ? { ...m, ...me } : m);
+    const pts = isMe ? Math.max(store.total(), net.memberTotal(m.id).points) : net.memberTotal(m.id).points;
+    squares.get(sq).push({ ...(isMe ? { ...m, ...me } : m), pts });
   }
+  // on each square, the one with the most points walks in front
+  for (const list of squares.values()) list.sort((a, b) => b.pts - a.pts);
   return squares;
 }
 
 /** Every pawn of the family, in one layer over the trail; drawTrail() puts
- *  each on the road by its square (data-square). Mine is gold and stands first. */
+ *  each on the road by its square (data-square). Mine is gold. */
 function pawnLayer(squares) {
   const meId = store.player()?.id;
   const layer = h('div', { class: 'pawn-layer', 'aria-hidden': 'true' });
@@ -286,8 +297,11 @@ function placePawns(trail, box, road) {
     const limitY = next ? next.t - 6 : Infinity;
     let i = samples.findIndex(s => s[2] >= startY);
     let l = i < 0 ? total : samples[i][0];
+    // the list is ordered by points, most first: the first row is the front one,
+    // furthest down the road, so the rows are laid from the back (nearest the door)
     const rows = [];
     for (let k = 0; k < list.length; k += 4) rows.push(list.slice(k, k + 4));
+    rows.reverse();
     for (const row of rows) {
       // move on down the road until this whole row fits in the open snow;
       // if the snow runs out before the next story, squeeze in where the row began
@@ -717,7 +731,8 @@ function openKeepsake(day) {
   const close = () => { clearTimeout(popT); overlay.remove(); if (unwrapped) refreshCalendar(); };
   const box = h('button', { class: 'ks-box', 'aria-label': t('unwrap') },
     img(prize, 'ks-lid'), img(prize, 'ks-body'),
-    h('span', { class: 'ks-keep' }, img(artURL(keep), 'ks-keep-img')));
+    h('span', { class: 'ks-keep' }, img(artURL(keep), 'ks-keep-img')),
+    h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }), h('i', { class: 'glint g3' }));
   const words = h('div', { class: 'ks-words' },
     h('h2', {}, t('keepsake', { n: day })),
     h('div', { class: 'result-points' }, h('span', { class: 'emoji' }, '⭐'), String(rec.best ?? 0)));

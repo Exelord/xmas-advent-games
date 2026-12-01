@@ -12,6 +12,7 @@ import { sfx } from './audio.js';
 import { avatar, displayName } from './character.js';
 import { bigTree } from './decor.js';
 import { artURL } from './art.js';
+import { bringToLife } from './life.js';
 import { gameFor } from './games/index.js';
 import { t, gameTitle } from './i18n.js';
 import * as net from './net.js';
@@ -51,7 +52,6 @@ export function todayTree({ onPlay }) {
     const [u, v] = SPOTS[shown.length < 2 ? 4 : Math.round(i * (SPOTS.length - 1) / (shown.length - 1))];
     const b = h('div', { class: 'tt-bulb' + (x.played ? ' on' : ''), style: { left: u * 100 + '%', top: v * 100 + '%' } }, avatar(x.m, 28));
     b.style.setProperty('--c', x.m.color);
-    if (x.opened) b.append(h('span', { class: 'tt-gift emoji' }, '🎁'));
     tree.append(b);
   });
 
@@ -149,7 +149,7 @@ function faceSpots(n) {
  *  they've played today's door, asleep until then. The star lights when everyone has. */
 export function faceTree(list, { allLit = false, gifts = null } = {}) {
   const everyone = allLit || (list.length > 1 && list.every(x => x.played));
-  const box = h('div', { class: 'ft-tree' + (everyone ? ' all' : '') }, bigTree(everyone, { bare: true, gifts }));
+  const box = h('div', { class: 'ft-tree' + (everyone ? ' all' : '') }, bringToLife(bigTree(everyone, { bare: true, gifts }), 'gift'));
   const { spots, size } = faceSpots(list.length);
   list.forEach((x, i) => {
     const [u, v] = spots[i];
@@ -171,8 +171,8 @@ export function giftGrid() {
   const grid = h('div', { class: 'gift-grid' });
   for (let d = 1; d <= store.DAYS; d++) {
     const r = store.dayRecord(d);
-    if (r.done) grid.append(h('div', { class: 'gift-slot got' + (r.gold ? ' gold' : ''), style: { animationDelay: d * 0.03 + 's' } },
-      r.gold ? h('img', { class: 'gold-gift', src: artURL('prizeGold'), alt: '', draggable: 'false' }) : h('span', { class: 'emoji' }, '🎁'), String(r.best)));
+    if (r.done) grid.append(bringToLife(h('div', { class: 'gift-slot got' + (r.gold ? ' gold' : ''), style: { animationDelay: d * 0.03 + 's' } },
+      r.gold ? h('img', { class: 'gold-gift', src: artURL('prizeGold'), alt: '', draggable: 'false' }) : h('span', { class: 'emoji' }, '🎁'), String(r.best)), 'gift'));
     else grid.append(h('div', { class: 'gift-slot' }, String(d)));
   }
   return grid;
