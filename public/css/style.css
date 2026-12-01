@@ -552,6 +552,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* PERFORMANCE: no filters on the main page (each one is an extra paint surface while scrolling) */
 .calendar-wrap .av-svg, .topbar .av-svg { filter: none; }
 /* faces come alive through life.js: short one-shot animations on screen only, nothing loops */
+.av-nose { transform-box: fill-box; transform-origin: 50% 50%; }
 .av-fx { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 90; pointer-events: none; contain: layout style; }
 .av-snowball, .av-star { position: absolute; display: block; will-change: transform; }
 .av-snowball { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 45%, #dbe7f5 75%, #b8c8df); }

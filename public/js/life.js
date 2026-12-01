@@ -235,6 +235,95 @@ function shiver(el) {
   hold(el, 1200);
 }
 
+// ------------------------------------------------------------------ more little moves
+
+function wink(el) {
+  run(part(el, 'av-eye.r'), [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.08)', offset: .25 }, { transform: 'scaleY(.08)', offset: .65 }, { transform: 'scaleY(1)' }], 700);
+  smile(el, 700);
+  tilt(el, 6, 800);
+  hold(el, 900);
+}
+
+function smile(el, ms = 1400) {
+  run(part(el, 'av-mouth'), [{ transform: 'scale(1,1)' }, { transform: 'scale(1.25,1.35)', offset: .25 }, { transform: 'scale(1.25,1.35)', offset: .75 }, { transform: 'scale(1,1)' }], ms);
+  hold(el, ms + 100);
+}
+
+function giggle(el) {
+  run(svg(el), [0, 1, 2, 3, 4, 5, 6].map(i => ({ transform: `translateY(${i % 2 ? -2 : 0}px) rotate(${i === 0 || i === 6 ? 0 : (i % 2 ? 2 : -2)}deg)` })), 900);
+  run(part(el, 'av-eyes'), [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.35)', offset: .2 }, { transform: 'scaleY(.35)', offset: .8 }, { transform: 'scaleY(1)' }], 900);
+  smile(el, 900);
+  hold(el, 1000);
+}
+
+function lookUp(el) {
+  run(part(el, 'av-look'), [{ transform: 'translate(0,0)' }, { transform: 'translate(1px,-3px)', offset: .2 }, { transform: 'translate(-1px,-3px)', offset: .8 }, { transform: 'translate(0,0)' }], 1800);
+  run(part(el, 'av-head'), [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg) translateY(-1px)', offset: .25 }, { transform: 'rotate(-3deg) translateY(-1px)', offset: .75 }, { transform: 'rotate(0)' }], 1800);
+  hold(el, 1900);
+}
+
+function sway(el, deg = 6, ms = 1600, times = 2) {
+  const f = [{ transform: 'rotate(0)' }];
+  for (let i = 1; i <= times * 2; i++) f.push({ transform: `rotate(${i % 2 ? -deg : deg}deg)`, offset: i / (times * 2 + 1) });
+  f.push({ transform: 'rotate(0)' });
+  run(svg(el), f, ms);
+  hold(el, ms + 100);
+}
+
+function noseWiggle(el, scale = 1.3, ms = 900) {
+  run(part(el, 'av-nose'), [{ transform: 'scale(1) rotate(0)' }, { transform: `scale(${scale}) rotate(-8deg)`, offset: .2 }, { transform: 'scale(1) rotate(6deg)', offset: .4 },
+    { transform: `scale(${scale}) rotate(-6deg)`, offset: .6 }, { transform: 'scale(1) rotate(0)' }], ms);
+  hold(el, ms + 100);
+}
+
+function chew(el, times = 4, ms = 1300) {
+  const f = [{ transform: 'scale(1,1)' }];
+  for (let i = 1; i <= times * 2; i++) f.push({ transform: i % 2 ? 'scale(1.1,1.6)' : 'scale(1,.8)', offset: i / (times * 2 + 1) });
+  f.push({ transform: 'scale(1,1)' });
+  run(part(el, 'av-mouth'), f, ms);
+  hold(el, ms + 100);
+}
+
+/** something only this kind of character does */
+const SPECIAL = {
+  '🦌': el => { // Rudolph's nose glows bright, antlers give a shake
+    run(part(el, 'av-nose'), [{ transform: 'scale(1)' }, { transform: 'scale(1.6)', offset: .2 }, { transform: 'scale(1.2)', offset: .4 }, { transform: 'scale(1.6)', offset: .6 }, { transform: 'scale(1)' }], 1400);
+    wiggleEars(el); hold(el, 1500);
+  },
+  '🐧': el => { sway(el, 9, 1500, 3); wave(el, 1, 0, 900); wave(el, -1, 0, 900); }, // waddle and flap
+  '🐸': el => { // ribbit: eyes pop up, mouth goes wide twice
+    run(part(el, 'av-head'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-3px)', offset: .2 }, { transform: 'translateY(0)', offset: .4 }, { transform: 'translateY(-3px)', offset: .6 }, { transform: 'translateY(0)' }], 1000);
+    run(part(el, 'av-mouth'), [{ transform: 'scale(1)' }, { transform: 'scale(1.6,1.2)', offset: .2 }, { transform: 'scale(1)', offset: .4 }, { transform: 'scale(1.6,1.2)', offset: .6 }, { transform: 'scale(1)' }], 1000);
+    hold(el, 1100);
+  },
+  '🐼': el => chew(el, 5, 1500), // munching bamboo
+  '🐭': el => { noseWiggle(el, 1.25, 700); setTimeout(() => noseWiggle(el, 1.25, 700), 750); hold(el, 1500); }, // whisker twitch
+  '🐰': el => { noseWiggle(el, 1.2, 600); wiggleEars(el); },
+  '🐱': el => { noseWiggle(el, 1.15, 700); giggle(el); },
+  '🐯': el => { smile(el, 1600); noseWiggle(el, 1.2, 800); },
+  '🐨': el => { // ear flop
+    for (const e of parts(el, 'av-ears')) run(e, [{ transform: 'scale(1) rotate(0)' }, { transform: 'scale(1.12,.9) rotate(6deg)', offset: .3 }, { transform: 'scale(.95,1.08) rotate(-6deg)', offset: .6 }, { transform: 'scale(1) rotate(0)' }], 1200);
+    noseWiggle(el, 1.1, 1000); hold(el, 1300);
+  },
+  '🦊': el => { wink(el); },
+  '⛄': el => { noseWiggle(el, 1.15, 1000); shiver(el); }, // cold carrot nose
+  '🍪': el => { sway(el, 7, 1400, 3); smile(el, 1400); }, // gingerbread jig
+  '🦉': el => { // head swivel
+    run(part(el, 'av-head'), [{ transform: 'rotate(0)' }, { transform: 'rotate(-14deg)', offset: .3 }, { transform: 'rotate(14deg)', offset: .65 }, { transform: 'rotate(0)' }], 1600);
+    lookAround(el);
+  },
+  '🐶': el => { chew(el, 6, 1100); wiggleEars(el); }, // happy panting
+  '🐷': el => noseWiggle(el, 1.3, 1100), // snout wiggle
+  '🐵': el => { wiggleEars(el); giggle(el); },
+  '🐻‍❄️': el => { noseWiggle(el, 1.2, 800); lookUp(el); }, // sniff the snowy air
+  '🧝': el => { wiggleEars(el); },
+  '🧑': el => { // tips the hat
+    run(part(el, 'av-hat'), [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-5px) rotate(-10deg)', offset: .35 }, { transform: 'translateY(-5px) rotate(-10deg)', offset: .6 }, { transform: 'translateY(0) rotate(0)' }], 1200);
+    smile(el, 1200);
+  },
+};
+const kindOfEl = el => el.querySelector('.av-svg')?.dataset.kind;
+
 // ------------------------------------------------------------------ together
 
 /** The nearest face on screen standing beside `el` (same row, close by). */
@@ -414,15 +503,13 @@ function doSomething(el, ready) {
     else hopTogether(el, n.el);
     return n.el;
   }
-  const r = Math.random();
-  if (idle && r < 0.2) yawn(el);
-  else if (r < 0.2) wiggleEars(el);
-  else if (r < 0.38) lookAround(el);
-  else if (r < 0.56) wave(el, Math.random() < 0.5 ? 1 : -1);
-  else if (r < 0.72) hop(el);
-  else if (r < 0.84) nod(el);
-  else if (r < 0.92) yawn(el);
-  else shiver(el);
+  const special = SPECIAL[kindOfEl(el)];
+  if (idle && Math.random() < 0.2) { yawn(el); return null; }
+  if (special && Math.random() < 0.35) { special(el); return null; }
+  pick([
+    () => wiggleEars(el), lookAround, lookAround, () => wave(el, Math.random() < 0.5 ? 1 : -1), () => wave(el, Math.random() < 0.5 ? 1 : -1),
+    () => hop(el), nod, yawn, shiver, wink, wink, smile, giggle, giggle, lookUp, () => sway(el, 5, 1400, 1),
+  ])(el);
   return null;
 }
 
@@ -448,4 +535,4 @@ function giftMove(host) {
 }
 
 /** for /dev.html and tests: play one move by name on avatar elements */
-export const moves = { blink, lookAround, wiggleEars, nod, hop, squish, wave, yawn, doze, shiver, waveHello, lookAtEachOther, highFive, hopTogether, snowball, giftMove };
+export const moves = { wink, smile, giggle, lookUp, sway, noseWiggle, chew, SPECIAL, blink, lookAround, wiggleEars, nod, hop, squish, wave, yawn, doze, shiver, waveHello, lookAtEachOther, highFive, hopTogether, snowball, giftMove };
