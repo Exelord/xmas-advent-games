@@ -1123,8 +1123,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   background: linear-gradient(180deg, #ffe39a, var(--gold)); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
 .lobby-card h2 { font-size: 26px; margin: 8px 0 12px; }
 .lobby-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 14px; margin: 4px 0 6px; }
-.seat { width: 92px; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .35s cubic-bezier(.2,1.6,.4,1); }
-.seat-face { position: relative; width: 84px; height: 84px; border-radius: 50%;
+.lobby-seats { --face: 84px; }
+.seat { width: calc(var(--face) + 8px); display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .35s cubic-bezier(.2,1.6,.4,1); }
+.seat-face { position: relative; width: var(--face); height: var(--face); border-radius: 50%;
   background: var(--paper-deep); box-shadow: 0 0 0 3px var(--paper-edge); transition: box-shadow .25s; }
 .seat-face .avatar { border-radius: 50%; }
 .seat.me .seat-face { box-shadow: 0 0 0 3px #ffe7ad; }
@@ -1166,3 +1167,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .card > .btn-row.lobby-btns:last-child { flex-wrap: wrap; }
 .toast-text { font-size: 17px; font-weight: 800; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .count-num, .lobby-card.counting .seat.ready .seat-face { animation: none; } }
+/* a full lobby (7 and more): small faces in tight rows, smaller ticks and names */
+.lobby-seats.many { gap: 10px 8px; }
+.lobby-seats.many .seat-badge { width: 24px; height: 24px; font-size: 16px; right: -5px; bottom: -3px; }
+.lobby-seats.many .seat-name { font-size: 12px; }

@@ -5,7 +5,7 @@
 // is on the site (small faces you can wave at to call them over).
 //
 //   alone         two buttons: play alone now, or wait for the family
-//   with others   everyone taps Ready; the round can also still be played alone
+//   with others   everyone taps Ready (no playing alone while others are here)
 //   all ready     a big 10 second countdown, then the round starts for everyone
 //                 at the same moment (the Durable Object keeps the time)
 //
@@ -63,9 +63,11 @@ export function openLobby(day, host, { game, title, onPlay, onHome }) {
     h('div', { class: 'lobby-wrap' }, card));
   host.replaceChildren(screen);
 
+  // a big family (12 or more) still fits on a phone: the faces get smaller as the lobby fills
+  let faceSize = 84;
   function seat(m, { isMe = false, isReady = false } = {}) {
     return h('div', { class: 'seat' + (isMe ? ' me' : '') + (isReady ? ' ready' : '') },
-      h('div', { class: 'seat-face' }, avatar(m, 84),
+      h('div', { class: 'seat-face' }, avatar(m, faceSize),
         h('span', { class: 'seat-badge emoji', 'aria-label': isReady ? t('lobbyReady') : t('lobbyNotReady') }, isReady ? '✅' : '⏳')),
       h('b', { class: 'seat-name' }, displayName(m)));
   }
@@ -100,6 +102,10 @@ export function openLobby(day, host, { game, title, onPlay, onHome }) {
     const sig = [ready, ...others.map(({ o }) => o.id + o.ready)].join();
     if (sig !== seatSig) {
       seatSig = sig;
+      const n = others.length + 1;
+      faceSize = n <= 3 ? 84 : n <= 6 ? 66 : 52;
+      seats.style.setProperty('--face', faceSize + 'px');
+      seats.classList.toggle('many', n > 6);
       seats.replaceChildren(
         seat(me, { isMe: true, isReady: ready }),
         ...others.map(({ o, m }) => seat(m, { isReady: o.ready })),
@@ -158,7 +164,6 @@ export function openLobby(day, host, { game, title, onPlay, onHome }) {
         ready
           ? btn('ready-on', '✅', t('lobbyReady'), () => { sfx.tap(); ready = false; status(); render(); })
           : btn('pulse', '👍', t('lobbyReadyBtn'), () => { sfx.chime(); ready = true; status(); render(); }),
-        btn('blue small', '▶️', t('lobbySolo'), () => start(false)),
       );
     }
   }
