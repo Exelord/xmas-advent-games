@@ -188,13 +188,13 @@ export function familyCard({ onPlay }) {
   const g = day ? gameFor(day) : null;
 
   const ranked = [...list].sort((a, b) => b.presents - a.presents || b.points - a.points);
-  const medals = ['🥇', '🥈', '🥉'];
-  const rows = ranked.map((x, i) => {
+  const rows = ranked.map(x => {
     const row = h('div', { class: 'tt-row' + (x.played ? ' played' : '') + (x.played === false ? ' waiting' : '') + (x.me ? ' me' : '') },
-      h('span', { class: 'tt-pos emoji' }, x.presents && medals[i] ? medals[i] : ''),
       avatar(x.m, 42),
       h('span', { class: 'tt-name' }, displayName(x.m)),
-      h('span', { class: 'tt-pts' }, h('span', { class: 'emoji' }, '🎁'), String(x.presents), h('span', { class: 'tt-score' }, h('span', { class: 'emoji' }, '⭐'), String(x.points))));
+      h('span', { class: 'tt-pts' },
+        h('span', { class: 'tt-gifts' }, h('span', { class: 'emoji' }, '🎁'), String(x.presents)),
+        h('span', { class: 'tt-score' }, h('span', { class: 'emoji' }, '⭐'), String(x.points))));
     const act = h('span', { class: 'tt-act' });
     if (x.played) act.append(h('span', { class: 'emoji tt-done' }, '✅'));
     else if (x.played === false && x.me) act.append(h('button', { class: 'big-btn emoji pulse tt-play', 'aria-label': t('start'), onclick: () => { close(); onPlay(day); } }, '▶️'));
