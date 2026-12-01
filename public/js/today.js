@@ -44,13 +44,11 @@ export function todayTree({ onPlay }) {
   const fam = familyList(day).sort(byRank);
   const tree = h('div', { class: 'tt-tree' }, faceTree(fam, { gifts: fam.reduce((n, x) => n + x.presents, 0) }));
 
-  const jar = net.jarOf(day);
   const el = h('button', { class: 'today-tree', 'aria-label': t('treeTitle'), onclick: () => { sfx.tap(); familyCard({ onPlay }); } },
     tree,
     h('div', { class: 'tt-info' },
       h('div', { class: 'tt-count' }, h('b', {}, played), '/' + list.length),
       h('div', { class: 'tt-faces' }, ...list.filter(x => !x.played).slice(0, 4).map(x => avatar(x.m, 26))),
-      jar ? h('div', { class: 'tt-jar' }, h('span', { class: 'emoji' }, '⭐'), String(jar)) : null,
       all ? h('div', { class: 'tt-all emoji' }, '🎉') : h('div', { class: 'tt-nudge emoji' }, NUDGE)));
 
   if (all) celebrateOnce(day);
