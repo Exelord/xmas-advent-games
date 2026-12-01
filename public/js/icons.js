@@ -91,8 +91,18 @@ const envelope = (seal) => `<rect x="8" y="22" width="84" height="60" rx="8" ${s
 
 // a pointing hand: a mitten with one finger out (dir: 1 up, -1 down)
 const pointer = (dir = 1) => `<g transform="${dir < 0 ? 'rotate(180 50 50)' : ''}">`
-  + `<ellipse cx="50" cy="16" rx="22" ry="8" fill="none" stroke="#fff6c8" stroke-width="4" opacity=".9"/>`
-  + chunky('M50 90 V44', '#ffc93c', 16) + `<path d="M22 50 L50 14 L78 50 Z" ${st('#ffc93c')}/>` + shine(44, 40, 4) + '</g>'
+  // the pointing finger: short and round, with a nail and a crease
+  + `<rect x="31" y="6" width="19" height="50" rx="9.5" ${st(SKIN)}/>`
+  + `<rect x="35" y="9" width="11" height="10" rx="4.5" fill="#fff1e4" stroke="${INK}" stroke-width="2"/><path d="M35 36 q5.5 3 11 0" ${line(2.2)}/>`
+  // the fist, three curled fingers stacked on it
+  + `<path d="M28 50 Q28 44 36 44 H72 Q82 44 82 54 V74 Q82 88 66 88 H42 Q28 88 28 74 Z" ${st(SKIN)}/>`
+  + `<rect x="48" y="43" width="34" height="14" rx="7" ${st(SKIN)}/><rect x="48" y="56" width="34" height="14" rx="7" ${st(SKIN)}/><rect x="48" y="69" width="31" height="13" rx="6.5" ${st(SKIN)}/>`
+  // the thumb folded across the front
+  + `<rect x="25" y="58" width="32" height="14" rx="7" transform="rotate(24 25 65)" ${st('#f0c09a')}/>`
+  // the sleeve, like the thumbs-up
+  + `<rect x="24" y="84" width="62" height="15" rx="6" ${st('#5aa6ff')}/><circle cx="74" cy="91.5" r="3.2" fill="#fff"/>`
+  + `<path d="M10 22 l7 4 M8 38 h8 M58 12 l7 -4" ${line(3.4, '#ffc93c')}/>`
+  + '</g>'
 
 const D = {
   // --- buttons
