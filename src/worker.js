@@ -14,6 +14,18 @@
 //   POST /api/preview                  test mode: unlock future doors with the passphrase
 //   POST /api/hugs                     leave a hug for someone (works when they are offline)
 //   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
+//   GET  /api/photos                   this season's family photos (list, no pictures)
+//   PUT  /api/photos/:day              my photo for a door (small JPEG + thumbnail, made on the phone)
+//   DELETE /api/photos/:day            take my photo off a door
+//   GET  /api/photos/:day/:player      one photo (?s=th for the thumbnail)
+//   POST /api/photos/:day/:player/react  toggle a reaction on a photo
+//   POST /api/photos/:day/vote         my vote on a door's photos (the next day)
+//
+// Photos are for the family only: every photo call needs the player's id and
+// device token (x-player / x-token headers), and only reaches that player's
+// own family. They are kept in the family's room (Durable Object storage),
+// never at a public address.
+//
 //
 // A door's present (and family goals) only count while it is the newest door:
 // from 18:00 CET on its day until the next door opens. Points count any time
@@ -454,6 +466,8 @@ async function handleApi(req, env, url) {
       env.DB.prepare('DELETE FROM rounds WHERE player_id = ?').bind(p.id),
       env.DB.prepare('DELETE FROM players WHERE id = ?').bind(p.id),
     ]);
+    // their photos and reactions go with them
+    try { await room(env, p.family).forgetPlayer(p.id); } catch (e) { console.error(e); }
     await tellRoom(env, p.family, { type: 'members' });
     return json({ ok: true });
   }
@@ -582,6 +596,9 @@ async function handleApi(req, env, url) {
     } });
   }
 
+  // ---- photos (family only)
+  if (parts[1] === 'photos') return photosApi(req, env, url, parts);
+
   // ---- live room
   if (parts[1] === 'live' && parts.length === 3) {
     if (req.headers.get('Upgrade') !== 'websocket') return bad('expected websocket', 426);
@@ -598,6 +615,134 @@ async function handleApi(req, env, url) {
     return room(env, code).fetch(fwd, req);
   }
 
+  return bad('not found', 404);
+}
+
+// ---------------------------------------------------------------- photos
+// Each player can hang one photo on each open door, made on their phone:
+// small (at most 720 px, compressed) plus a little thumbnail. Only the
+// family sees them. The server checks it really is a small JPEG and cuts out
+// anything but the picture (EXIF: where and when it was taken, the camera).
+
+const PHOTO_MAX = 160 * 1024, THUMB_MAX = 24 * 1024;
+
+// A door's photos are taken in its own 24 hours (like its present). In the
+// next door's 24 hours the family votes on them, with that day's question;
+// after that the winner is known and gets an extra present.
+const photoOpen = (season, day, now) => now >= doorOpens(season, day) && now < doorOpens(season, day) + DAY_MS + ROUND_GRACE_MS;
+const voteOpen = (season, day, now) => now >= doorOpens(season, day) + DAY_MS + ROUND_GRACE_MS && now < doorOpens(season, day) + 2 * DAY_MS;
+const voteDone = (season, day, now) => now >= doorOpens(season, day) + 2 * DAY_MS;
+export const REACTIONS = ['❤️', '😄', '👏', '🥰', '🤗', '⭐'];
+
+function fromB64(s, max) {
+  s = String(s || '');
+  if (!s || s.length > Math.ceil(max / 3) * 4 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return null;
+  try {
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch { return null; }
+}
+
+/** A clean JPEG: the same picture with every APPn (except JFIF) and comment
+ *  segment removed, or null if it isn't a well-formed JPEG. */
+export function cleanJpeg(b) {
+  if (!b || b.length < 4 || b[0] !== 0xFF || b[1] !== 0xD8) return null;
+  const parts = [b.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xFF) return null;
+    const m = b[i + 1];
+    if (m === 0xFF) { i++; continue; }                 // fill byte
+    if (m === 0xD9) { parts.push(b.subarray(i, i + 2)); i += 2; break; }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return null;
+    if (m === 0xDA) { parts.push(b.subarray(i)); i = b.length; break; } // the picture itself, to the end
+    const drop = (m >= 0xE1 && m <= 0xEF) || m === 0xFE;
+    if (!drop) parts.push(b.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  if (i < b.length && parts.length < 2) return null;
+  const n = parts.reduce((a, p) => a + p.length, 0);
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+/** A JSON body no bigger than `max` bytes, or null. */
+async function readBody(req, max) {
+  if (Number(req.headers.get('content-length') || 0) > max) return null;
+  const text = await req.text().catch(() => '');
+  if (!text || text.length > max) return null;
+  try { const v = JSON.parse(text); return v && typeof v === 'object' ? v : null; } catch { return null; }
+}
+
+async function photosApi(req, env, url, parts) {
+  const method = req.method;
+  const p = await authPlayer(env, cleanText(req.headers.get('x-player'), 40), req.headers.get('x-token'));
+  if (!p) return bad('not in this family', 403);
+  const r = room(env, p.family);
+  const season = seasonOf(new Date());
+  const [, , dayS, who, act] = parts;
+
+  if (!dayS && method === 'GET') return json({ season, ...(await r.listPhotos(season, p.id)), reactions: REACTIONS });
+
+  const day = Math.floor(Number(dayS));
+  if (!(day >= 1 && day <= DAYS)) return bad('bad day');
+  // a door's photos exist once it is open
+  if (Date.now() < doorOpens(season, day)) return bad('not open yet', 403);
+
+  const now = Date.now();
+  // the vote on a door's photos: in the next door's 24 hours, one vote each, never for myself
+  if (who === 'vote' && !act && method === 'POST') {
+    if (!voteOpen(season, day, now)) return bad('no vote now', 403);
+    const body = await readBody(req, 1024);
+    const owner = cleanText(body?.for, 40);
+    if (!owner || owner === p.id) return bad('pick someone else');
+    const ok = await r.votePhoto(season, day, p.id, owner);
+    if (!ok) return bad('no such photo', 404);
+    return json({ ok: true });
+  }
+  // a door's own photo is taken (or retaken, or taken down) only in its 24 hours,
+  // so the photos are settled when the family votes on them
+  if (!who && (method === 'PUT' || method === 'DELETE') && !photoOpen(season, day, now)) return bad('photo time is over', 403);
+
+  if (!who && method === 'PUT') {
+    const body = await readBody(req, 320 * 1024);
+    if (!body) return bad('too big', 413);
+    const img = cleanJpeg(fromB64(body.img, PHOTO_MAX));
+    const th = cleanJpeg(fromB64(body.th, THUMB_MAX));
+    if (!img || !th || img.length > PHOTO_MAX || th.length > THUMB_MAX) return bad('not a small photo');
+    const res = await r.putPhoto(season, day, p.id, img.buffer.slice(img.byteOffset, img.byteOffset + img.length), th.buffer.slice(th.byteOffset, th.byteOffset + th.length));
+    if (!res) return bad('slow down', 429);
+    return json({ ok: true, at: res });
+  }
+  if (!who && method === 'DELETE') {
+    await r.deletePhoto(season, day, p.id);
+    return json({ ok: true });
+  }
+  const pid = cleanText(who, 40);
+  if (pid && !act && method === 'GET') {
+    const thumb = url.searchParams.get('s') === 'th';
+    const buf = await r.getPhoto(season, day, pid, thumb);
+    if (!buf) return bad('no photo', 404);
+    return new Response(buf, { headers: {
+      'content-type': 'image/jpeg',
+      // never kept on disk or by any cache: the page keeps it in memory while open
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    } });
+  }
+  if (pid && act === 'react' && method === 'POST') {
+    const body = await readBody(req, 1024);
+    const e = String(body?.e || '');
+    if (!REACTIONS.includes(e)) return bad('bad reaction');
+    const out = await r.reactPhoto(season, day, pid, p.id, e);
+    if (!out) return bad('no photo', 404);
+    return json({ ok: true, r: out });
+  }
   return bad('not found', 404);
 }
 
@@ -1069,6 +1214,112 @@ export class FamilyRoom extends DurableObject {
       this.saveJarSoon();
       this.broadcast(JSON.stringify({ type: 'jars', ...j }));
     }
+  }
+
+  // ---------------------------------------------------------------- photos (RPC from the Worker)
+  // Kept in this family's own storage:
+  //   pm:<season>:<day>:<player>  { at, r: { emoji: [player ids] } }
+  //   ph:...  the photo, pt:...  its thumbnail (ArrayBuffers)
+
+  /** The season's photos, plus the votes: my own vote on each door, and once
+   *  a door's vote is over, the count and the winners (ties all win). */
+  async listPhotos(season, me) {
+    const metas = await this.ctx.storage.list({ prefix: `pm:${season}:` });
+    const photos = [];
+    for (const [k, v] of metas) {
+      const [, , day, id] = k.split(':');
+      photos.push({ day: Number(day), id, at: v.at, r: v.r || {} });
+    }
+    const votes = {};
+    const now = Date.now();
+    for (const [k, v] of await this.ctx.storage.list({ prefix: `pv:${season}:` })) {
+      const day = Number(k.split(':')[2]);
+      const ballots = Object.entries(v).filter(([voter, owner]) => photos.some(x => x.day === day && x.id === owner) && voter !== owner);
+      const out = { mine: v[me] || null, n: ballots.length };
+      if (voteDone(season, day, now)) {
+        const tally = {};
+        for (const [, owner] of ballots) tally[owner] = (tally[owner] || 0) + 1;
+        const top = Math.max(0, ...Object.values(tally));
+        out.tally = tally;
+        out.wins = top > 0 ? Object.keys(tally).filter(id => tally[id] === top) : [];
+      }
+      votes[day] = out;
+    }
+    return { photos, votes };
+  }
+
+  /** My vote on a door's photos (I can change it until the vote ends). */
+  async votePhoto(season, day, voter, owner) {
+    const photos = await this.ctx.storage.list({ prefix: `pm:${season}:${day}:` });
+    if (photos.size < 2 || !photos.has(`pm:${season}:${day}:${owner}`)) return false;
+    const key = `pv:${season}:${day}`;
+    const v = (await this.ctx.storage.get(key)) || {};
+    v[voter] = owner;
+    await this.ctx.storage.put(key, v);
+    this.broadcast(JSON.stringify({ type: 'photos', day, from: voter, vote: true }));
+    return true;
+  }
+
+  async putPhoto(season, day, id, img, th) {
+    // at most 30 photos an hour per player (retakes included)
+    const now = Date.now();
+    this.photoHits ||= new Map();
+    const hits = (this.photoHits.get(id) || []).filter(t => now - t < 3600000);
+    if (hits.length >= 30) return 0;
+    hits.push(now);
+    this.photoHits.set(id, hits);
+    const key = `${season}:${day}:${id}`;
+    // a new photo (a retake) starts without the old one's reactions
+    await this.ctx.storage.put({ ['ph:' + key]: img, ['pt:' + key]: th, ['pm:' + key]: { at: now, r: {} } });
+    this.broadcast(JSON.stringify({ type: 'photos', day, from: id }));
+    return now;
+  }
+
+  async deletePhoto(season, day, id) {
+    const key = `${season}:${day}:${id}`;
+    await this.ctx.storage.delete(['ph:' + key, 'pt:' + key, 'pm:' + key]);
+    this.broadcast(JSON.stringify({ type: 'photos', day, from: id }));
+  }
+
+  async getPhoto(season, day, id, thumb) {
+    return (await this.ctx.storage.get((thumb ? 'pt:' : 'ph:') + `${season}:${day}:${id}`)) || null;
+  }
+
+  /** Tap a reaction on, tap it again to take it back. Returns the photo's reactions. */
+  async reactPhoto(season, day, owner, from, e) {
+    const key = `pm:${season}:${day}:${owner}`;
+    const m = await this.ctx.storage.get(key);
+    if (!m) return null;
+    const list = (m.r ||= {})[e] ||= [];
+    const i = list.indexOf(from);
+    if (i >= 0) list.splice(i, 1); else list.push(from);
+    if (!list.length) delete m.r[e];
+    await this.ctx.storage.put(key, m);
+    this.broadcast(JSON.stringify({ type: 'photos', day, from, react: e, on: i < 0, owner }));
+    return m.r;
+  }
+
+  /** Someone left the family: their photos and their reactions go too. */
+  async forgetPlayer(id) {
+    const metas = await this.ctx.storage.list({ prefix: 'pm:' });
+    const gone = [];
+    for (const [k, v] of metas) {
+      const rest = k.slice(3);
+      if (rest.endsWith(':' + id)) { gone.push('pm:' + rest, 'ph:' + rest, 'pt:' + rest); continue; }
+      let changed = false;
+      for (const e of Object.keys(v.r || {})) {
+        const left = v.r[e].filter(x => x !== id);
+        if (left.length !== v.r[e].length) { changed = true; if (left.length) v.r[e] = left; else delete v.r[e]; }
+      }
+      if (changed) await this.ctx.storage.put(k, v);
+    }
+    for (let i = 0; i < gone.length; i += 120) await this.ctx.storage.delete(gone.slice(i, i + 120));
+    // their votes, and votes for them
+    for (const [k, v] of await this.ctx.storage.list({ prefix: 'pv:' })) {
+      const left = Object.fromEntries(Object.entries(v).filter(([voter, owner]) => voter !== id && owner !== id));
+      if (Object.keys(left).length !== Object.keys(v).length) await this.ctx.storage.put(k, left);
+    }
+    if (gone.length) this.broadcast(JSON.stringify({ type: 'photos', day: 0, from: id }));
   }
 
   /** Player `id` won door `day` in a round the server saved (see /scored).

@@ -196,12 +196,25 @@ const D = {
   faceKiss: () => emote('kiss'),
   faceSleep: () => emote('sleep'),
 };
+// the family photo album: a camera, a little stack of photos to play, a collage, save
+D.camera = () => `<path d="M33 30 L40 17 H60 L67 30 Z" ${st('#3d6fc0')}/>`
+  + `<rect x="8" y="28" width="84" height="58" rx="13" ${st('#5aa6ff')}/>`
+  + `<path d="M16 38 Q18 33 24 33 H34" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>`
+  + `<circle cx="50" cy="57" r="20" ${st('#eef3fb')}/><circle cx="50" cy="57" r="11.5" ${st(INK)}/><circle cx="45.5" cy="52.5" r="3.6" fill="#fff"/>`
+  + `<rect x="72" y="35" width="12" height="7" rx="3" ${st('#ffd23f')}/>`;
+D.slides = () => `<g transform="rotate(-11 36 52)"><rect x="10" y="16" width="50" height="62" rx="5" ${st('#f5ead6')}/><rect x="16" y="22" width="38" height="38" fill="#ff8fb1"/></g>`
+  + `<g transform="rotate(7 62 48)"><rect x="34" y="12" width="52" height="64" rx="5" ${st('#fffaf0')}/><rect x="40" y="18" width="40" height="40" fill="#9fc5ff" stroke="${INK}" stroke-width="2"/><circle cx="53" cy="33" r="6" fill="#fff6c8"/><path d="M40 58 L54 44 L64 52 L72 46 L80 54 V58 Z" fill="#3cb371"/></g>`
+  + `<circle cx="68" cy="76" r="17" ${st('#3dae72')}/><path d="M63 67 L79 76 L63 85 Z" fill="#fff"/>`;
+D.collage = () => [[10, 12, '#ff8fb1', -6], [52, 10, '#9fc5ff', 5], [12, 52, '#ffd23f', 4], [52, 52, '#8fe0b0', -5]]
+  .map(([x, y, c, r]) => `<g transform="rotate(${r} ${x + 19} ${y + 19})"><rect x="${x}" y="${y}" width="38" height="38" rx="4" ${st('#fffaf0')}/><rect x="${x + 5}" y="${y + 5}" width="28" height="22" fill="${c}"/></g>`).join('');
+D.saveDown = () => `<path d="M14 58 V82 Q14 90 22 90 H78 Q86 90 86 82 V58" ${line(9 + SW * 2)}/><path d="M14 58 V82 Q14 90 22 90 H78 Q86 90 86 82 V58" ${line(9, '#3dae72')}/>`
+  + chunky('M50 12 V58', '#3dae72', 11) + `<path d="M30 46 L50 70 L70 46 Z" ${st('#3dae72')}/>`;
 for (const k of Object.keys(D)) if (!D[k]) delete D[k];
 export const UI_DRAWINGS = D;
 
 export const UI_EMOJI = {
   '✅': 'check', '✔️': 'check', '✖️': 'cross', '❌': 'cross', '➕': 'plus', '▶️': 'play', '▶': 'play', '↩️': 'back', '↩': 'back',
-  '🔁': 'again', '🔄': 'again', '👍': 'thumbsUp', '✏️': 'pencil', '🔗': 'link', '📤': 'share', '⌫': 'backspace',
+  '🔁': 'again', '🔄': 'again', '👍': 'thumbsUp', '✏️': 'pencil', '🔗': 'link', '📤': 'share', '📷': 'camera', '📸': 'camera', '🎞️': 'slides', '🎞': 'slides', '🖼️': 'collage', '🖼': 'collage', '📥': 'saveDown', '⌫': 'backspace',
   '🔒': 'lock', '🔓': 'unlock', '🔐': 'key2', '👁️': 'eye', '👁': 'eye', '🙈': 'eyeShut', '📋': 'clipboard',
   '✉️': 'envelope', '💌': 'loveLetter', '💬': 'chat', '📮': 'mailbox', '⏰': 'clock', '⏱️': 'clock', '⏳': 'hourglass',
   '🥇': 'medalGold', '🥈': 'medalSilver', '🥉': 'medalBronze', '🏅': 'medal',

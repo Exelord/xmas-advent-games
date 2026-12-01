@@ -8,9 +8,11 @@ const U = process.env.U || 'http://localhost:8787';
 const BUDGET = { idleBusy: 0.08, anims: 12, scrollFps: 40, paintsPerSecIdle: 40, gameFps: 40, gameLoops: 40 };
 // GAMES=all checks every game (default: a sample of the heaviest ones).
 (async () => {
-  const f = await (await fetch(U + '/api/families', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'P' }) })).json();
+  // every API call carries the device's token (x-token)
   const R = Math.random().toString(36).slice(2, 7), tok = 'y'.repeat(48) + R;
-  await fetch(U + '/api/players/pb' + R, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: tok, family: f.code, character: { name: 'M', face: '🦊', hat: 'none', color: '#e63946' } }) });
+  const H = { 'content-type': 'application/json', 'x-token': tok };
+  const f = await (await fetch(U + '/api/families', { method: 'POST', headers: H, body: JSON.stringify({ name: 'P' }) })).json();
+  await fetch(U + '/api/players/pb' + R, { method: 'PUT', headers: H, body: JSON.stringify({ token: tok, family: f.code, character: { name: 'M', face: '🦊', hat: 'none', color: '#e63946' } }) });
   const b = await chromium.launch();
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await c.addInitScript(`{ const T = ${Date.parse(process.env.AT || '2026-12-12T18:30:00Z')}, s = Date.now(); const D = Date; class F extends D { constructor(...a){ a.length ? super(...a) : super(T + (D.now() - s)); } static now(){ return T + (D.now() - s); } } globalThis.Date = F;

@@ -226,8 +226,12 @@ export function markUnwrapped(day) {
 }
 
 /** Presents opened (goals reached on their own day). */
+// extra presents won in the family photo votes (photos.js keeps it up to date)
+let bonusPresents = 0;
+export function setBonus(n) { bonusPresents = Number(n) || 0; }
+
 export function presents() {
-  return Object.values(state.scores).filter(r => r.done).length;
+  return Object.values(state.scores).filter(r => r.done).length + bonusPresents;
 }
 
 /** Points from counted rounds (the tiebreaker). */

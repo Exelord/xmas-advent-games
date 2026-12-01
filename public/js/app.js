@@ -18,6 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
+import { loadPhotos, onPhotos, winnersLine, slideshowButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, photoTime } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -78,7 +79,7 @@ function renderCalendar({ toToday = true } = {}) {
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), daysToChristmas(sleepsToChristmas()), h('span', { class: 'flake' }, '❄')),
     h('button', { class: 'round-btn ticket-btn emoji', 'aria-label': t('ticketTitle'), onclick: () => { sfx.tap(); showMyTicket(); } }, '🎫'),
-    h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: playDay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
+    h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: gatedPlay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
   );
 
@@ -89,9 +90,10 @@ function renderCalendar({ toToday = true } = {}) {
 
   const today = store.todayDoor();
   const wrap = h('div', { class: 'calendar-wrap' });
-  const head = h('div', { class: 'trail-head' }, familySwitcher(), familyStrip());
+  // the line of each day's best photo (voted by the family), scrolling sideways
+  const head = h('div', { class: 'trail-head' }, familySwitcher(), familyStrip(), winnersLine());
   // today's shared goal: everyone's bulb on the family tree
-  const tree = todayTree({ onPlay: playDay });
+  const tree = todayTree({ onPlay: gatedPlay });
   if (tree) head.append(tree);
   const next = store.nextDoor();
   const sleeps = store.sleepsUntilStart();
@@ -178,6 +180,11 @@ function snowTrail(today) {
     // a little scene by the path at every other stop (a lamp, a snowman, a
     // bunny...), so the snow can breathe; lamps light up once the trail reaches them
     const deco = day % 2 === 0 && day < DAYS ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailFriend(day / 2 - 1, day <= here)) : null;
+    // a button by the door plays the family's photos of that day as a slideshow
+    if (open && net.photosEnabled()) {
+      const show = slideshowButton(day);
+      if (show) spot.append(show);
+    }
     stop.append(spot, chapter);
     if (deco && day !== here) stop.append(deco);
     // on a wide screen the snowfield is big: one more friend out in the snow beside each stop
@@ -196,6 +203,8 @@ function snowTrail(today) {
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
     bringToLife(h('div', { class: 'big-tree' }, bigTree(eve)), 'gift'),
+    // Christmas Eve: every photo of December as one memory, and a collage to keep
+    eve ? memoriesBlock() : null,
     eve && story.ending() ? storyCard(story.ending(), story.ending().scene, 'ending', 'ending') : null));
   return trail;
 }
@@ -1151,9 +1160,14 @@ function inviteCard(code, fresh = false) {
 
 /** The lobby in front of a door's game (lobby.js): see who is here, wait for
  *  the family and start together, or play alone right away. */
-function enterLobby(day) {
+/** Today's tree "play" straight into the game: the vote and the day's photo come first. */
+function gatedPlay(day) { beforePlay(day, () => playDay(day)); }
+
+function enterLobby(day, { checked = false } = {}) {
   const game = gameFor(day);
   if (!game) return;
+  // first yesterday's vote and today's photo (they can't be skipped)
+  if (!checked) { beforePlay(day, () => enterLobby(day, { checked: true })); return; }
   view = 'lobby';
   closeOverlays();
   document.querySelector('.devbar')?.remove();
@@ -1318,6 +1332,8 @@ function showResult(day, game, points, done, together = false, group = []) {
       note,
       famRow.childElementCount ? famRow : null,
       h('div', { class: 'btn-row' },
+        // a photo of me for this door's line in the family album
+        res.counted && net.photosEnabled() && photoTime(day) ? h('button', { class: 'big-btn blue', onclick: () => { sfx.tap(); askPhoto(day); } }, h('span', { class: 'emoji' }, '📷'), h('span', { class: 'btn-word' }, t('photoResult'))) : null,
         finale
           ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
           : playBtn(() => { close(); sfx.tap(); enterLobby(day); }, !done),
@@ -1715,7 +1731,8 @@ async function boot() {
     const fonts = document.fonts ? Promise.all(['700 1em Fraunces', '800 1em Nunito', '600 1em Nunito'].map(f => document.fonts.load(f).catch(() => {}))) : null;
     const opened = [];
     for (let d = 1; d <= DAYS; d++) if (store.isUnlocked(d)) opened.push(d);
-    await Promise.race([Promise.all([net.refresh(), Promise.race([presence, wait(1500)]), fonts, story.loadStory(opened)]), wait(5000)]);
+    // the photos too, so the line of best photos is there from the first paint
+    await Promise.race([Promise.all([net.refresh().then(() => loadPhotos()), Promise.race([presence, wait(1500)]), fonts, story.loadStory(opened)]), wait(5000)]);
     view = 'calendar';
   }
   renderCalendar({ toToday: false });
@@ -1735,4 +1752,7 @@ function afterBoot(fetched) {
   }
   // the family arrived while the star was up: the checks its arrival runs
   if (fetched && net.familyData()) { checkMyName(); floatNewHugs(); checkMyFace(); checkNewcomers(); }
+  // the family's photos: yesterday's vote can't wait (it can't be skipped)
+  loadPhotos().then(() => { const v = pendingVote(); if (v && view === 'calendar' && !document.querySelector('.overlay')) askVote(v); });
 }
+onPhotos(() => refreshCalendar());
