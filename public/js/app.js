@@ -131,6 +131,12 @@ function snowTrail(today) {
     const stop = h('div', { class: `stop ${side}` + (open ? '' : ' later') + (day === here ? ' here' : '') });
     stop.dataset.day = day;
     const spot = h('div', { class: 'door-spot' }, door(day, today));
+    // family members who already opened this door stand in the snow at the
+    // door's foot (outside the door, so its rounded shape never clips them),
+    // on the corner away from my own face
+    const meId = me?.id;
+    const faces = net.openedDay(day).filter(m => m.id !== meId).slice(0, 3);
+    if (faces.length) spot.append(h('span', { class: 'door-faces' }, ...faces.map(m => avatar(m, 28))));
     // I am standing by today's door
     if (day === here && me) spot.append(h('span', { class: 'walker' }, avatar(me, 40)));
     const chapter = open
@@ -425,11 +431,16 @@ function door(day, today) {
   el.append(h('span', { class: 'num' }, day));
   if (unlocked && played && game) {
     if (rec.done) {
-      // the present that was won sits in the open door, wrapped and shiny
+      // the present that was won sits in the open door, wrapped and shiny;
+      // once unwrapped it stays open, with the day's keepsake peeking out
       el.classList.add('opened');
-      el.append(h('span', { class: 'won', 'aria-hidden': 'true' },
-        h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }),
-        h('img', { class: 'art-img', src: artURL('prize' + (day % 6)), alt: '', draggable: 'false', decoding: 'async' })));
+      const art = (name, cls) => h('img', { class: 'art-img' + (cls ? ' ' + cls : ''), src: artURL(name), alt: '', draggable: 'false', decoding: 'async' });
+      el.append(rec.unwrapped
+        ? h('span', { class: 'won unwrapped', 'aria-hidden': 'true' },
+          h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }),
+          art(artFor(story.CHAPTERS[day - 1]?.prop) || 'star', 'keep'), art('prize' + (day % 6), 'box'))
+        : h('span', { class: 'won', 'aria-hidden': 'true' },
+          h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }), art('prize' + (day % 6))));
       el.style.setProperty('--hop-delay', -((day * 0.7) % 3.6).toFixed(2) + 's');
       wakeWhenSeen(el);
     } else {
@@ -442,10 +453,7 @@ function door(day, today) {
     const next = store.nextDoor();
     if (next && next.day === day) doorClock(el, next);
   }
-  // faces of family members who already opened this door
   const meId = store.player()?.id;
-  const faces = net.openedDay(day).filter(m => m.id !== meId).slice(0, 3);
-  if (faces.length) el.append(h('span', { class: 'door-faces' }, ...faces.map(m => avatar(m, 24))));
   // someone is playing this door right now
   if (net.onlineList().some(o => o.state === 'playing' && o.day === day && o.id !== meId)) el.classList.add('live');
 
@@ -468,9 +476,10 @@ function door(day, today) {
 
 /** Unwrap a won present: it shakes, the lid pops off with confetti, and the
  *  day's keepsake (the picture from its story chapter) jumps out with the best
- *  score. It can be unwrapped again and again; it re-wraps itself. */
+ *  score. Once unwrapped it stays open, here and on its door. */
 function openKeepsake(day) {
   const rec = store.dayRecord(day);
+  const already = !!rec.unwrapped;
   const prize = artURL('prize' + (day % 6));
   const keep = artFor(story.CHAPTERS[day - 1]?.prop) || 'star';
   const img = (src, cls) => h('img', { class: cls, src, alt: '', draggable: 'false' });
@@ -493,13 +502,12 @@ function openKeepsake(day) {
       card.classList.add('revealed');
       sfx.pop?.(); sfx.bonus?.();
       celebrate('confetti', 1600);
+      // it stays unwrapped: the door shows it open from now on
+      if (store.markUnwrapped(day)) refreshCalendar();
     }, 900);
   };
   box.addEventListener('click', () => {
-    if (box.classList.contains('open')) { // wrap it up again for another go
-      box.classList.remove('open'); card.classList.remove('revealed'); sfx.tap();
-      return;
-    }
+    if (box.classList.contains('open')) { sfx.pop?.(); celebrate('confetti', 900); return; }
     unwrap();
   });
   const card = h('div', { class: 'card keepsake' },
@@ -509,7 +517,8 @@ function openKeepsake(day) {
       h('button', { class: 'big-btn emoji', 'aria-label': t('done'), onclick: () => { close(); sfx.tap(); } }, '👍')));
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } }, card);
   document.body.append(overlay);
-  setTimeout(unwrap, 350);
+  if (already) { box.classList.add('open', 'still'); card.classList.add('revealed'); }
+  else setTimeout(unwrap, 350);
 }
 
 /** The language switch: shows the other language, tapping switches and remembers. */
