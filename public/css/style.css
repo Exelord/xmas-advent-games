@@ -399,11 +399,17 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
     var(--tex-knit) 50% 15px / 48px 22px repeat-x,
     var(--tex-snow) 0 0 / 150px 150px,
     var(--tex-grain) 0 0 / 200px 200px,
-    var(--paper);
+    linear-gradient(var(--paper), var(--paper));
+  background-color: var(--paper);
   color: var(--ink); border-radius: 28px; border: 1px solid var(--paper-edge);
   --card-pt: 44px;
   padding: var(--card-pt) 20px 7px;   /* 7px: the bottom ::after strip is the rest of the bottom padding */ width: min(520px, 100%); max-height: 100%; overflow-y: auto; text-align: center;
-  background-attachment: local;   /* the paper (snow, knit band) scrolls with the words, not behind them */
+  /* the paper (snow, knit band) scrolls with the words, not behind them; the
+     last layer is plain paper that stays put, so when iOS bounces the card at
+     its top or bottom the card never turns see-through (the moving layers and
+     background colour slide away with the content during the bounce) */
+  background-attachment: local, local, local, local, local, local, local, local, scroll;
+  overscroll-behavior: contain;   /* a pull at the end of the card never scrolls what is behind it */
   box-shadow: inset 0 0 0 7px var(--paper), inset 0 0 0 8.5px var(--paper-gold), 0 24px 60px rgba(0, 0, 0, .55);
   animation: pop .35s cubic-bezier(.2,1.6,.4,1);
 }
