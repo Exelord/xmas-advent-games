@@ -51,7 +51,6 @@ export function todayTree({ onPlay }) {
     const [u, v] = SPOTS[shown.length < 2 ? 4 : Math.round(i * (SPOTS.length - 1) / (shown.length - 1))];
     const b = h('div', { class: 'tt-bulb' + (x.played ? ' on' : ''), style: { left: u * 100 + '%', top: v * 100 + '%' } }, avatar(x.m, 28));
     b.style.setProperty('--c', x.m.color);
-    if (x.opened) b.append(h('span', { class: 'tt-gift emoji' }, '🎁'));
     tree.append(b);
   });
 

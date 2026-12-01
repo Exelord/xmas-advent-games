@@ -961,7 +961,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-bulb { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; opacity: .4; transition: opacity .5s; }
 .tt-bulb.on { opacity: 1; box-shadow: 0 0 0 2px #d9a632, 0 0 10px 3px rgba(255, 176, 72, .5); }
 @keyframes twinkle-on { 50% { box-shadow: 0 0 0 3px var(--c), 0 0 24px 8px var(--c); } }
-.tt-gift { position: absolute; right: -8px; bottom: -6px; font-size: 14px; }
 .tt-info { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tt-count { font-size: 22px; font-weight: 800; color: var(--ink-soft); }
 .tt-count b { font-size: 34px; color: var(--gold-ink); font-family: var(--serif); }
@@ -1114,3 +1113,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .game-title { --hud-bg: var(--paper); }
 .ch-pill { --hud-bg: rgba(16, 24, 56, .72); }
 .goal-pill.done { --hud-bg: #1d4a43; }
+
+/* the cards on the calendar page get the same quiet Christmas texture as the
+   pop-ups: one static background, snowflakes + felt grain over the card colour */
+.today-tree, .countdown.sign, .party-wait {
+  background: var(--tex-snow) 0 0 / 150px 150px, var(--tex-grain) 0 0 / 200px 200px, var(--paper);
+}
