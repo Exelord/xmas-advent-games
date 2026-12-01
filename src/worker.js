@@ -782,7 +782,8 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  "media-src 'self' data: blob:",
+  // mediastream: the live camera picture (Safari checks a camera stream against media-src)
+  "media-src 'self' data: blob: mediastream:",
   "connect-src 'self' wss:",
   "object-src 'none'",
   "base-uri 'self'",
