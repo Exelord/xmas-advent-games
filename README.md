@@ -7,6 +7,7 @@ shared family tree with their points.
 
 - **No reading needed:** big tap targets, picture buttons, 45 second rounds, points only go up.
 - **Goals open presents:** each game has a goal; reaching it within the game's 24 hours opens that day's present 🎁. Each door opens at 18:00 CET (the same moment for everyone) and its rounds count until the next door opens. The family ranking counts presents first, points second. Replays later are just for fun.
+- **Play together:** tapping a door opens a little lobby. Everyone from the family who comes in taps Ready, and after a 10 second countdown the round starts for all of them at once (each plays their own round, with the others' faces popping up where they tap). Alone, you can play right away or wait.
 - **Families:** share a link to join. See who is online and playing, send cheers and hugs (kept for later if they're offline), and decorate a shared family tree: one bauble per present.
 - **Carols:** every game has its own public-domain carol, played by a tiny built-in tracker synth.
 

@@ -80,6 +80,19 @@ html, body {
   touch-action: manipulation;
   overscroll-behavior: none;
 }
+/* the first screen while the family loads: one warm star over the night sky */
+#boot { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px;
+  pointer-events: none; transition: opacity .35s ease; }
+#boot.gone { opacity: 0; }
+#boot svg { animation: boot-star 1.6s ease-in-out infinite; filter: drop-shadow(0 0 18px rgba(255, 211, 107, .55)); }
+#boot .boot-dots { display: flex; gap: 10px; }
+#boot .boot-dots i { width: 9px; height: 9px; border-radius: 50%; background: #fff; opacity: .25; animation: boot-dot 1.2s ease-in-out infinite; }
+#boot .boot-dots i:nth-child(2) { animation-delay: .2s; }
+#boot .boot-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes boot-star { 50% { transform: scale(1.08) rotate(6deg); } }
+@keyframes boot-dot { 50% { opacity: .9; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { #boot svg, #boot .boot-dots i { animation: none; } }
+
 /* What shows behind Safari's see-through toolbar (below the page) is the
    canvas: make it the blue at the bottom of the sky, not a dark band. */
 html { background: #3b5fa7; }   /* only body paints the sky; html is just the canvas colour */
@@ -638,7 +651,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ft-mine b { color: var(--gold-ink); font-size: 22px; }
 .tt-sub b { color: var(--gold-ink); font-size: 20px; }
 @media (prefers-reduced-motion: reduce) { .ft-face, .ft-tree.all .big-tree-art .tstar { animation: none; } }
-.tt-green::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 26%, rgba(238,243,251,.95) 26% 30%, transparent 30% 53%, rgba(238,243,251,.95) 53% 57%, transparent 57%); }
 .gift-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
 .gift-slot { aspect-ratio: 1; border-radius: 12px; background: var(--glass-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--cream-dim); font-family: var(--serif); }
 .gift-slot .emoji { font-size: 24px; display: inline-block; }
@@ -717,7 +729,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lane-face { position: relative; width: 46px; height: 46px; display: grid; place-items: center; animation: pop .4s cubic-bezier(.2,1.6,.4,1); }
 .lane-ring { position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px); mask: radial-gradient(circle, transparent 19px, #000 20px); }
 .lane-tag { position: absolute; right: -8px; bottom: -6px; font-size: 18px; }
-.ghost-poke { position: absolute; z-index: 40; pointer-events: none; opacity: .9; animation: poke .9s ease-out forwards; }
+.ghost-poke { position: absolute; z-index: 40; pointer-events: none; opacity: .7; animation: poke .9s ease-out forwards; }
 @keyframes poke { 0% { transform: scale(.3); opacity: 0; } 20% { transform: scale(1.15); opacity: .95; } 60% { transform: scale(1); opacity: .85; } 100% { transform: translateY(-24px) scale(.8); opacity: 0; } }
 .turn-banner { position: absolute; left: 50%; top: 10px; z-index: 35; display: flex; align-items: center; gap: 4px; padding: 6px 14px 6px 6px; border-radius: 40px; background: rgba(20, 30, 70, .55); border: 1px solid rgba(255, 216, 77, .6); box-shadow: 0 0 24px rgba(255, 216, 77, .35); pointer-events: none; font-size: 30px; animation: turnin 2.2s ease-in-out forwards; }
 @keyframes turnin { 0% { transform: translate(-50%, -90px); } 18%, 78% { transform: translate(-50%, 0); } 100% { transform: translate(-50%, -90px); } }
@@ -942,13 +954,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- today's family tree (the shared goal of the day) ---------- */
 .today-tree { display: flex; align-items: center; gap: 14px; margin: 4px auto 12px; padding: 10px 16px 10px 10px; border-radius: 24px; background: var(--paper); color: var(--ink); border: 1px solid var(--paper-edge); box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px var(--paper-gold), 0 4px 0 rgba(0,0,0,.25), 0 12px 24px rgba(0,0,0,.3); font: inherit; cursor: pointer; max-width: 360px; width: calc(100% - 24px); }
-.tt-tree { position: relative; width: 128px; height: 136px; flex: 0 0 auto; }
-.tt-green { position: absolute; inset: 14px 0 0; background: linear-gradient(180deg, #2f7d64, #22604d 60%, #1a4a3e); clip-path: polygon(50% 0, 64% 28%, 57% 28%, 78% 55%, 69% 55%, 100% 100%, 0 100%, 31% 55%, 22% 55%, 43% 28%, 36% 28%); }
-.tt-star { position: absolute; left: 0; right: 0; top: -6px; text-align: center; font-size: 30px; opacity: .35; transition: opacity .6s; }
+.tt-tree { position: relative; width: 122px; height: 151px; flex: 0 0 auto; }
+/* the family tree card's own tree at full size, scaled down so it looks exactly the same */
+.tt-tree .ft-tree { position: absolute; left: 0; top: 0; width: 270px; margin: 0; transform: scale(.452); transform-origin: 0 0; }
+.tt-tree .ft-face { animation: none; }
 /* centred without transform, so the pulse (a scale) keeps it on the treetop instead of jumping sideways */
-.tt-tree.all .tt-star { opacity: 1; text-shadow: 0 0 14px #ffd84d; animation: pulse 1.2s infinite; }
-.tt-bulb { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; opacity: .4; transition: opacity .5s; }
-.tt-bulb.on { opacity: 1; box-shadow: 0 0 0 2px #d9a632, 0 0 10px 3px rgba(255, 176, 72, .5); }
 @keyframes twinkle-on { 50% { box-shadow: 0 0 0 3px var(--c), 0 0 24px 8px var(--c); } }
 .tt-info { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tt-count { font-size: 22px; font-weight: 800; color: var(--ink-soft); }
@@ -956,7 +966,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-faces { display: flex; }
 .tt-faces .avatar { opacity: .6; }
 .tt-faces .avatar + .avatar { margin-left: -6px; }
-.tt-jar { font-size: 15px; font-weight: 800; color: var(--ink); }
 .tt-nudge, .tt-all { font-size: 30px; }
 .tt-nudge { animation: wobble 2.6s ease-in-out infinite; }
 .tt-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
@@ -1093,6 +1102,134 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   --paper-lift: var(--page-paper-lift); --ink-soft: var(--page-ink-soft);
 }
 
+/* ---------------------------------------------------------------- game lobby
+   The waiting room in front of a game (lobby.js): the game's picture, the
+   faces of everyone in the lobby on little chairs, a green tick when they are
+   ready, and a big gold countdown once everyone is. */
+.screen.lobby { position: relative; }
+.screen.lobby > .game-top { position: absolute; top: 0; left: 0; right: 0; }
+.lobby-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  padding: calc(72px + var(--safe-top)) 16px calc(16px + var(--safe-bottom)); }
+.lobby-card { padding-top: 40px; }
+.lobby-game { position: relative; width: 96px; height: 96px; margin: 0 auto 2px; display: grid; place-items: center;
+  border-radius: 50%; background: radial-gradient(circle at 50% 40%, var(--paper-lift), var(--paper-deep));
+  box-shadow: inset 0 0 0 2px var(--paper-gold), 0 6px 14px rgba(0,0,0,.35); }
+.lobby-game img { width: 72px; height: 72px; }
+.lobby-game .emoji { font-size: 58px; }
+.lobby-door { position: absolute; right: -6px; top: -4px; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px;
+  display: grid; place-items: center; font: 700 19px var(--serif); color: #3b2a4d;
+  background: linear-gradient(180deg, #ffe39a, var(--gold)); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.lobby-card h2 { font-size: 26px; margin: 8px 0 12px; }
+.lobby-seats { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 14px; margin: 4px 0 6px; }
+.lobby-seats { --face: 84px; }
+.seat { width: calc(var(--face) + 8px); display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .35s cubic-bezier(.2,1.6,.4,1); }
+.seat-face { position: relative; width: var(--face); height: var(--face); border-radius: 50%;
+  background: var(--paper-deep); box-shadow: 0 0 0 3px var(--paper-edge); transition: box-shadow .25s; }
+.seat-face .avatar { border-radius: 50%; }
+.seat.me .seat-face { box-shadow: 0 0 0 3px #ffe7ad; }
+.seat.ready .seat-face { box-shadow: 0 0 0 4px #3dae72, 0 0 18px 2px rgba(61, 174, 114, .45); }
+.seat-badge { position: absolute; right: -6px; bottom: -4px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 24px; background: var(--paper); box-shadow: 0 0 0 2px var(--paper-edge); }
+.seat:not(.ready) .seat-badge { opacity: .8; }
+.seat-name { max-width: 100%; font-size: 15px; font-weight: 800; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* an empty chair: a soft snowy hollow, waiting for someone */
+.seat.empty .seat-face { background: radial-gradient(circle at 50% 38%, rgba(200, 215, 255, .14), rgba(200, 215, 255, .03) 70%);
+  box-shadow: inset 0 0 0 2px rgba(200, 215, 255, .14); }
+.seat.empty .seat-face::after { content: ""; position: absolute; inset: 24px 28px 18px; border-radius: 50% 50% 40% 40%;
+  background: radial-gradient(circle at 50% 28%, rgba(200, 215, 255, .16) 0 11px, transparent 12px),
+              radial-gradient(ellipse 60% 40% at 50% 100%, rgba(200, 215, 255, .14) 0 98%, transparent); }
+.lobby-line { margin: 8px auto 4px; max-width: 360px; font-weight: 700; }
+.count-num { display: inline-grid; place-items: center; width: 104px; height: 104px; border-radius: 50%;
+  font: 700 64px/1 var(--serif); color: #3b2a4d; background: radial-gradient(circle at 40% 32%, #fff3c4, var(--gold) 70%);
+  box-shadow: 0 0 0 4px rgba(242, 193, 78, .35), 0 8px 22px rgba(0,0,0,.4); animation: countbeat 1s ease-out infinite; }
+@keyframes countbeat { 0% { transform: scale(1.18); } 30% { transform: scale(1); } }
+.lobby-card.counting .seat.ready .seat-face { animation: seathop 1s ease-in-out infinite; }
+@keyframes seathop { 0%, 100% { transform: translateY(0); } 15% { transform: translateY(-8px); } 30% { transform: translateY(0); } }
+.lobby-elsewhere:empty { display: none; }
+.lobby-elsewhere { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.lobby-elsewhere-label { display: block; font-size: 14px; font-weight: 800; color: var(--ink-soft); margin-bottom: 6px; }
+.lobby-away { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.away-face { position: relative; width: 52px; height: 52px; border-radius: 50%; padding: 0; background: none; border: 0; transition: transform .12s; }
+.away-face:active { transform: scale(.9); }
+.away-face .avatar { border-radius: 50%; opacity: .75; box-shadow: 0 0 0 2px var(--paper-edge); }
+.away-face > .emoji { position: absolute; right: -6px; bottom: -4px; font-size: 20px; }
+.away-face.waved .avatar { opacity: 1; box-shadow: 0 0 0 3px var(--lamp); }
+/* lobby buttons carry a word too, for grandparents; the picture says it for little ones */
+.card .lobby-btn { font-size: 26px; padding: 0 22px 5px 16px; }
+.lobby-btn .btn-label { font: 800 18px var(--sans); white-space: nowrap; }
+.lobby-btn.small { height: 52px; font-size: 22px; }
+.lobby-btn.small .btn-label { font-size: 15px; }
+.lobby-btn.ready-on { background: linear-gradient(180deg, #3dae72, #2a8a58); box-shadow: inset 0 -5px 0 rgba(0,0,0,.22), 0 0 0 3px rgba(61, 174, 114, .35); }
+.card > .btn-row.lobby-btns:last-child { flex-wrap: wrap; }
+.toast-text { font-size: 17px; font-weight: 800; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .count-num, .lobby-card.counting .seat.ready .seat-face { animation: none; } }
+/* a full lobby (7 and more): small faces in tight rows, smaller ticks and names */
+.lobby-seats.many { gap: 10px 8px; }
+.lobby-seats.many .seat-badge { width: 24px; height: 24px; font-size: 16px; right: -5px; bottom: -3px; }
+.lobby-seats.many .seat-name { font-size: 12px; }
+/* in a game, relatives playing the same door wear a gold ring in the crowd that fills toward their goal */
+.crowd-member.along { z-index: 1; }
+.crowd-ring { position: absolute; inset: -5px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent calc(50% - 4px), #000 calc(50% - 3px)); mask: radial-gradient(circle, transparent calc(50% - 4px), #000 calc(50% - 3px)); }
+.crowd-tag { position: absolute; right: -6px; top: -6px; font-size: 18px; }
+.crowd-tag:empty { display: none; }
+/* the game crowd shows only who plays along or watches (the row keeps its
+   height, so the game never jumps when someone joins mid-round) */
+.crowd.only-along .crowd-member:not(.along, .visiting) { display: none; }
+/* tap a co-player's face to send love */
+.crowd.only-along .crowd-member.along { pointer-events: auto; cursor: pointer; }
+/* high five: my face and theirs fly in from the sides and bump in the middle */
+.high-five { position: absolute; left: 50%; top: 14%; z-index: 36; display: flex; align-items: center; gap: 0; transform: translateX(-50%); pointer-events: none; }
+.hf-face { border-radius: 50%; box-shadow: 0 0 0 3px #ffd84d, 0 0 22px rgba(255, 216, 77, .55); }
+.hf-face .avatar { border-radius: 50%; }
+.hf-face.left { animation: hfleft 1.9s cubic-bezier(.3,1.4,.5,1) forwards; }
+.hf-face.right { animation: hfright 1.9s cubic-bezier(.3,1.4,.5,1) forwards; }
+.hf-clap { font-size: 40px; margin: 0 -10px; z-index: 1; opacity: 0; animation: hfclap 1.9s ease-out forwards; }
+@keyframes hfleft { 0% { transform: translateX(-160px) rotate(-20deg); opacity: 0; } 22% { transform: translateX(6px) rotate(8deg); opacity: 1; } 30%, 80% { transform: translateX(0) rotate(0); opacity: 1; } 100% { transform: translateX(-40px); opacity: 0; } }
+@keyframes hfright { 0% { transform: translateX(160px) rotate(20deg); opacity: 0; } 22% { transform: translateX(-6px) rotate(-8deg); opacity: 1; } 30%, 80% { transform: translateX(0) rotate(0); opacity: 1; } 100% { transform: translateX(40px); opacity: 0; } }
+@keyframes hfclap { 0%, 18% { transform: scale(.2); opacity: 0; } 28% { transform: scale(1.5); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8); opacity: 0; } }
+/* a co-player got their present: their face hops across the top */
+.their-present { position: absolute; left: 0; top: 8%; z-index: 36; display: flex; align-items: flex-end; pointer-events: none; animation: hopacross 2.6s ease-in-out forwards; }
+.their-present .avatar { border-radius: 50%; box-shadow: 0 0 0 3px #ffd84d; }
+.their-present .emoji { font-size: 38px; margin-left: -12px; }
+@keyframes hopacross {
+  0% { transform: translate(-90px, 0); }
+  20% { transform: translate(15vw, -30px); } 30% { transform: translate(25vw, 0); }
+  45% { transform: translate(38vw, -30px); } 55% { transform: translate(48vw, 0); }
+  70% { transform: translate(62vw, -30px); } 80% { transform: translate(72vw, 0); }
+  100% { transform: translate(110vw, -20px); }
+}
+@media (prefers-reduced-motion: reduce) { .high-five *, .their-present { animation-duration: .01s; } }
+/* watching: the others in the same round, tap one to watch them */
+.watch-others:empty { display: none; }
+.watch-others { display: flex; gap: 6px; align-items: center; }
+.watch-other { position: relative; width: 46px; height: 46px; padding: 0; border: 0; background: none; display: grid; place-items: center; border-radius: 50%; }
+.watch-other .avatar { border-radius: 50%; }
+/* gold presents */
+.result-present.gold .gold-gift { width: 150px; height: 150px; filter: drop-shadow(0 0 18px rgba(255, 216, 77, .6)); }
+.gold-tag { background: linear-gradient(180deg, #ffe39a, var(--gold)) !important; color: #3b2a4d !important; }
+.gift-slot.gold { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(255, 216, 77, .45); }
+.gift-slot .gold-gift { width: 30px; height: 30px; }
+.rf.gold .avatar { box-shadow: 0 0 0 3px var(--gold); border-radius: 50%; }
+.door.gold-won .won img { filter: drop-shadow(0 0 10px rgba(255, 216, 77, .7)); }
+.watch-bar { flex-wrap: wrap; row-gap: 6px; }
+.result-present.gold .toy { display: none; }
+.result-present.gold .gold-gift { animation: pop .6s cubic-bezier(.2,1.6,.4,1); }
+/* before the round: everything in the stage but the big button is softly blurred
+   (a still filter while waiting, removed the moment the round starts) */
+.stage.pre-start > :not(.countdown-big), .stage.paused > :not(.pause-card) { filter: blur(7px) saturate(.9); }
+.stage.pre-start::after { content: ""; position: absolute; inset: 0; z-index: 39; background: rgba(8, 12, 34, .25); pointer-events: none; }
+/* the lobby countdown: a big gold number over the softly blurred lobby */
+.lobby-countdown { position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 16px; text-align: center; }
+.screen.lobby.counting .lobby-countdown { display: flex; background: rgba(8, 12, 34, .35); }
+.screen.lobby.counting .lobby-wrap { filter: blur(6px) saturate(.9); pointer-events: none; }
+.count-line { margin: 0; font: 800 20px var(--sans); color: var(--ink); text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.lobby-countdown .count-num { width: 150px; height: 150px; font-size: 92px; }
+.lobby-countdown .lobby-btn { height: 60px; font-size: 26px; padding: 0 22px 5px 16px; border-radius: 30px; }
+.screen.lobby.counting .seat.ready .seat-face { animation: none; }
+.lobby-watchers:empty { display: none; }
+.lobby-watchers { margin: 6px 0 0; }
+.away-face.looking .avatar { opacity: 1; box-shadow: 0 0 0 2px #5aa6ff; }
+.away-face.looking.me .avatar { box-shadow: 0 0 0 3px #ffe7ad; }
 /* the cards on the game page (top bar pills, goal, title sign, level pill) get
    the same quiet Christmas texture as the pop-up cards: one static background,
    snowflakes + felt grain over the card colour, nothing moves */
@@ -1136,3 +1273,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .their-ticket { display: block; margin: 8px auto 0; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--paper-gold);
   background: var(--paper-lift); font-size: 30px; line-height: 1; cursor: pointer; }
 .their-ticket:active { transform: scale(.92); }
+/* the door cards: one clear green "▶ Play" button with its word, and a quiet word to leave */
+.big-btn.play-btn { gap: 10px; padding: 0 30px 5px 24px; }
+.play-btn .emoji { font-size: 30px; line-height: 1; }
+.play-btn .btn-word { font-family: var(--sans); font-size: 24px; font-weight: 900; letter-spacing: .2px; }
+.card .big-btn.play-btn { min-width: 168px; }
+.text-btn { display: block; margin: 14px auto 0; padding: 8px 18px; border: 0; background: none; color: inherit; opacity: .75;
+  font-family: var(--sans); font-size: 16px; font-weight: 800; cursor: pointer; }
+.text-btn:active { opacity: 1; }

@@ -24,6 +24,8 @@ let statusDirty = false;      // score/goal changes not sent because nobody else
 let lastScoreSent = 0;
 let jarPending = { day: null, n: 0 };
 let jarTimer = null;
+let golds = {};               // { [day]: player ids who won it gold (all together) }
+let goAt = {};                // { [day]: Date.now() when the lobby's round starts together }
 
 function loadFam() {
   let f = {};
@@ -312,14 +314,15 @@ function othersOnline() {
   return online.some(o => o.id !== me);
 }
 
-/** extra: { goal, t, watch } (goal steps so far, seconds into the round, who I'm watching)
+/** extra: { goal, t, watch, ready } (goal steps so far, seconds into the round, who I'm watching,
+ *  ready in a game lobby)
  *  A change of state, door or goal step goes out at once. Score-only updates
  *  go out at most once a second, and not at all while nobody else is online
  *  to see them (they are sent as soon as someone arrives). */
 export function setStatus(state, day = null, score = 0, extra = {}) {
-  const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null };
+  const next = { state, day, score, goal: extra.goal || 0, t: extra.t || 0, watch: extra.watch || null, ready: !!extra.ready, watcher: !!extra.watcher };
   if (Object.keys(next).every(k => myStatus[k] === next[k])) return;
-  const big = ['state', 'day', 'goal', 'watch'].some(k => myStatus[k] !== next[k]);
+  const big = ['state', 'day', 'goal', 'watch', 'ready', 'watcher'].some(k => myStatus[k] !== next[k]);
   myStatus = next;
   const now = Date.now();
   if (!big && (!othersOnline() || now - lastScoreSent < 1000)) { statusDirty = true; return; }
@@ -336,11 +339,11 @@ function sendStatus() {
 
 /** Mirror one of my taps (x, y as 0..1 of the stage) to relatives watching or
  *  playing the same door. Nobody there to see it: nothing is sent. */
-export function sendTap(day, x, y) {
+export function sendTap(day, x, y, hit = true) {
   if (myStatus.state !== 'playing') return;
   const me = store.player()?.id;
   const someone = online.some(o => o.id !== me && ((o.state === 'playing' && o.day === day) || (o.state === 'watching' && o.watch === me)));
-  if (someone) send({ type: 'live', day, k: 'tap', x, y });
+  if (someone) send({ type: 'live', day, k: 'tap', x, y, hit: hit ? 1 : 0 });
 }
 
 /** Put one of my goal steps into the family jar for `day`. Steps go out in
@@ -367,6 +370,28 @@ export function jarOf(day) {
   return fam.code && ws && ws.readyState === 1 ? (jars[day] || 0) : null;
 }
 
+/** I won door `day` in a round started together from the lobby: tell the room
+ *  (when everyone in that round wins, they all get a gold present). */
+export function reportWon(day) {
+  send({ type: 'won', day });
+}
+
+/** Did member `id` win door `day` gold (together with everyone they played with)? */
+export function isGold(id, day) {
+  return !!golds[day]?.includes(id);
+}
+
+/** Everyone online waiting in the lobby of door `day` (me included). */
+export function lobbyOf(day) {
+  return online.filter(o => o.state === 'lobby' && o.day === day);
+}
+
+/** When the lobby of door `day` starts its round together (a Date.now() time),
+ *  or null while not everyone there is ready. */
+export function lobbyGo(day) {
+  return goAt[day] ?? null;
+}
+
 /** Who is watching `id` play right now. */
 export function watchersOf(id) {
   return online.filter(o => o.state === 'watching' && o.watch === id).map(o => o.id);
@@ -389,6 +414,13 @@ export function connect() {
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'presence') {
       online = msg.online;
+      // the room says how long until each ready lobby starts; keep the first
+      // time we heard it, so later presence updates don't make it jump
+      const go = msg.go || {};
+      const now = Date.now();
+      const next = {};
+      for (const [d, ms] of Object.entries(go)) next[d] = goAt[d] ?? now + Number(ms || 0);
+      goAt = next;
       if (statusDirty && othersOnline()) sendStatus();   // someone arrived: show them my round
       if (online.some(o => !member(o.id))) refresh();
       emit('presence', online);
@@ -401,6 +433,15 @@ export function connect() {
       emit('cheer', msg);
     } else if (msg.type === 'live') {
       emit('live', msg);
+    } else if (msg.type === 'golds' || msg.type === 'gold') {
+      // gold presents: everyone in a round played together won it
+      const all = msg.type === 'gold' ? { [msg.day]: msg.ids } : (msg.golds || {});
+      const me = store.player()?.id;
+      for (const [d, ids] of Object.entries(all)) {
+        golds[d] = ids;
+        if (ids.includes(me)) store.markGold(Number(d));
+      }
+      emit('gold', msg);
     } else if (msg.type === 'jars') {
       jars = { ...(msg.jars || {}) };
       if (jarPending.n) jars[jarPending.day] = (jars[jarPending.day] || 0) + jarPending.n;   // my steps still on their way
@@ -410,6 +451,7 @@ export function connect() {
   ws.onclose = () => {
     emit('connection', false);
     online = [];
+    goAt = {};
     emit('presence', online);
     if (!fam.code) return;
     wsRetry = Math.min(wsRetry + 1, 6);
@@ -429,6 +471,7 @@ function hangUp() {
   ws = null;
   wsRetry = 0;
   online = [];
+  goAt = {};
   emit('connection', false);
   emit('presence', online);
 }

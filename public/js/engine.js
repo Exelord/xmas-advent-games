@@ -19,7 +19,7 @@ const SLOP = 28; // extra px around every target: near misses count
 // with handle.replayTap(nx, ny), and the score and goal meter show their real
 // numbers via handle.setHud(score, goal). It never finishes by itself.
 
-export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, title, watch = null }) {
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, title, watch = null, autostart = false }) {
   const duration = (game.duration ?? 45) * 1000;
   const goal = game.goal || { n: 10, icon: '⭐' };
   let goalCount = 0;
@@ -232,13 +232,13 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     const r = stage.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
-    if (W && H) family?._localTap?.(Math.round(x / W * 1000) / 1000, Math.round(y / H * 1000) / 1000);
-    tapAt(x, y);
+    const hit = tapAt(x, y);
+    if (W && H) family?._localTap?.(Math.round(x / W * 1000) / 1000, Math.round(y / H * 1000) / 1000, hit);
   }
 
   function tapAt(x, y) {
-    if (!running || paused) return;
-    for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return; }
+    if (!running || paused) return false;
+    for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return true; }
     let best = null, bestScore = Infinity;
     for (const s of sprites) {
       if (!s.tap || !s.alive) continue;
@@ -253,10 +253,11 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       hideHand();
       best.boing();
       best.tap(best, x, y);
-    } else {
-      if (missHandlers.length) missHandlers.forEach(fn => fn(x, y));
-      else { ripple(stage, x, y); sfx.tap(); }
+      return true;
     }
+    if (missHandlers.length) missHandlers.forEach(fn => fn(x, y));
+    else { ripple(stage, x, y); sfx.tap(); }
+    return false;
   }
   stage.addEventListener('pointerdown', pointerDown);
   const onResize = () => measure();
@@ -273,6 +274,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start'), onclick: resume }, '▶️'),
       h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: e => { e.stopPropagation(); quit(); } }, '🏠'));
     stage.append(pauseCard);
+    stage.classList.add('paused');
   }
   function resume(e) {
     e?.stopPropagation();
@@ -280,6 +282,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     paused = false;
     pauseCard?.remove();
     pauseCard = null;
+    stage.classList.remove('paused');
     last = performance.now();
   }
 
@@ -357,10 +360,20 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     };
   }
 
+  // started from a game lobby: after the family's countdown (autostart true)
+  // the round goes at once; 'count' (playing alone) still counts 3, 2, 1
+  if (autostart === true) {
+    sfx.go();
+    running = true;
+    return { quit, get time() { return clock / 1000; } };
+  }
+
   const go = h('div', { class: 'countdown-big' },
     h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start') + (title ? ': ' + title : ''), style: { pointerEvents: 'auto' }, onclick: start }, '▶️'),
     title ? h('div', { class: 'game-title' }, title) : null);
   stage.append(go);
+  // the game waits behind a soft blur until it starts, so the big button stands out
+  stage.classList.add('pre-start');
 
   function start(e) {
     e?.stopPropagation();
@@ -370,6 +383,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       if (finished) return;
       if (n === 0) {
         go.remove();
+        stage.classList.remove('pre-start');
         sfx.go();
         running = true;
         return;
@@ -382,6 +396,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     step();
   }
 
+  if (autostart === 'count') start();
   return { quit, get time() { return clock / 1000; } };
 }
 
