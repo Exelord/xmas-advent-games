@@ -322,16 +322,21 @@ let openCam = null;
 export function askPhoto(day, { onDone, onSaved, hello, required = false } = {}) {
   if (!net.photosEnabled() || openCam) return;
   let stream = null, shot = null, busy = false, countT = 0;
-  const video = h('video', { class: 'cam-video', playsinline: true, muted: true, autoplay: true });
+  const video = h('video', { class: 'cam-video', playsinline: true, 'webkit-playsinline': true, muted: true, autoplay: true });
   video.muted = true;
+  // the live picture is painted on a canvas from the video: iPhones sometimes
+  // show a playing camera <video> inside a card as a black box
+  const live = h('canvas', { class: 'cam-live', width: 360, height: 480 });
   const still = h('img', { class: 'cam-still', alt: '', draggable: 'false' });
   const count = h('div', { class: 'cam-count', 'aria-live': 'polite' });
   const flash = h('div', { class: 'cam-flash' });
   const note = h('p', { class: 'cam-note' });
-  const view = h('div', { class: 'cam-view' }, video, still, h('div', { class: 'cam-frame', 'aria-hidden': 'true' }), count, flash);
+  // the shutter sits on the picture itself, like a phone's camera
+  const shutter = h('div', { class: 'cam-shutter' });
+  const view = h('div', { class: 'cam-view' }, video, live, still, h('div', { class: 'cam-frame', 'aria-hidden': 'true' }), count, flash, shutter);
   const file = h('input', { type: 'file', accept: 'image/*', capture: 'user', class: 'cam-file' });
   const pickBtn = h('button', { class: 'big-btn blue cam-pick', onclick: () => file.click() }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('photoChoose')));
-  const snapBtn = h('button', { class: 'cam-snap', 'aria-label': t('photoSnap'), onclick: () => countdown() }, h('span', { class: 'emoji' }, '📷'));
+  const snapBtn = h('button', { class: 'cam-snap', 'aria-label': t('photoSnap'), onclick: e => { e.stopPropagation(); countdown(); } }, h('span', { class: 'emoji' }, '📷'));
   const againBtn = h('button', { class: 'big-btn blue', onclick: () => retake() }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('photoAgain')));
   const saveBtn = h('button', { class: 'big-btn pulse', onclick: () => save() }, h('span', { class: 'emoji' }, '✅'), h('span', { class: 'btn-word' }, t('photoSave')));
   const controls = h('div', { class: 'btn-row cam-controls' });
@@ -345,20 +350,35 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
 
   const theme = photoDay(day).theme;
   const card = h('div', { class: 'card cam-card' },
-    h('h2', {}, t('photoTitle')),
-    // the day's theme, big: funny, scary, Santa...
+    h('button', { class: 'round-btn cam-close', 'aria-label': t(required ? 'photoBack' : 'photoLater'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')),
+    // no title: the day's theme is the headline (funny, scary, Santa...)
     h('p', { class: 'cam-theme' }, h('small', {}, t('photoTheme')), h('b', {}, theme)),
     h('p', { class: 'cam-sub' }, hello || (required ? t('photoNeeded') : t('photoAsk', { date: dateOf(day) }))),
     view, note, controls,
     h('p', { class: 'cam-private' }, h('span', { class: 'emoji' }, '🔒'), ' ', t('photoPrivate')),
-    h('div', { class: 'cam-gap', 'aria-hidden': 'true' }),
-    required ? null : removeBtn,
-    h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red', onclick: () => close() }, h('span', { class: 'btn-word' }, t(required ? 'photoBack' : 'photoLater')))));
+    required ? null : removeBtn);
   const overlay = h('div', { class: 'overlay cam-overlay' }, card);
   openCam = overlay;
   document.body.append(overlay);
 
+  let raf = 0;
+  const lg = live.getContext('2d');
+  function paint() {
+    raf = 0;
+    if (!stream || !overlay.isConnected) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (vw && vh && video.readyState >= 2) {
+      // cover-crop to 3:4, mirrored like a mirror
+      const r = Math.max(360 / vw, 480 / vh), sw = 360 / r, sh = 480 / r;
+      lg.setTransform(-1, 0, 0, 1, 360, 0);
+      lg.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 360, 480);
+      view.classList.add('painting');
+    }
+    if (!view.classList.contains('taken')) raf = requestAnimationFrame(paint);
+  }
+  const play = () => video.play().catch(() => {});
   function stop() {
+    cancelAnimationFrame(raf); raf = 0;
     clearInterval(countT);
     if (stream) for (const tr of stream.getTracks()) tr.stop();
     stream = null;
@@ -374,12 +394,15 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
   function showLive() {
     shot = null;
     view.classList.remove('taken');
-    controls.replaceChildren(stream ? snapBtn : pickBtn);
+    shutter.replaceChildren(stream ? snapBtn : '');
+    controls.replaceChildren(stream ? '' : pickBtn);
+    if (stream && !raf) raf = requestAnimationFrame(paint);
   }
   function showShot(s) {
     shot = s;
     still.src = s.url;
     view.classList.add('taken');
+    shutter.replaceChildren();
     controls.replaceChildren(againBtn, saveBtn);
   }
   async function start() {
@@ -389,7 +412,8 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
       if (!overlay.isConnected) { stop(); return; }
       video.srcObject = stream;
-      await video.play().catch(() => {});
+      video.addEventListener('loadedmetadata', play, { once: true });
+      await play();
       view.classList.add('live');
     } catch {
       stream = null;
@@ -401,6 +425,8 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
   function countdown() {
     if (!stream || countT || busy) return;
     unlock();
+    // a tap is what some phones wait for before the camera picture plays
+    play();
     let n = 3;
     count.textContent = n;
     count.classList.add('on');
