@@ -390,26 +390,12 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   --cream: var(--ink); --cream-dim: var(--ink-soft);
   --glass: var(--paper-2); --glass-2: rgba(200, 215, 255, .06); --line: rgba(200, 215, 255, .14);
   position: relative;
-  background:
-    radial-gradient(circle at 14% 9%, rgba(255,255,255,.55) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 86% 6%, rgba(255,255,255,.4) 0 .9px, transparent 1.4px),
-    radial-gradient(circle at 70% 15%, rgba(255,246,214,.35) 0 .8px, transparent 1.3px),
-    radial-gradient(ellipse 80% 40% at 50% 0%, var(--paper-glow), transparent 70%),
-    radial-gradient(ellipse 120% 60% at 50% 120%, rgba(255, 196, 110, .09), transparent 70%),
-    var(--tex-knit) 50% 15px / 48px 22px repeat-x,
-    var(--tex-snow) 0 0 / 150px 150px,
-    var(--tex-grain) 0 0 / 200px 200px,
-    linear-gradient(var(--paper), var(--paper));
-  background-color: var(--paper);
+  /* plain paper with a soft glow: one simple page, nothing moves on its own */
+  background: radial-gradient(ellipse 80% 40% at 50% 0%, var(--paper-glow), transparent 70%), var(--paper);
   color: var(--ink); border-radius: 28px; border: 1px solid var(--paper-edge);
   --card-pt: 44px;
   padding: var(--card-pt) 20px 7px;   /* 7px: the bottom ::after strip is the rest of the bottom padding */ width: min(520px, 100%); max-height: 100%; overflow-y: auto; text-align: center;
-  /* the paper (snow, knit band) scrolls with the words, not behind them; the
-     last layer is plain paper that stays put, so when iOS bounces the card at
-     its top or bottom the card never turns see-through (the moving layers and
-     background colour slide away with the content during the bounce) */
-  background-attachment: local, local, local, local, local, local, local, local, scroll;
-  overscroll-behavior: contain;   /* a pull at the end of the card never scrolls what is behind it */
+  overscroll-behavior: contain;   /* a pull at the end of the card never moves what is behind it */
   box-shadow: inset 0 0 0 7px var(--paper), inset 0 0 0 8.5px var(--paper-gold), 0 24px 60px rgba(0, 0, 0, .55);
   animation: pop .35s cubic-bezier(.2,1.6,.4,1);
 }
@@ -459,7 +445,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   content: ""; display: block; position: sticky; top: calc(7px - var(--card-pt)); z-index: 2; pointer-events: none;
   height: calc(var(--card-pt) - 7px); margin: calc(7px - var(--card-pt)) -13px 0;
   border: 1.5px solid var(--paper-gold); border-bottom: 0; border-radius: 20px 20px 0 0;
-  background: linear-gradient(180deg, var(--paper) 45%, var(--paper-fade));
+  background: var(--tex-knit) 50% 6.5px / 48px 22px repeat-x, linear-gradient(180deg, var(--paper) 45%, var(--paper-fade));
   box-shadow: 0 -7px 0 7px var(--paper);
 }
 /* buttons in cards are smaller than the big ones on the page: still a fat
