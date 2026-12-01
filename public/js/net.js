@@ -238,6 +238,9 @@ export async function refresh() {
       saveFam();
     }
     store.setFamilyStart(fam.created);
+    // presents I won on my other devices count here too
+    const me = store.player()?.id;
+    if (me && !isPreview()) store.syncDays(family.scores?.[me]);
     emit('family', family);
     return family;
   } catch (e) {

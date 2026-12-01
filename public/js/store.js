@@ -141,14 +141,28 @@ export function savePlayer(ch) {
  */
 export function adoptPlayer(ch, days = {}) {
   state.player = { id: ch.id, name: ch.name || '', face: ch.face, hat: ch.hat, color: ch.color, pin: ch.pin };
-  for (const [day, s] of Object.entries(days)) {
-    const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
-    // presents won earlier (on another device) have already been unwrapped there
-    if (s.d) { r.done = true; r.unwrapped = true; }
-    if (r.best === null || s.b > r.best) r.best = s.b;
-  }
+  mergeDays(days);
   save();
   return state.player;
+}
+
+function mergeDays(days) {
+  let changed = false;
+  for (const [day, s] of Object.entries(days || {})) {
+    const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
+    // presents won on another device have already been unwrapped there
+    if (s.d && !r.done) { r.done = true; r.unwrapped = true; changed = true; }
+    if (r.best === null || s.b > r.best) { r.best = s.b; changed = true; }
+  }
+  return changed;
+}
+
+/**
+ * Take in what the server kept for me (the family data's scores[myId]):
+ * presents and best scores won on my other devices show here too.
+ */
+export function syncDays(days) {
+  if (mergeDays(days)) save();
 }
 
 /** Remember my 4-digit PIN on this device (so I can look it up here). */
