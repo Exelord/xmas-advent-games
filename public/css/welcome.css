@@ -1,6 +1,6 @@
 /* The welcome screen: shown to anyone who has not joined a family yet, and
    the page friends land on from a shared link. Everything is scoped to .welcome. Christmas-night look:
-   moonlit sky, cream paper cards, painted buttons. Battery rules: no
+   moonlit sky, deep night-blue cards, painted buttons. Battery rules: no
    backdrop-filter, no filter or box-shadow animations, only a few
    transform/opacity animations. */
 .welcome {
@@ -9,11 +9,11 @@
   color: var(--cream); font-family: var(--sans); font-weight: 600; font-size: 17px; line-height: 1.55; -webkit-font-smoothing: antialiased;
   background: linear-gradient(180deg, var(--night) 0, var(--night-2) 520px, var(--night) 1400px);
   --night: #0c1433; --night-2: #16285a; --sky-low: #2a4a8c;
-  --ink: #1d2045; --ink-soft: #5b5773;
-  --paper: #fbf4e3; --paper-2: #f3e7cc; --paper-edge: #e3cfa5;
+  --ink: #f4ead4; --ink-soft: #b9c2e0;
+  --paper: #15214d; --paper-2: #1e2d62; --paper-edge: #34457f; --paper-gold: rgba(242, 193, 78, .42);
   --snow: #eef3fb; --snow-shade: #b9c8e6; --field: #8fa5d3; --field-deep: #5e77b4;
   --cream: #f6ecd6; --title: #ffe7ad;
-  --red: #d2473f; --green: #2f9a62; --gold: #f2c14e; --gold-ink: #a8650f; --lamp: #ffd27a; --blue: #4f86d6;
+  --red: #d2473f; --green: #2f9a62; --gold: #f2c14e; --gold-ink: #ffd98a; --lamp: #ffd27a; --blue: #4f86d6;
   --serif: "Fraunces", Georgia, "Times New Roman", serif;
   --sans: "Nunito", "Trebuchet MS", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
@@ -38,7 +38,7 @@
 .welcome .brand { font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--cream); opacity: .85; text-decoration: none; }
 .welcome .lang { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(246,236,214,.1); border: 1px solid rgba(246,236,214,.18); }
 .welcome .lang button { font: inherit; font-size: 14px; font-weight: 800; color: var(--cream); background: none; border: 0; padding: 6px 12px; border-radius: 99px; cursor: pointer; opacity: .7; }
-.welcome .lang button[aria-pressed="true"] { background: var(--cream); color: var(--ink); opacity: 1; }
+.welcome .lang button[aria-pressed="true"] { background: var(--cream); color: #1d2045; opacity: 1; }
 /* ---------- hero ---------- */
 .welcome .hero { position: relative; text-align: center; padding: calc(78px + env(safe-area-inset-top, 0px)) 0 0; overflow: hidden;
   background: radial-gradient(ellipse 70% 45% at 50% 0%, rgba(79,134,214,.35), transparent 70%), linear-gradient(180deg, var(--night) 0%, var(--night-2) 55%, var(--sky-low) 100%); }
@@ -74,7 +74,7 @@
 .welcome .btn:active { transform: translateY(2px) scale(.98); }
 .welcome .btn.green { background: var(--green); }
 .welcome .btn.ghost { background: rgba(246,236,214,.12); color: var(--cream); box-shadow: inset 0 0 0 1.5px rgba(246,236,214,.35); padding-bottom: 0; min-height: 52px; font-size: 17px; }
-.welcome .btn.ink { background: var(--ink); color: var(--cream); }
+.welcome .btn.ink { background: var(--paper-2); color: var(--cream); box-shadow: inset 0 0 0 1.5px var(--paper-gold); }
 /* ---------- sections ---------- */
 .welcome section { position: relative; padding: 34px 0 6px; }
 .welcome h2 { margin: 0 0 14px; font-size: clamp(30px, 8vw, 42px); line-height: 1.05; color: var(--title); text-align: center; text-wrap: balance; }
@@ -103,7 +103,7 @@
 .welcome .steps li:nth-child(2) .num { background: var(--green); }
 .welcome .steps li:nth-child(3) .num { background: var(--blue); }
 .welcome .code-chip { display: inline-block; margin-top: 8px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: var(--ink);
-  background: var(--paper-2); border: 1.5px dashed var(--paper-edge); border-radius: 10px; padding: 4px 10px; }
+  background: var(--paper-2); border: 1.5px dashed var(--paper-gold); border-radius: 10px; padding: 4px 10px; }
 /* features */
 .welcome .features { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .welcome .feature { display: grid; grid-template-columns: 50px 1fr; gap: 14px; align-items: start; padding: 18px; }
@@ -122,7 +122,7 @@
 @media (prefers-reduced-motion: reduce) { .welcome .final .tree .glow { animation: none; } }
 .welcome .final .row { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 18px; }
 .welcome .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; transition: transform .25s, opacity .25s;
-  background: var(--paper); color: var(--ink); font-weight: 800; padding: 12px 18px; border-radius: 99px; z-index: 10; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  background: var(--paper); color: var(--ink); border: 1px solid var(--paper-gold); font-weight: 800; padding: 12px 18px; border-radius: 99px; z-index: 10; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .welcome .toast.show { transform: translate(-50%, 0); opacity: 1; }
 .welcome footer { position: relative; text-align: center; padding: 40px 16px calc(32px + env(safe-area-inset-bottom, 0px)); font-size: 14px; opacity: .6; }
 .welcome footer .ground { position: absolute; left: 0; right: 0; top: 0; height: 30px; }
@@ -138,9 +138,9 @@
 .welcome .btn.blue { background: linear-gradient(180deg, #5f95e0, #3a6dbd); min-height: 54px; font-size: 18px; }
 /* the shared village from decor.js, sliced to the hero's width */
 .welcome .scene .village { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; margin: 0; }
-/* paper like the storybook cards in style.css */
-.welcome .paper { background: radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255,255,255,.7), transparent 70%), radial-gradient(ellipse 120% 60% at 50% 120%, rgba(214, 186, 130, .35), transparent 70%), var(--paper); border-radius: 28px;
-  box-shadow: inset 0 0 0 7px var(--paper), inset 0 0 0 8.5px var(--paper-edge), 0 14px 34px rgba(0,0,0,.35); }
+/* night-blue page like the storybook cards in style.css */
+.welcome .paper { background: radial-gradient(circle at 12% 10%, rgba(255,255,255,.5) 0 1px, transparent 1.6px), radial-gradient(circle at 88% 7%, rgba(255,246,214,.4) 0 .9px, transparent 1.4px), radial-gradient(ellipse 80% 40% at 50% 0%, rgba(150, 180, 255, .16), transparent 70%), radial-gradient(ellipse 120% 60% at 50% 120%, rgba(255, 196, 110, .09), transparent 70%), var(--paper); border-radius: 28px;
+  box-shadow: inset 0 0 0 7px var(--paper), inset 0 0 0 8.5px var(--paper-gold), 0 14px 34px rgba(0,0,0,.35); }
 .welcome .paper h3 { font-family: var(--serif); font-weight: 650; font-variation-settings: "SOFT" 100; font-size: 21px; }
 .welcome .steps .num { background: linear-gradient(180deg, #e0584f, #b83a33); }
 .welcome .steps li:nth-child(2) .num { background: linear-gradient(180deg, #3dae72, #2a8a58); }
