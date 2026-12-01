@@ -942,10 +942,10 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .tt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 18px; background: var(--glass-2); border: 1px solid var(--line); }
 .tt-row.me { border: 2px solid var(--gold); background: var(--paper-on); }
-.tt-row .tt-pos { width: 26px; font-size: 22px; text-align: center; }
-.tt-row .tt-score { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; font-size: 15px; color: var(--ink-soft); }
+.tt-row .tt-score { display: flex; align-items: center; gap: 2px; font-size: 14px; color: var(--ink-soft); }
 .tt-row .tt-score .emoji { font-size: 14px; }
-.tt-row .tt-pts { color: var(--gold); font-weight: 900; font-size: 18px; display: flex; align-items: center; gap: 3px; }
+.tt-row .tt-pts { color: var(--gold); font-weight: 900; font-size: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.1; }
+.tt-row .tt-gifts { display: flex; align-items: center; gap: 3px; }
 .tt-row .tt-act { display: flex; gap: 6px; margin-left: auto; }
 .tt-row .tt-name { flex: 1; min-width: 60px; text-align: left; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tt-row.waiting > .avatar { opacity: .6; }
