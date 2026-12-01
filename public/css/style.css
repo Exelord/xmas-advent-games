@@ -770,6 +770,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .story p { margin: 0 0 2px; font-size: 17px; line-height: 1.4; color: var(--ink); font-weight: 650; }
 .story .scene { display: flex; align-items: center; gap: 2px; line-height: 1; margin-bottom: 8px; }
 .story .scene span { display: inline-block; }
+/* every day's page in its own deep Christmas colour (the cream words stay readable on all four) */
+.story.tint-red   { --paper: #5a1a22; --paper-2: #6b222b; --paper-edge: #8a3a40; --paper-lift: #7a2a33; }
+.story.tint-blue  { --paper: #172a5c; --paper-2: #1f356c; --paper-edge: #3a5190; --paper-lift: #284080; }
+.story.tint-green { --paper: #10301f; --paper-2: #173d29; --paper-edge: #2c5a40; --paper-lift: #1e4a33; }
+.story.tint-gold  { --paper: #4f3a10; --paper-2: #5e4615; --paper-edge: #8a6a28; --paper-lift: #6e531c; --paper-gold: rgba(255, 214, 120, .6); }
 /* only today's chapter (and the intro) moves, to save battery */
 .stop.here .story .scene span { animation: bob 2.4s ease-in-out infinite; }
 .story .scene .art .icon { width: 36px; height: 36px; display: block; }
