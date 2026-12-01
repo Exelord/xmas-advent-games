@@ -911,17 +911,18 @@ function memberCard(m) {
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'card' },
       pic,
-      h('h2', {}, displayName(m)),
-      totalsLine(net.memberTotal(m.id)),
-      // the photos they took for the album
-      photosStrip(m.id),
+      // their status sits right by their name
+      h('div', { class: 'member-name-row' }, h('h2', {}, displayName(m)), live),
+      // their ticket sits right by their presents
+      h('div', { class: 'member-total-row' }, totalsLine(net.memberTotal(m.id)),
       h('button', { class: 'their-ticket emoji', 'aria-label': t('ticketOf', { name: displayName(m) }), onclick: () => {
         sfx.tap();
         const won = [];
         for (let d = 1; d <= DAYS; d++) if (net.dayOf(m.id, d)?.d) won.push(d);
         showTheirTicket(m, won);
-      } }, '🎫'),
-      live,
+      } }, '🎫')),
+      // the photos they took for the album
+      photosStrip(m.id),
       h('p', { class: 'cheer-label' }, t('sendHug')),
       buttons,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍'))));

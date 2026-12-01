@@ -211,43 +211,39 @@ export function winnersLine() {
     if (p) pegs.push(p);
   }
   if (!pegs.length) return null;
+  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
+}
+
+/** Prints pegged on a string of Christmas lights, scrolling sideways. */
+function lightsLine(ps, { label = '', crown, tap, cls = '' }) {
   const strip = h('div', { class: 'wl-strip' });
-  pegs.forEach((p, i) => {
+  ps.forEach((p, i) => {
     const m = memberOf(p.id);
     const img = h('img', { class: 'ix-img', alt: m ? displayName(m) : '', draggable: 'false', decoding: 'async' });
     const pic = h('button', {
       class: 'pl-photo wl-photo',
       'aria-label': t('showPlay', { n: p.day }) + (m ? ': ' + displayName(m) : ''),
-      onclick: () => { unlock(); sfx.tap(); playSlideshow([p.day], { start: p.id }); },
+      onclick: () => { unlock(); sfx.tap(); tap(p); },
     }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
       instax(img, p, { cap: dateOf(p.day, 'short') }),
-      h('span', { class: 'wl-crown emoji', 'aria-hidden': 'true' }, '👑'));
+      crown(p) ? h('span', { class: 'wl-crown emoji', 'aria-hidden': 'true' }, '👑') : null);
     // (a CSS variable can't go through h()'s style object)
     pic.style.setProperty('--tilt', ((i % 2 ? 1 : -1) * (2 + (p.day + i) % 3)) + 'deg');
     strip.append(pic);
     whenSeen(pic, () => fillImg(img, p, true));
   });
-  return h('div', { class: 'winners-line', 'aria-label': t('winsTitle') }, h('i', { class: 'pl-string', 'aria-hidden': 'true' }), strip);
+  return h('div', { class: 'winners-line ' + cls, 'aria-label': label }, strip);
 }
 
-/** One person's photos for their profile card: a small row of their prints,
- *  newest first, sideways scrolling. Tap one to play that day's photos.
+/** One person's photos for their profile card, all of them, newest first, on
+ *  the same string of lights. Tap one to see it big and react to it.
  *  Null while they have none. */
 export function photosStrip(id) {
   if (!net.photosEnabled()) return null;
   const ps = list.filter(p => p.id === id).sort((a, b) => b.day - a.day);
   if (!ps.length) return null;
-  const strip = h('div', { class: 'pf-strip' });
-  for (const p of ps) {
-    const img = h('img', { class: 'ix-img', alt: dateOf(p.day), draggable: 'false', decoding: 'async' });
-    const b = h('button', { class: 'pf-photo', 'aria-label': t('showPlay', { n: p.day }),
-      onclick: () => { unlock(); sfx.tap(); playSlideshow([p.day], { start: p.id }); } },
-      instax(img, p, { cap: dateOf(p.day, 'short') }),
-      winnersOf(p.day).includes(p.id) ? h('span', { class: 'wl-crown emoji', 'aria-hidden': 'true' }, '👑') : null);
-    strip.append(b);
-    whenSeen(b, () => fillImg(img, p, true));
-  }
-  return strip;
+  return lightsLine(ps, { cls: 'pf-line', crown: p => winnersOf(p.day).includes(p.id),
+    tap: p => playSlideshow([p.day], { start: p.id, single: true }) });
 }
 
 // ---------------------------------------------------------------- the vote
@@ -526,7 +522,7 @@ function groups(ps) {
 /** Play the photos of `days` (days without photos are skipped).
  *  One by one: opts.start begins at that player's photo; reactions below.
  *  opts.collage: a few photos together on each slide (2 to 4 slides a day). */
-export function playSlideshow(days, { start = null, title = null, collage = false } = {}) {
+export function playSlideshow(days, { start = null, title = null, collage = false, single = false } = {}) {
   days = days.filter(d => photosOf(d).length);
   const slides = [];
   for (const d of days) {
@@ -538,7 +534,8 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     }
     // in the long one (all days), each day starts with its date
     if (days.length > 1) slides.push({ kind: 'date', day: d });
-    for (const p of ps) slides.push({ kind: 'photo', day: d, p });
+    // single: just that one photo, big, to look at and react to (from a profile)
+    for (const p of ps) if (!single || p.id === start) slides.push({ kind: 'photo', day: d, p });
   }
   if (!slides.length) return;
   let i = Math.max(0, start ? slides.findIndex(s => s.p?.id === start) : 0);
@@ -547,6 +544,8 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
   const stage = h('div', { class: 'ss-stage' });
   // a dot per slide; for a long show a thin progress bar instead
   const many = slides.length > 24;
+  // one photo: it stays until closed, no dots and no "again"
+  const next = () => { if (!single) go(i + 1); };
   const dots = many ? h('div', { class: 'ss-progress' }, h('i')) : h('div', { class: 'ss-dots' }, ...slides.map(() => h('i')));
   const bar = h('div', { class: 'ss-react' });
   const heading = h('h2', {}, title || dateOf(days[0]));
@@ -555,10 +554,11 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     h('button', { class: 'round-btn ss-close', 'aria-label': t('close'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')));
   const endRow = h('div', { class: 'ss-end' });
   const overlay = h('div', { class: 'overlay ss-overlay' + (collage ? ' ss-collage' : '') },
-    h('div', { class: 'ss-box' }, head, stage, collage ? null : bar, dots, endRow));
+    h('div', { class: 'ss-box' }, head, stage, collage ? null : bar, single ? null : dots, endRow));
   document.body.append(overlay);
   // tap the left or right of the photo to go back or on
   stage.addEventListener('click', e => {
+    if (single) return;
     const r = stage.getBoundingClientRect();
     go(e.clientX < r.left + r.width / 3 ? i - 1 : i + 1);
   });
@@ -601,7 +601,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     setTimeout(() => fly.remove(), 1600);
     btn.classList.toggle('on');
     // stay on this photo a little longer while people react
-    clearTimeout(timer); timer = setTimeout(() => go(i + 1), SLIDE_MS);
+    clearTimeout(timer); timer = setTimeout(next, SLIDE_MS);
     try {
       const res = await net.reactPhoto(p.day, p.id, e);
       const live = list.find(x => x.day === p.day && x.id === p.id);
@@ -655,7 +655,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     // the next photo is fetched while this one shows
     const nx = slides[i + 1];
     if (nx?.p) photoURL(nx.p, false).catch(() => {});
-    timer = setTimeout(() => go(i + 1), SLIDE_MS);
+    timer = setTimeout(next, SLIDE_MS);
   }
   function go(k) {
     if (k < 0) k = 0;
