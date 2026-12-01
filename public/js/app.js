@@ -8,6 +8,7 @@ import * as characters from './character.js';
 import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
+import { bringToLife } from './life.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
 import { t, gameTitle, langPicker, onLangChange, daysToChristmas } from './i18n.js';
 import * as story from './story.js';
@@ -184,7 +185,7 @@ function snowTrail(today) {
   // the big tree waiting at the end of the trail
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
-    h('div', { class: 'big-tree' }, bigTree(eve)),
+    bringToLife(h('div', { class: 'big-tree' }, bigTree(eve)), 'gift'),
     eve ? storyCard(story.ENDING, story.ENDING.scene, 'ending', 'ending') : null));
   return trail;
 }
@@ -728,7 +729,8 @@ function openKeepsake(day) {
   const close = () => { clearTimeout(popT); overlay.remove(); if (unwrapped) refreshCalendar(); };
   const box = h('button', { class: 'ks-box', 'aria-label': t('unwrap') },
     img(prize, 'ks-lid'), img(prize, 'ks-body'),
-    h('span', { class: 'ks-keep' }, img(artURL(keep), 'ks-keep-img')));
+    h('span', { class: 'ks-keep' }, img(artURL(keep), 'ks-keep-img')),
+    h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }), h('i', { class: 'glint g3' }));
   const words = h('div', { class: 'ks-words' },
     h('h2', {}, t('keepsake', { n: day })),
     h('div', { class: 'result-points' }, h('span', { class: 'emoji' }, '⭐'), String(rec.best ?? 0)));

@@ -14,6 +14,7 @@ import { h } from './fx.js';
 import { t, lang, langPicker } from './i18n.js';
 import { village } from './decor.js';
 import { avatarSvg } from './avatar.js';
+import { bringToLife } from './life.js';
 import * as store from './store.js';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,500..800,0..100,0..1&family=Nunito:wght@600..900&display=swap';
@@ -85,7 +86,7 @@ export function showWelcome({ invite = null, onStart, onJoinCode, onJoin } = {})
     const scroll = root.scrollTop;
     const people = invite?.members?.length ? invite.members.slice(0, 7).map((m, i) => ({ ...m, size: i === 0 ? 'big' : '' })) : SAMPLE_FAMILY;
     const familyRow = h('div', { class: 'family' }, ...people.map(p =>
-      h('div', { class: 'av ' + (p.size || ''), html: avatarSvg(p, { blink: false }) })));
+      bringToLife(h('div', { class: 'av ' + (p.size || ''), html: avatarSvg(p) }))));
 
     const step = (n, title, text, extra) => h('li', {},
       h('span', { class: 'num' }, String(n)),

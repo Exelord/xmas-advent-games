@@ -287,9 +287,9 @@ export function bigTree(lit, { bare = false, gifts = null } = {}) {
     ? `<circle cx="110" cy="34" r="34" fill="url(#dc-treeglow)"/><path class="tstar" d="${star}" fill="#ffd54f" stroke="#fff3c4" stroke-width="2" stroke-linejoin="round"/>`
     : `<path d="${star}" fill="none" stroke="#c9d6f0" stroke-width="2.5" stroke-linejoin="round" opacity=".7"/>`;
   // presents waiting underneath
-  const gift = (x, w, h, c, rib) => `<rect x="${x}" y="${258 - h}" width="${w}" height="${h}" rx="2" fill="${c}"/>`
+  const gift = (x, w, h, c, rib) => `<g class="tree-gift" style="transform-origin:${x + w / 2}px 258px"><rect x="${x}" y="${258 - h}" width="${w}" height="${h}" rx="2" fill="${c}"/>`
     + `<rect x="${x + w / 2 - 2.5}" y="${258 - h}" width="5" height="${h}" fill="${rib}"/><rect x="${x}" y="${258 - h * .62}" width="${w}" height="4" fill="${rib}"/>`
-    + `<path d="M${x + w / 2} ${258 - h} q-8 -9 -11 -1 q4 4 11 1 q8 -9 11 -1 q-4 4 -11 1" fill="${rib}"/>`;
+    + `<path d="M${x + w / 2} ${258 - h} q-8 -9 -11 -1 q4 4 11 1 q8 -9 11 -1 q-4 4 -11 1" fill="${rib}"/></g>`;
   if (gifts == null) s += gift(44, 34, 24, '#c8423c', '#f2c14e') + gift(140, 30, 30, '#3f6fc0', '#eef3fb') + gift(170, 22, 18, '#2e8a5f', '#c8423c');
   else s += giftPile(gifts);
   return svg('0 0 220 272', s, 'big-tree-art' + (lit ? ' lit' : '') + (bare ? ' bare' : ''));
@@ -340,6 +340,8 @@ function present(i, x, base, w) {
   return g;
 }
 
+const giftGroup = (g, x, base) => `<g class="tree-gift" style="transform-origin:${x.toFixed(1)}px ${base.toFixed(1)}px">${g}</g>`;
+
 /** A pile of n presents under the tree: up to four rows from the floor up,
  *  each a bit shorter; presents get smaller as the pile grows. About 38 at most show. */
 function giftPile(n) {
@@ -353,7 +355,10 @@ function giftPile(n) {
   const layers = rows.map((c, r) => {
     const base = 258 - r * w * .6, gap = w * 1.1;
     let g = '';
-    for (let j = 0; j < c; j++) g += present(i++, 110 + (j - (c - 1) / 2) * gap + (r % 2 ? w * .2 : 0), base, w * (1 - r * .06));
+    for (let j = 0; j < c; j++) {
+      const x = 110 + (j - (c - 1) / 2) * gap + (r % 2 ? w * .2 : 0);
+      g += giftGroup(present(i++, x, base, w * (1 - r * .06)), x, base);
+    }
     return g;
   });
   // upper rows first, so the front row covers where they rest

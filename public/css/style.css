@@ -563,10 +563,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .av-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
 /* PERFORMANCE: no filters on the main page (each one is an extra paint surface while scrolling) */
 .calendar-wrap .av-svg, .topbar .av-svg { filter: none; }
-.av-eyes { animation: blink 6s infinite; }
-/* no blinking on the calendar: it keeps the phone redrawing (battery) */
-.calendar-wrap .av-eyes, .topbar .av-eyes { animation: none; }
-@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+/* faces come alive through life.js: short one-shot animations on screen only, nothing loops */
+.av-fx { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 90; pointer-events: none; contain: layout style; }
+.av-snowball, .av-star { position: absolute; display: block; will-change: transform; }
+.av-snowball { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 45%, #dbe7f5 75%, #b8c8df); }
+.av-star { background: #ffd84d; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 
 .maker { --card-pt: 16px; }
 .maker-top { position: relative; display: flex; justify-content: center; margin: 12px 0 8px; }
@@ -651,7 +652,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-green::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 26%, rgba(238,243,251,.95) 26% 30%, transparent 30% 53%, rgba(238,243,251,.95) 53% 57%, transparent 57%); }
 .gift-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
 .gift-slot { aspect-ratio: 1; border-radius: 12px; background: var(--glass-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--cream-dim); font-family: var(--serif); }
-.gift-slot .emoji { font-size: 24px; }
+.gift-slot .emoji { font-size: 24px; display: inline-block; }
 .gift-slot.got { background: radial-gradient(circle, #ffe7b0, #f7c978); color: #7a4a06; border-color: #e0a84a; animation: pop .4s backwards; }
 .grand-total { font-size: 56px; font-weight: 900; color: var(--gold); line-height: 1; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 
@@ -680,7 +681,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   #snow { display: none; }
-  .av-eyes { animation: none; }
 }
 
 /* ---------- scenery ---------- */
@@ -1034,7 +1034,15 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ks-lid { clip-path: inset(0 0 56% 0); z-index: 2; transform-origin: 50% 40%; transition: transform .25s ease, opacity .25s; }
 .ks-body { clip-path: inset(44% 0 0 0); z-index: 1; transform-origin: 50% 100%; transition: transform .25s ease, opacity .25s; }
 .ks-keep { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; z-index: 3; opacity: 0; transform: translateY(30%) scale(.3); }
-.ks-keep .ks-keep-img { position: static; }
+.ks-keep .ks-keep-img { position: static; transform-origin: 50% 85%; }
+/* once out, the keepsake floats and sways in the lamp light, and glints twinkle round it (only while this card is open) */
+.ks-box.open .ks-keep-img { animation: ks-float 3.4s ease-in-out 1.1s infinite; }
+@keyframes ks-float { 0%, 100% { transform: none; } 30% { transform: translateY(-6%) rotate(-4deg); } 70% { transform: translateY(-3%) rotate(4deg); } }
+.ks-box .glint { position: absolute; z-index: 4; width: 11%; aspect-ratio: 1; opacity: 0; pointer-events: none;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); background: #fffbe6; }
+.ks-box .g1 { left: 14%; top: 18%; } .ks-box .g2 { right: 12%; top: 34%; width: 8%; } .ks-box .g3 { left: 26%; bottom: 14%; width: 7%; }
+.ks-box.open .glint { animation: glint 2.8s ease-in-out 1.2s infinite; }
+.ks-box.open .g2 { animation-delay: 2.1s; } .ks-box.open .g3 { animation-delay: 2.7s; }
 .ks-box.shaking { animation: ks-shake .9s ease-in-out; }
 @keyframes ks-shake {
   0%, 100% { transform: none; } 15% { transform: rotate(-7deg) scale(1.03); } 30% { transform: rotate(6deg) scale(.98, 1.04); }
@@ -1055,6 +1063,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .keepsake .ks-words h2 { margin: 4px 0 2px; }
 /* a won door looks tappable */
 .door.opened .won { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ks-box.open .ks-keep-img, .ks-box.open .glint { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .ks-box.shaking, .ks-box.open .ks-lid, .ks-box.open .ks-body, .ks-box.open .ks-keep { animation-duration: .01s; } }
 
 /* the next door's countdown: a cream paper tag tied on below the number */
