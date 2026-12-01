@@ -231,27 +231,27 @@ export function winnersLine() {
 // ---------------------------------------------------------------- the vote
 
 /** Vote on door `day`'s photos with that day's question: tap a photo (not
- *  my own), then Vote. No skipping; closing goes back to the trail. */
+ *  my own, which is not shown), then Vote. No skipping; closing goes back to the trail. */
 export function askVote(day, onDone) {
   if (document.querySelector('.vote-overlay')) return;
   const me = store.player()?.id;
-  const ps = photosOf(day);
+  // my own photo is not even shown: only the others are to choose from
+  const ps = photosOf(day).filter(p => p.id !== me);
   let pick = null;
   const voteBtn = h('button', { class: 'big-btn pulse', disabled: true, onclick: () => send() }, h('span', { class: 'emoji' }, '✅'), h('span', { class: 'btn-word' }, t('voteGo')));
   const note = h('p', { class: 'cam-note' });
   const grid = h('div', { class: 'vote-grid' + (ps.length > 4 ? ' many' : '') });
   for (const p of ps) {
     const m = memberOf(p.id);
-    const mine = p.id === me;
     const img = h('img', { class: 'ix-img', alt: m ? displayName(m) : '', draggable: 'false', decoding: 'async' });
-    const b = h('button', { class: 'vote-photo' + (mine ? ' mine' : ''), disabled: mine, 'aria-pressed': 'false',
+    const b = h('button', { class: 'vote-photo', 'aria-pressed': 'false',
       onclick: () => {
         sfx.tap();
         pick = p.id;
         for (const x of grid.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }
         voteBtn.disabled = false;
       } },
-      instax(img, p, { cap: mine ? t('voteYou') : (m ? displayName(m) : '') }),
+      instax(img, p, { cap: m ? displayName(m) : '' }),
       h('span', { class: 'vote-tick emoji', 'aria-hidden': 'true' }, '✅'));
     grid.append(b);
     fillImg(img, p, true);
