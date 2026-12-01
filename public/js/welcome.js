@@ -45,11 +45,16 @@ const tree = () => h('div', { html: `<svg class="tree" viewBox="0 0 120 150" ari
   <path d="M60 10 L64.7 19.5 L75 21 L67.5 28.3 L69.3 38.6 L60 33.7 L50.7 38.6 L52.5 28.3 L45 21 L55.3 19.5Z" fill="#f2c14e" stroke="#a8650f" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>` });
 
+/** 18:00 CET, the moment doors open, in the reader's own clock (19:00 in Romania). */
+function openTime() {
+  return store.releaseDate(1, store.now()).toLocaleTimeString(lang(), { hour: 'numeric', minute: '2-digit' });
+}
+
 /** The line under the buttons: when the first door opens, or which door is open. */
 export function whenLine() {
   const now = store.now();
   const first = store.releaseDate(1, now);
-  const time = first.toLocaleTimeString(lang(), { hour: 'numeric', minute: '2-digit' });
+  const time = openTime();
   const open = store.todayDoor(now);
   if (open) return t('wDoorOpen', { n: open, time });
   if (store.isUnlocked(store.DAYS, now)) return t('wOver');
@@ -135,7 +140,7 @@ export function showWelcome({ invite = null, onStart, onJoinCode, onJoin } = {})
           h('ol', { class: 'steps' },
             step(1, t('wStep1'), t('wStep1Text')),
             step(2, t('wStep2'), t('wStep2Text'), h('span', { class: 'code-chip' }, 'K7M2QX')),
-            step(3, t('wStep3'), t('wStep3Text')))),
+            step(3, t('wStep3'), t('wStep3Text', { time: openTime() })))),
 
         h('section', {},
           h('h2', { class: 'title-font' }, t('wWhyTitle')),
