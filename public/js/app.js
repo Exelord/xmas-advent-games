@@ -18,7 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { loadPhotos, onPhotos, winnersLine, slideshowButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, photoTime } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, photoTime } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -913,6 +913,8 @@ function memberCard(m) {
       pic,
       h('h2', {}, displayName(m)),
       totalsLine(net.memberTotal(m.id)),
+      // the photos they took for the album
+      photosStrip(m.id),
       h('button', { class: 'their-ticket emoji', 'aria-label': t('ticketOf', { name: displayName(m) }), onclick: () => {
         sfx.tap();
         const won = [];
@@ -1485,6 +1487,8 @@ function showProfile() {
       h('h2', {}, displayName(me)),
       code ? h('p', { class: 'profile-fam' }, '🏠 ', famName || t('yourFamily'), ' · ', h('b', {}, code)) : '',
       me.pin ? pinLine(me.pin) : '',
+      // my photos in the family album
+      photosStrip(me.id) || '',
       h('div', { class: 'profile-actions' },
         action('🎫', t('ticketTitle'), then(() => showMyTicket())),
         action('✏️', t('editCharacter'), then(() => makeCharacter())),

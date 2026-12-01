@@ -228,6 +228,26 @@ export function winnersLine() {
   return h('div', { class: 'winners-line', 'aria-label': t('winsTitle') }, h('i', { class: 'pl-string', 'aria-hidden': 'true' }), strip);
 }
 
+/** One person's photos for their profile card: a small row of their prints,
+ *  newest first, sideways scrolling. Tap one to play that day's photos.
+ *  Null while they have none. */
+export function photosStrip(id) {
+  if (!net.photosEnabled()) return null;
+  const ps = list.filter(p => p.id === id).sort((a, b) => b.day - a.day);
+  if (!ps.length) return null;
+  const strip = h('div', { class: 'pf-strip' });
+  for (const p of ps) {
+    const img = h('img', { class: 'ix-img', alt: dateOf(p.day), draggable: 'false', decoding: 'async' });
+    const b = h('button', { class: 'pf-photo', 'aria-label': t('showPlay', { n: p.day }),
+      onclick: () => { unlock(); sfx.tap(); playSlideshow([p.day], { start: p.id }); } },
+      instax(img, p, { cap: dateOf(p.day, 'short') }),
+      winnersOf(p.day).includes(p.id) ? h('span', { class: 'wl-crown emoji', 'aria-hidden': 'true' }, '👑') : null);
+    strip.append(b);
+    whenSeen(b, () => fillImg(img, p, true));
+  }
+  return strip;
+}
+
 // ---------------------------------------------------------------- the vote
 
 /** Vote on door `day`'s photos with that day's question: tap a photo (not
