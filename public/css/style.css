@@ -570,34 +570,28 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .toast.out { opacity: 0; transform: translateY(20px); }
 @keyframes toastin { from { transform: translateY(40px) scale(.7); opacity: 0; } }
 
-/* ranking */
-.rank-list { list-style: none; padding: 0; margin: 14px 0 0; text-align: left; }
-.rank-list li { display: flex; align-items: center; gap: 12px; padding: 8px 14px; margin-bottom: 8px; border-radius: 18px; background: var(--glass-2); border: 1px solid var(--line); font-size: 20px; font-weight: 800; }
-.rank-list li.me { border: 2px solid var(--gold); background: #fff6dc; }
-.rank-list .pos { width: 36px; font-size: 26px; text-align: center; }
-.rank-list .avatar { margin: 6px 0; }
-.rank-list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rank-list .pts { color: var(--gold); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 
 /* family tree */
-.fam-tree-wrap { display: flex; flex-direction: column; align-items: center; }
-.fam-tree { position: relative; width: min(300px, 80vw); aspect-ratio: .82; margin: 10px auto 0; }
-.fam-tree-shape {
-  position: absolute; inset: 6% 0 8% 0;
-  background: linear-gradient(180deg, #2f7d64, #22604d 60%, #1a4a3e);
-  clip-path: polygon(50% 0, 62% 24%, 55% 24%, 74% 47%, 66% 47%, 87% 72%, 77% 72%, 100% 96%, 0 96%, 23% 72%, 13% 72%, 34% 47%, 26% 47%, 45% 24%, 38% 24%);
-}
-.fam-tree-trunk { position: absolute; left: 44%; right: 44%; bottom: 0; height: 10%; background: #6b4330; border-radius: 4px; }
-/* snow resting on each layer of the family tree */
+/* the family tree card: everyone's face hangs on the big tree */
+.ft-tree { position: relative; width: min(270px, 74vw); margin: 4px auto 0; }
+.ft-tree .big-tree-art { display: block; width: 100%; height: auto; overflow: visible; }
+.ft-tree.all .big-tree-art .tstar { transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-in-out infinite; }
+.ft-face { position: absolute; transform: translate(-50%, -50%); animation: pop .45s cubic-bezier(.2,1.6,.4,1) backwards; }
+.ft-face .avatar { position: relative; border-radius: 50%; background: #dfe4ee; box-shadow: 0 0 0 3px #aeb8cc, 0 3px 6px rgba(0,0,0,.3); }
+.ft-face:not(.on) .avatar > * { opacity: .55; filter: grayscale(.85); }
+.ft-face.on .avatar { background: #fff8e6; box-shadow: 0 0 0 3px var(--c), 0 0 0 6px #ffe28a, 0 0 22px 8px rgba(255, 210, 100, .8); }
+/* the little gold hook each face hangs from */
+.ft-string { position: absolute; left: 50%; top: -9px; width: 6px; height: 8px; margin-left: -3px; border: 2px solid #d9a632; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.ft-gift { position: absolute; right: -10px; bottom: -8px; font-size: 18px; }
+.ft-zz { position: absolute; right: -10px; top: -12px; font: 900 16px var(--sans); color: #8a97b8; line-height: 1; }
+.ft-zz small { font-size: 11px; vertical-align: super; }
+.ft-total { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 800 22px var(--serif); color: var(--gold-ink); }
+.ft-total .emoji { font-size: 24px; }
+.ft-mine { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; font-weight: 800; font-size: 18px; color: var(--ink-soft); }
+.ft-mine b { color: var(--gold-ink); font-size: 22px; }
+.tt-sub b { color: var(--gold-ink); font-size: 20px; }
+@media (prefers-reduced-motion: reduce) { .ft-face, .ft-tree.all .big-tree-art .tstar { animation: none; } }
 .tt-green::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 26%, rgba(238,243,251,.95) 26% 30%, transparent 30% 53%, rgba(238,243,251,.95) 53% 57%, transparent 57%); }
-.fam-tree-shape::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 22%, rgba(238,243,251,.95) 22% 25.5%, transparent 25.5% 45%, rgba(238,243,251,.95) 45% 48.5%, transparent 48.5% 70%, rgba(238,243,251,.95) 70% 73.5%, transparent 73.5%); }
-.fam-tree-star { position: absolute; left: 50%; top: 0; transform: translate(-50%, -30%); font-size: 46px; filter: grayscale(1) brightness(.6); transition: filter .4s; z-index: 2; }
-.fam-tree-star.lit { filter: drop-shadow(0 0 8px rgba(255, 190, 60, .9)); animation: pulse 1.4s infinite; }
-.fam-bauble {
-  position: absolute; width: 7%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
-  box-shadow: 0 0 8px rgba(255,255,255,.35); animation: pop .4s backwards;
-}
-.fam-tree-total { font-size: 34px; font-weight: 900; color: var(--gold); display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .gift-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 10px; }
 .gift-slot { aspect-ratio: 1; border-radius: 12px; background: var(--glass-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--cream-dim); font-family: var(--serif); }
 .gift-slot .emoji { font-size: 24px; }
@@ -902,13 +896,17 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tt-jar { font-size: 15px; font-weight: 800; color: var(--ink); }
 .tt-nudge, .tt-all { font-size: 30px; }
 .tt-nudge { animation: wobble 2.6s ease-in-out infinite; }
-.tt-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; max-height: 50vh; overflow-y: auto; }
-.tt-row { display: flex; align-items: center; gap: 8px; }
-.tt-row .tt-name { flex: 1; text-align: left; font-weight: 700; }
-.tt-row:not(.played) > .avatar { filter: grayscale(.7) brightness(.75); }
-.tt-row .cheer-btn { width: 52px; height: 52px; font-size: 28px; display: grid; place-items: center; text-decoration: none; }
+.tt-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.tt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 18px; background: var(--glass-2); border: 1px solid var(--line); }
+.tt-row.me { border: 2px solid var(--gold); background: #fff6dc; }
+.tt-row .tt-pos { width: 26px; font-size: 22px; text-align: center; }
+.tt-row .tt-pts { color: var(--gold); font-weight: 900; font-size: 18px; display: flex; align-items: center; gap: 3px; }
+.tt-row .tt-act { display: flex; gap: 6px; margin-left: auto; }
+.tt-row .tt-name { flex: 1; min-width: 60px; text-align: left; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-row.waiting > .avatar { opacity: .6; }
+.tt-row .cheer-btn { width: 46px; height: 46px; font-size: 24px; display: grid; place-items: center; text-decoration: none; }
 .tt-row .tt-done { font-size: 30px; }
-.tt-row .tt-play { width: 60px; min-width: 0; height: 60px; padding: 0; font-size: 30px; }
+.tt-row .tt-play { width: 54px; min-width: 0; height: 54px; padding: 0; font-size: 26px; }
 
 /* ---------- language picker on the paper cards (see .lang-picker in the languages change) ---------- */
 .lang-opt.on { box-shadow: none; }

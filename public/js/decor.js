@@ -246,8 +246,9 @@ export function trailFriend(n, lit) {
   return svg('0 0 120 100', defs + TRAIL_FRIENDS[n % TRAIL_FRIENDS.length](lit), 'trail-friend');
 }
 
-/** The big tree at the end of the trail. Lit once Christmas Eve opens. */
-export function bigTree(lit) {
+/** The big tree at the end of the trail. Lit once Christmas Eve opens.
+ *  bare: no baubles or fairy lights (the family tree hangs faces there instead). */
+export function bigTree(lit, { bare = false } = {}) {
   const bauble = ['#c8423c', '#f2c14e', '#4a7fd4', '#e7709a', '#f2f2f2', '#c8423c', '#f2c14e', '#4a7fd4'];
   let s = `<defs><radialGradient id="dc-treeglow"><stop offset="0" stop-color="#ffd27a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>`;
   if (lit) s += `<ellipse cx="110" cy="150" rx="110" ry="140" fill="url(#dc-treeglow)"/>`;
@@ -265,7 +266,7 @@ export function bigTree(lit) {
     + `<path d="M50 160 Q118 186 172 150" fill="none" stroke="#e7709a" stroke-width="2" opacity="${lit ? .8 : .3}"/>`;
   // baubles
   const spots = [[78, 132], [140, 126], [110, 100], [60, 178], [160, 170], [104, 162], [84, 212], [138, 214]];
-  spots.forEach(([x, y], i) => {
+  if (!bare) spots.forEach(([x, y], i) => {
     s += `<circle cx="${x}" cy="${y}" r="7" fill="${bauble[i]}"${lit ? '' : ' opacity=".55"'}/>`
       + `<circle cx="${x - 2.4}" cy="${y - 2.4}" r="2" fill="#fff" opacity=".7"/>`;
   });
@@ -273,7 +274,7 @@ export function bigTree(lit) {
   const lights = [[70, 120], [96, 128], [124, 128], [150, 118], [48, 190], [74, 200], [100, 206], [126, 206], [152, 200], [176, 192], [62, 162], [88, 170], [116, 172], [144, 164], [96, 90], [124, 92]];
   // (the twinkling ones share one group, so the lit tree runs a single light animation: battery)
   let tw = '';
-  lights.forEach(([x, y], i) => {
+  if (!bare) lights.forEach(([x, y], i) => {
     const dot = `<circle cx="${x}" cy="${y}" r="${lit ? 2.6 : 2}" fill="${lit ? '#fff2b8' : '#9aa7c4'}"/>`;
     if (lit && i % 3 === 0) tw += dot; else s += dot;
   });
@@ -288,7 +289,7 @@ export function bigTree(lit) {
     + `<rect x="${x + w / 2 - 2.5}" y="${258 - h}" width="5" height="${h}" fill="${rib}"/><rect x="${x}" y="${258 - h * .62}" width="${w}" height="4" fill="${rib}"/>`
     + `<path d="M${x + w / 2} ${258 - h} q-8 -9 -11 -1 q4 4 11 1 q8 -9 11 -1 q-4 4 -11 1" fill="${rib}"/>`;
   s += gift(44, 34, 24, '#c8423c', '#f2c14e') + gift(140, 30, 30, '#3f6fc0', '#eef3fb') + gift(170, 22, 18, '#2e8a5f', '#c8423c');
-  return svg('0 0 220 272', s, 'big-tree-art' + (lit ? ' lit' : ''));
+  return svg('0 0 220 272', s, 'big-tree-art' + (lit ? ' lit' : '') + (bare ? ' bare' : ''));
 }
 
 // ---------------------------------------------------------------- little icons
