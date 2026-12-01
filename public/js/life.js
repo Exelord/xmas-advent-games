@@ -35,7 +35,7 @@ export function bringToLife(el, kind = 'face') {
 function start() {
   io = new IntersectionObserver(entries => {
     for (const e of entries) {
-      if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target);
+      if (e.isIntersecting) { seen.add(e.target); greet(e.target); } else seen.delete(e.target);
     }
     wake();
   });
@@ -48,10 +48,29 @@ function start() {
   }, { passive: true });
 }
 
+/** The first time a face comes into view it says hello (a few per page, staggered),
+ *  so the faces are clearly alive the moment you look. */
+const greeted = new WeakSet();
+let greetings = 0, greetAt = 0;
+function greet(el) {
+  if (greeted.has(el) || el.dataset.life !== 'face' || greetings >= 10 || document.hidden) return;
+  greeted.add(el);
+  greetings++;
+  greetAt = Math.max(greetAt, now()) + rnd(350, 700);
+  const delay = greetAt - now() + 300;
+  hold(el, delay + 1900);
+  setTimeout(() => {
+    if (!el.isConnected || !seen.has(el)) return;
+    if (el.closest('.ft-face:not(.on), .tt-faces, .crowd-member.dim')) blink(el, true);
+    else if (Math.random() < 0.65) wave(el, Math.random() < 0.5 ? 1 : -1);
+    else hop(el);
+  }, delay);
+}
+
 function sleep() { clearTimeout(timer); clearTimeout(blinkTimer); timer = blinkTimer = 0; }
 function wake() {
   if (document.hidden || !seen.size) return sleep();
-  if (!timer) timer = setTimeout(act, rnd(700, 1800));
+  if (!timer) timer = setTimeout(act, 300);
   if (!blinkTimer) blinkTimer = setTimeout(blinkSome, rnd(600, 1600));
 }
 
@@ -94,7 +113,7 @@ function blinkSome() {
     const el = pick(faces);
     if (free(el)) blink(el, Math.random() < 0.2);
   }
-  blinkTimer = setTimeout(blinkSome, rnd(2400, 5000) / Math.min(1.5, Math.sqrt(Math.max(1, faces.length / 3))));
+  blinkTimer = setTimeout(blinkSome, rnd(1200, 3000) / Math.min(1.5, Math.sqrt(Math.max(1, faces.length / 3))));
 }
 
 function blink(el, twice = false, delay = 0) {
@@ -148,7 +167,7 @@ function nod(el) {
   hold(el, 1400);
 }
 
-function hop(el, delay = 0, high = 14) {
+function hop(el, delay = 0, high = 20) {
   run(svg(el), [
     { transform: 'translateY(0) scale(1,1)' },
     { transform: 'translateY(0) scale(1.06,.92)', offset: .15 },
@@ -350,47 +369,59 @@ function pop(cls, x, y, s) {
 
 // ------------------------------------------------------------------ the beat
 
+/** Each face keeps its own clock: about every 3 seconds it does something,
+ *  every face at its own moment, so the crowd never moves in step. One shared
+ *  timer looks who is due. */
+const dueAt = new WeakMap();
+const due = el => {
+  if (!dueAt.has(el)) dueAt.set(el, now() + rnd(150, 3000));
+  return dueAt.get(el) <= now();
+};
+const later = (el, a = 2500, b = 3500) => dueAt.set(el, now() + rnd(a, b));
+
 function act() {
   timer = 0;
   const faces = alive();
   if (!faces.length || document.hidden) return;
-  const ready = faces.filter(free);
-  if (ready.length) {
-    const el = pick(ready);
-    if (!isFace(el)) { giftMove(el); return next(faces.length); }
-    const idle = Date.now() - lastInput > 25000;
-    if (dozy(el)) {
-      (Math.random() < 0.5 ? doze : yawn)(el);
-    } else {
-      const n = Math.random() < 0.55 ? neighbour(el, ready.filter(isFace)) : null;
-      if (n) {
-        const side = n.dx > 0 ? 1 : -1;
-        const r = Math.random();
-        if (dozy(n.el)) lookAtEachOther(el, n.el, side);
-        else if (r < 0.26) waveHello(el, n.el, side);
-        else if (r < 0.46) lookAtEachOther(el, n.el, side);
-        else if (r < 0.7 && n.gap < 1.8) highFive(el, n.el, side, n.gap);
-        // the snowball toss is kept for later: it costs too much on slow phones for now
-        else hopTogether(el, n.el);
-      } else {
-        const r = Math.random();
-        if (idle && r < 0.3) yawn(el);
-        else if (r < 0.24) wiggleEars(el);
-        else if (r < 0.44) lookAround(el);
-        else if (r < 0.62) wave(el, Math.random() < 0.5 ? 1 : -1);
-        else if (r < 0.76) hop(el);
-        else if (r < 0.86) nod(el);
-        else if (r < 0.94) yawn(el);
-        else shiver(el);
-      }
-    }
+  let ready = faces.filter(free);
+  let budget = 3;    // at most a few starts per beat, so it stays a gentle ripple
+  for (const el of ready.filter(due).sort(() => Math.random() - 0.5)) {
+    if (!budget || !free(el)) continue;
+    budget--;
+    if (!isFace(el)) { giftMove(el); later(el, 2600, 4200); continue; }
+    const partner = doSomething(el, ready);
+    later(el);
+    if (partner) later(partner);
+    ready = ready.filter(free);
   }
-  next(faces.length);
+  timer = setTimeout(act, rnd(300, 450));
 }
 
-/** more faces on screen: a little more going on, but never a fuss */
-function next(n) {
-  timer = setTimeout(act, rnd(4000, 7000) / Math.min(1.3, Math.sqrt(Math.max(1, n / 4))));
+/** One move for this face; returns the friend it played with, if any. */
+function doSomething(el, ready) {
+  const idle = Date.now() - lastInput > 25000;
+  if (dozy(el)) { (Math.random() < 0.5 ? doze : yawn)(el); return null; }
+  const n = Math.random() < 0.45 ? neighbour(el, ready.filter(isFace)) : null;
+  if (n) {
+    const side = n.dx > 0 ? 1 : -1;
+    const r = Math.random();
+    if (dozy(n.el)) lookAtEachOther(el, n.el, side);
+    else if (r < 0.3) waveHello(el, n.el, side);
+    else if (r < 0.55) lookAtEachOther(el, n.el, side);
+    else if (r < 0.8 && n.gap < 1.8) highFive(el, n.el, side, n.gap);
+    else hopTogether(el, n.el);
+    return n.el;
+  }
+  const r = Math.random();
+  if (idle && r < 0.2) yawn(el);
+  else if (r < 0.2) wiggleEars(el);
+  else if (r < 0.38) lookAround(el);
+  else if (r < 0.56) wave(el, Math.random() < 0.5 ? 1 : -1);
+  else if (r < 0.72) hop(el);
+  else if (r < 0.84) nod(el);
+  else if (r < 0.92) yawn(el);
+  else shiver(el);
+  return null;
 }
 
 // ------------------------------------------------------------------ presents
