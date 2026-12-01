@@ -759,8 +759,8 @@ function openKeepsake(day) {
   const card = h('div', { class: 'card keepsake' },
     box, words,
     h('div', { class: 'btn-row' },
-      h('button', { class: 'big-btn blue emoji', 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); enterLobby(day); } }, '🔁'),
-      h('button', { class: 'big-btn emoji', 'aria-label': t('done'), onclick: () => { close(); sfx.tap(); } }, '👍')));
+      playBtn(() => { close(); sfx.tap(); enterLobby(day); }, true)),
+    h('button', { class: 'text-btn', onclick: () => { close(); sfx.tap(); } }, t('close')));
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } }, card);
   document.body.append(overlay);
   if (already) { box.classList.add('open', 'still'); card.classList.add('revealed'); }
@@ -1196,13 +1196,13 @@ function showResult(day, game, points, done, together = false) {
 
   const hero = done
     ? h('div', { class: 'result-present' + (res.opened ? ' opening' : '') }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji toy' }, game.icon))
-    : h('div', { class: 'result-present not-yet' }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji lockline' }, '🔁'));
+    : h('div', { class: 'result-present not-yet' }, h('span', { class: 'emoji gift' }, '🎁'));
 
   const note = h('div', { class: 'result-note' });
   if (done && res.onTime) note.append(h('span', { class: 'tag' }, '✅ ', res.opened ? t('presentOpened') : t('alreadyOpen')));
   else if (done && res.counted) note.append(h('span', { class: 'tag fun' }, '⏰ ' + t('latePoints')));
   else if (done) note.append(h('span', { class: 'tag fun' }, '🎈 ' + t('justForFun')));
-  else note.append(h('span', { class: 'tag fun' }, '🔁 ', t('soClose')));
+  else note.append(h('span', { class: 'tag fun' }, t('soClose')));
 
   // how the family did on this door
   const famRow = h('div', { class: 'result-family' });
@@ -1233,15 +1233,21 @@ function showResult(day, game, points, done, together = false) {
       note,
       famRow.childElementCount ? famRow : null,
       h('div', { class: 'btn-row' },
-        h('button', { class: 'big-btn blue emoji' + (done ? '' : ' pulse'), 'aria-label': t('playAgain'), onclick: () => { close(); sfx.tap(); enterLobby(day); } }, '🔁'),
         finale
           ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
-          : h('button', { class: 'big-btn emoji' + (done ? ' pulse' : ''), 'aria-label': t('home'), onclick: () => { close(); sfx.tap(); renderCalendar(); } }, '🏠'),
+          : playBtn(() => { close(); sfx.tap(); enterLobby(day); }, !done),
       ),
+      h('button', { class: 'text-btn', onclick: () => { close(); sfx.tap(); renderCalendar(); } }, t('home')),
     ),
   );
   document.body.append(overlay);
   if (res.opened) celebrate('confetti', 3000);
+}
+
+/** The one clear button on a door's cards: a play triangle and the word "Play". */
+function playBtn(onclick, pulse = false) {
+  return h('button', { class: 'big-btn play-btn' + (pulse ? ' pulse' : ''), onclick },
+    h('span', { class: 'emoji' }, '▶️'), h('span', { class: 'btn-word' }, t('play')));
 }
 
 function totalsLine(t) {
