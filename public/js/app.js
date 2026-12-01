@@ -676,8 +676,6 @@ function familyStrip() {
       const g = gameFor(st.day);
       b.append(h('span', { class: 'fam-badge emoji' }, g?.icon || '🎮'), h('span', { class: 'fam-score' }, '👀 ⭐' + st.score));
     }
-    // a little heart on every face says "tap me to send something nice"
-    else b.append(h('span', { class: 'fam-react emoji' + (reactedYet() ? '' : ' wiggle'), 'aria-hidden': 'true' }, '❤️'));
     b.append(h('span', { class: 'fam-name' }, displayName(m)));
     strip.append(b);
   }
@@ -686,26 +684,11 @@ function familyStrip() {
   if (unread) strip.append(h('button', { class: 'fam-mail round-btn', 'aria-label': t('hugInbox'), onclick: () => showHugs() },
     h('span', { class: 'emoji' }, '📮'), h('b', { class: 'fam-mail-count' }, String(unread))));
   strip.append(h('button', { class: 'fam-invite round-btn', 'aria-label': t('inviteFamily'), onclick: () => inviteCard(net.familyCode()) }, '+'));
-  if (!others.length || reactedYet()) return strip;
-  // until I have sent my first hug, a small paper sign shows the way
-  return h('div', { class: 'family-strip-wrap' }, strip,
-    h('div', { class: 'react-hint' }, h('span', { class: 'emoji' }, '👆'), h('span', {}, t('reactHint')), h('span', { class: 'emoji' }, '❤️')));
-}
-
-const REACTED_KEY = 'xmas-advent:reacted';
-function reactedYet() {
-  try { return localStorage.getItem(REACTED_KEY) === '1'; } catch { return false; }
-}
-function markReacted() {
-  if (reactedYet()) return;
-  try { localStorage.setItem(REACTED_KEY, '1'); } catch { /* ignore */ }
-  document.querySelector('.react-hint')?.remove();
-  document.querySelectorAll('.fam-react.wiggle').forEach(e => e.classList.remove('wiggle'));
+  return strip;
 }
 
 /** Send a hug/cheer to a relative (live or saved for later). */
 function sendCheer(m, emoji) {
-  markReacted();
   return net.cheer(m.id, emoji);
 }
 
