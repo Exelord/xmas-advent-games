@@ -3,10 +3,12 @@
   "name": "xmas-advent-games",
   "main": "src/worker.js",
   "compatibility_date": "2025-10-01",
+  // content hash of public/ for long-cached, fingerprinted css/js (see scripts/fingerprint.mjs)
+  "build": { "command": "node scripts/fingerprint.mjs" },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/", "/index.html"]
+    "run_worker_first": ["/api/*", "/", "/index.html", "/v/*"]
   },
   "d1_databases": [
     {

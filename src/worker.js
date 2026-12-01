@@ -14,6 +14,7 @@
 // after the door opens. The server checks this, not just the browser.
 
 import { DurableObject } from 'cloudflare:workers';
+import { ASSET_VERSION } from './asset-version.js';
 
 const DAYS = 24;
 const MAX_POINTS = 9999; // rising challenge levels (challenge.js) let sharp players go well past 1000
@@ -321,6 +322,7 @@ export default {
       }
     }
     if (url.pathname === '/' || url.pathname === '/index.html') return localizedPage(req, env, url);
+    if (url.pathname.startsWith('/v/')) return versionedAsset(req, env, url);
     return env.ASSETS.fetch(req);
   },
 };
@@ -350,19 +352,44 @@ function previewLang(req, url) {
 }
 
 async function localizedPage(req, env, url) {
+  // the page itself is never cached for long (no-cache, see public/_headers);
+  // its css and js load from fingerprinted URLs that are (see versionedAsset)
   const res = await env.ASSETS.fetch(req);
+  if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
   const l = previewLang(req, url);
-  if (!l || !res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
-  const p = PREVIEW[l];
-  const set = v => ({ element: el => el.setAttribute('content', v) });
-  const out = new HTMLRewriter()
-    .on('meta[property="og:title"]', set(p.title))
-    .on('meta[property="og:description"]', set(p.text))
-    .on('meta[name="description"]', set(p.text))
-    .transform(res);
+  const fp = attr => ({ element: el => { const v = el.getAttribute(attr); if (/^(css|js)\//.test(v)) el.setAttribute(attr, `/v/${ASSET_VERSION}/${v}`); } });
+  let rw = new HTMLRewriter().on('link[rel="stylesheet"]', fp('href')).on('script[src]', fp('src'));
+  if (l) {
+    const p = PREVIEW[l];
+    const set = v => ({ element: el => el.setAttribute('content', v) });
+    rw = rw.on('meta[property="og:title"]', set(p.title))
+      .on('meta[property="og:description"]', set(p.text))
+      .on('meta[name="description"]', set(p.text));
+  }
+  const out = rw.transform(res);
   const headers = new Headers(out.headers);
+  // the body changes with the build, so the etag of the plain file no longer fits it
+  headers.delete('ETag');
   headers.append('Vary', 'Accept-Language');
   return new Response(out.body, { status: out.status, headers });
+}
+
+/** /v/<hash>/js/app.js: the file js/app.js, kept by the browser for a year.
+ *  Module imports are relative, so the whole module tree loads under the
+ *  same /v/<hash>/ and a new deploy (new hash) fetches it all fresh. */
+async function versionedAsset(req, env, url) {
+  const m = url.pathname.match(/^\/v\/([0-9a-f]+)(\/.*)$/);
+  if (!m) return new Response('not found', { status: 404 });
+  const inner = new URL(m[2] + url.search, url);
+  const plain = new Request(inner, { method: req.method, headers: req.headers });
+  plain.headers.delete('If-None-Match');
+  plain.headers.delete('If-Modified-Since');
+  const res = await env.ASSETS.fetch(plain);
+  if (!res.ok) return res;
+  const headers = new Headers(res.headers);
+  // an old page asking for an old hash gets today's file: fine to use, not to keep
+  headers.set('Cache-Control', m[1] === ASSET_VERSION ? 'public, max-age=31536000, immutable' : 'no-cache');
+  return new Response(res.body, { status: res.status, headers });
 }
 
 // ---------------------------------------------------------------- live room
