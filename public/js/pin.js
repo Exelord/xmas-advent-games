@@ -5,7 +5,7 @@
 
 import { h } from './fx.js';
 import { sfx } from './audio.js';
-import { avatar } from './character.js';
+import { avatar, displayName } from './character.js';
 import * as store from './store.js';
 import * as net from './net.js';
 import { t } from './i18n.js';
@@ -128,7 +128,9 @@ export function thatsMe(card, code, members, { onDone, onBack }) {
       h('div', { class: 'big-icon emoji', style: { fontSize: '56px' } }, '🔑'),
       h('p', {}, t('whichOne')),
       h('div', { class: 'join-faces' }, ...members.map(m => {
-        const b = h('button', { class: 'face-pick' + (m.has_pin ? '' : ' no-pin'), 'aria-label': m.name || 'player', onclick: () => pick(m) }, avatar(m, 72));
+        // the name under each face: grandparents can't always tell two reindeer apart
+        const b = h('button', { class: 'face-pick named' + (m.has_pin ? '' : ' no-pin'), 'aria-label': displayName(m), onclick: () => pick(m) },
+          avatar(m, 72), h('span', { class: 'pick-name' }, displayName(m)));
         return b;
       })),
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn red emoji', 'aria-label': t('back'), onclick: onBack }, '↩️')));
