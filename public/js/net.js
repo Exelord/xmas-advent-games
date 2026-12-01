@@ -290,10 +290,6 @@ export async function submitScore(day, points, done) {
   } catch { return null; }
 }
 
-export async function topPlayers() {
-  try { return (await api('/top?season=' + store.seasonYear())).top; } catch { return []; }
-}
-
 /** Cheer someone: live if they are online, otherwise saved as a hug for later. */
 export function cheer(to, emoji) {
   if (to && !isOnline(to) && fam.code) {
