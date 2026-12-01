@@ -170,10 +170,20 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @media (max-width: 340px) { .topbar .title { font-size: 13.5px; } }
 
 /* ---------- family strip ---------- */
+/* one line that scrolls sideways; centred while everyone fits (auto margins on
+   the ends, so the first face never hides off the left edge when it overflows) */
 .family-strip {
-  display: flex; gap: 10px; align-items: flex-start; justify-content: center; flex-wrap: wrap;
-  max-width: 980px; margin: 6px auto 12px; padding: 0 4px;
+  position: relative; display: flex; gap: 10px; align-items: flex-start; flex-wrap: nowrap;
+  max-width: 980px; margin: 0 auto 2px; padding: 10px 8px 8px;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
+.family-strip::-webkit-scrollbar { display: none; }
+.family-strip > * { flex: 0 0 auto; }
+.family-strip > :first-child { margin-left: auto; }
+.family-strip > :last-child { margin-right: auto; }
 .fam-member { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 70px; transition: transform .12s; }
 .fam-member:active { transform: scale(.92); }
 .fam-member .avatar { border-radius: 50%; box-shadow: 0 0 0 3px rgba(246, 236, 214, .25); opacity: .6; }
