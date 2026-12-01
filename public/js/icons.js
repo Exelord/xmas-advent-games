@@ -187,6 +187,11 @@ const D = {
     + `<g fill="${INK}">${[[30, 24], [42, 28], [24, 36], [36, 40], [48, 44], [30, 52], [42, 56]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join('')}</g>` + shine(24, 22, 5),
   scarf: () => `<path d="M12 30 Q50 46 88 30 L86 50 Q50 64 14 50 Z" ${st('#e8473f')}/><path d="M58 50 L64 94 L82 90 L74 46 Z" ${st('#e8473f')}/>`
     + `<path d="M28 38 L26 54 M44 42 L44 58 M62 42 L64 56" ${line(4, '#fff')}/><path d="M62 70 L78 68" ${line(4, '#fff')}/><path d="M64 94 v6 M70 93 v6 M76 92 v6 M82 90 v6" ${line(3)}/>`,
+  // the golden ticket (notched sides, a stub, punched holes)
+  ticket: () => `<g transform="rotate(-14 50 50)"><path d="M10 28 H90 V42 A8 8 0 0 0 90 58 V72 H10 V58 A8 8 0 0 0 10 42 Z" ${st('#ffd23f')}/>`
+    + `<path d="M68 30 V70" ${line(2.6)} stroke-dasharray="2 5"/><rect x="18" y="36" width="42" height="28" rx="4" fill="none" stroke="#b07420" stroke-width="2.4"/>`
+    + `<circle cx="28" cy="50" r="3.6" fill="${INK}"/><circle cx="39" cy="44" r="3.6" fill="${INK}"/><circle cx="50" cy="54" r="3.6" fill="${INK}"/>`
+    + `<path d="${starPath(79, 50, 8, 3.6)}" fill="#b07420"/></g>` + shine(28, 30, 5),
   door: () => `<path d="M18 94 V40 Q18 8 50 8 Q82 8 82 40 V94 Z" ${st('#c8423c')}/><path d="M28 94 V44 Q28 18 50 18 Q72 18 72 44 V94" ${line(2.6)} opacity=".5"/>`
     + `<circle cx="50" cy="38" r="14" fill="none" stroke="#2f9e5b" stroke-width="7"/><circle cx="50" cy="38" r="14" fill="none" stroke="${INK}" stroke-width="2" opacity=".6"/>`
     + `<circle cx="44" cy="28" r="2.6" fill="#ff5d73"/><circle cx="58" cy="44" r="2.6" fill="#ff5d73"/><circle cx="66" cy="64" r="4" ${st('#ffd23f', 'stroke-width="2"')}/><rect x="10" y="90" width="80" height="8" rx="4" ${st('#fff')}/>`,
@@ -213,7 +218,7 @@ export const UI_EMOJI = {
   '🥇': 'medalGold', '🥈': 'medalSilver', '🥉': 'medalBronze', '🏅': 'medal',
   '👨‍👩‍👧‍👦': 'family', '👨‍👩‍👧': 'family', '👋': 'wave', '🙋': 'wave', '👏': 'clap', '🙌': 'clap', '🤗': 'hug',
   '👆': 'pointUp', '👇': 'pointDown', '🎉': 'party', '💤': 'sleep', '🟢': 'online', '📡': 'antenna', '💨': 'puff',
-  '💛': 'heartGold', '💞': 'hearts', '☆': 'starEmpty', '🌿': 'holly', '🐾': 'paw', '💇': 'comb', '🧣': 'scarf', '🚪': 'door',
+  '💛': 'heartGold', '💞': 'hearts', '☆': 'starEmpty', '🌿': 'holly', '🐾': 'paw', '💇': 'comb', '🧣': 'scarf', '🚪': 'door', '🎫': 'ticket', '🎟️': 'ticket',
   '😊': 'faceHappyEmote', '🙂': 'faceHappyEmote', '😄': 'faceGrin', '😀': 'faceGrin', '😆': 'faceLaugh', '🥰': 'faceLove', '😍': 'faceLove',
   '🥳': 'faceParty', '😵': 'faceDizzy', '🙃': 'faceSilly', '🤔': 'faceThink', '😘': 'faceKiss', '😴': 'faceSleep',
   '🎮': 'star', '🔇': 'speakerOff', '🔈': 'speakerLow', '🔉': 'speakerLow', '🔊': 'speakerHigh',

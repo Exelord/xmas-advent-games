@@ -16,6 +16,7 @@ import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
 import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { artFor, artURL } from './art.js';
+import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -74,6 +75,7 @@ function renderCalendar({ toToday = true } = {}) {
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), daysToChristmas(sleepsToChristmas()), h('span', { class: 'flake' }, '❄')),
+    h('button', { class: 'round-btn ticket-btn emoji', 'aria-label': t('ticketTitle'), onclick: () => { sfx.tap(); showMyTicket(); } }, '🎫'),
     h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: playDay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
   );
@@ -106,6 +108,8 @@ function renderCalendar({ toToday = true } = {}) {
   checkMyName();
   // start where the story is today
   if (toToday) requestAnimationFrame(() => scrollToToday(wrap));
+  // the golden ticket: flies in the first time, punches holes after a new present
+  setTimeout(() => { if (view === 'calendar') maybeShowTicket(); }, 900);
 }
 
 /** Days left until Christmas Day by the calendar: 24 on Dec 1, 1 on Dec 24, 0 from Christmas on. */
@@ -847,6 +851,12 @@ function memberCard(m) {
       pic,
       h('h2', {}, displayName(m)),
       totalsLine(net.memberTotal(m.id)),
+      h('button', { class: 'their-ticket emoji', 'aria-label': t('ticketOf', { name: displayName(m) }), onclick: () => {
+        sfx.tap();
+        const won = [];
+        for (let d = 1; d <= DAYS; d++) if (net.dayOf(m.id, d)?.d) won.push(d);
+        showTheirTicket(m, won);
+      } }, '🎫'),
       live,
       h('p', { class: 'cheer-label' }, t('sendHug')),
       buttons,
@@ -1358,6 +1368,7 @@ function showProfile() {
       code ? h('p', { class: 'profile-fam' }, '🏠 ', famName || t('yourFamily'), ' · ', h('b', {}, code)) : '',
       me.pin ? pinLine(me.pin) : '',
       h('div', { class: 'profile-actions' },
+        action('🎫', t('ticketTitle'), then(() => showMyTicket())),
         action('✏️', t('editCharacter'), then(() => makeCharacter())),
         code ? action('🔗', t('inviteFamily'), then(() => inviteCard(code))) : '',
         action('🔒', me.pin ? t('changePin') : t('setPin'), then(() => askSetPin(() => renderCalendar()))),
