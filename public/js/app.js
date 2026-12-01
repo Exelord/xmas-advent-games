@@ -182,7 +182,7 @@ function snowTrail(today) {
   return trail;
 }
 
-/** Where everyone's pawn stands: Map square -> members (me first). Square N is
+/** Where everyone's pawn stands: Map square -> members (most points first). Square N is
  *  door N, reached by winning N presents; 0 is the start of the trail. */
 function pawnSquares(lastOpen) {
   const me = store.player();
@@ -196,13 +196,16 @@ function pawnSquares(lastOpen) {
     const sq = Math.max(0, Math.min(won, lastOpen));
     if (!squares.has(sq)) squares.set(sq, []);
     // my own pawn is the one drawn from this device (my latest face and hat)
-    squares.get(sq)[isMe ? 'unshift' : 'push'](isMe ? { ...m, ...me } : m);
+    const pts = isMe ? Math.max(store.total(), net.memberTotal(m.id).points) : net.memberTotal(m.id).points;
+    squares.get(sq).push({ ...(isMe ? { ...m, ...me } : m), pts });
   }
+  // on each square, the one with the most points walks in front
+  for (const list of squares.values()) list.sort((a, b) => b.pts - a.pts);
   return squares;
 }
 
 /** Every pawn of the family, in one layer over the trail; drawTrail() puts
- *  each on the road by its square (data-square). Mine is gold and stands first. */
+ *  each on the road by its square (data-square). Mine is gold. */
 function pawnLayer(squares) {
   const meId = store.player()?.id;
   const layer = h('div', { class: 'pawn-layer', 'aria-hidden': 'true' });
@@ -285,8 +288,11 @@ function placePawns(trail, box, road) {
     const limitY = next ? next.t - 6 : Infinity;
     let i = samples.findIndex(s => s[2] >= startY);
     let l = i < 0 ? total : samples[i][0];
+    // the list is ordered by points, most first: the first row is the front one,
+    // furthest down the road, so the rows are laid from the back (nearest the door)
     const rows = [];
     for (let k = 0; k < list.length; k += 4) rows.push(list.slice(k, k + 4));
+    rows.reverse();
     for (const row of rows) {
       // move on down the road until this whole row fits in the open snow;
       // if the snow runs out before the next story, squeeze in where the row began
