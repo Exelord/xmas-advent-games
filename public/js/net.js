@@ -24,6 +24,7 @@ let statusDirty = false;      // score/goal changes not sent because nobody else
 let lastScoreSent = 0;
 let jarPending = { day: null, n: 0 };
 let jarTimer = null;
+let golds = {};               // { [day]: player ids who won it gold (all together) }
 let goAt = {};                // { [day]: Date.now() when the lobby's round starts together }
 
 function loadFam() {
@@ -369,6 +370,17 @@ export function jarOf(day) {
   return fam.code && ws && ws.readyState === 1 ? (jars[day] || 0) : null;
 }
 
+/** I won door `day` in a round started together from the lobby: tell the room
+ *  (when everyone in that round wins, they all get a gold present). */
+export function reportWon(day) {
+  send({ type: 'won', day });
+}
+
+/** Did member `id` win door `day` gold (together with everyone they played with)? */
+export function isGold(id, day) {
+  return !!golds[day]?.includes(id);
+}
+
 /** Everyone online waiting in the lobby of door `day` (me included). */
 export function lobbyOf(day) {
   return online.filter(o => o.state === 'lobby' && o.day === day);
@@ -421,6 +433,15 @@ export function connect() {
       emit('cheer', msg);
     } else if (msg.type === 'live') {
       emit('live', msg);
+    } else if (msg.type === 'golds' || msg.type === 'gold') {
+      // gold presents: everyone in a round played together won it
+      const all = msg.type === 'gold' ? { [msg.day]: msg.ids } : (msg.golds || {});
+      const me = store.player()?.id;
+      for (const [d, ids] of Object.entries(all)) {
+        golds[d] = ids;
+        if (ids.includes(me)) store.markGold(Number(d));
+      }
+      emit('gold', msg);
     } else if (msg.type === 'jars') {
       jars = { ...(msg.jars || {}) };
       if (jarPending.n) jars[jarPending.day] = (jars[jarPending.day] || 0) + jarPending.n;   // my steps still on their way

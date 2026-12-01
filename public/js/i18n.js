@@ -47,6 +47,7 @@ const TEXT = {
     watchLive: 'Watch live',
     // game lobby
     lobbySolo: 'Play alone',
+    goldPresent: 'Everyone made it together: a golden present!',
     lobbyWait: 'Wait for family',
     lobbyAlone: 'Nobody else is here yet. Play now, or wait for the family.',
     lobbyWaiting: 'Waiting for the family… they can see you are here.',
@@ -234,6 +235,7 @@ const TEXT = {
     watchLive: 'Oglądaj na żywo',
     // game lobby
     lobbySolo: 'Graj sam',
+    goldPresent: 'Wszyscy razem daliście radę: złoty prezent!',
     lobbyWait: 'Czekaj na rodzinę',
     lobbyAlone: 'Nikogo tu jeszcze nie ma. Zagraj od razu albo poczekaj na rodzinę.',
     lobbyWaiting: 'Czekamy na rodzinę… widzą, że tu jesteś.',
@@ -416,6 +418,7 @@ const TEXT = {
     watchLive: 'Privește în direct',
     // game lobby
     lobbySolo: 'Joacă singur',
+    goldPresent: 'Ați reușit cu toții împreună: un cadou de aur!',
     lobbyWait: 'Așteaptă familia',
     lobbyAlone: 'Încă nu e nimeni aici. Joacă acum sau așteaptă familia.',
     lobbyWaiting: 'Așteptăm familia… ei văd că ești aici.',
@@ -598,6 +601,7 @@ const TEXT = {
     watchLive: 'Titta live',
     // game lobby
     lobbySolo: 'Spela själv',
+    goldPresent: 'Alla klarade det tillsammans: en guldpresent!',
     lobbyWait: 'Vänta på familjen',
     lobbyAlone: 'Ingen annan är här än. Spela nu eller vänta på familjen.',
     lobbyWaiting: 'Vi väntar på familjen… de ser att du är här.',
@@ -780,6 +784,7 @@ const TEXT = {
     watchLive: 'Ver en directo',
     // game lobby
     lobbySolo: 'Jugar solo',
+    goldPresent: '¡Lo lograsteis todos juntos: un regalo de oro!',
     lobbyWait: 'Esperar a la familia',
     lobbyAlone: 'Todavía no hay nadie más. Juega ya o espera a la familia.',
     lobbyWaiting: 'Esperando a la familia… ven que estás aquí.',

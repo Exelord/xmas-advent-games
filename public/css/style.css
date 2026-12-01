@@ -1179,3 +1179,42 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* the game crowd shows only who plays along or watches (the row keeps its
    height, so the game never jumps when someone joins mid-round) */
 .crowd.only-along .crowd-member:not(.along, .visiting) { display: none; }
+/* tap a co-player's face to send love */
+.crowd.only-along .crowd-member.along { pointer-events: auto; cursor: pointer; }
+/* high five: my face and theirs fly in from the sides and bump in the middle */
+.high-five { position: absolute; left: 50%; top: 14%; z-index: 36; display: flex; align-items: center; gap: 0; transform: translateX(-50%); pointer-events: none; }
+.hf-face { border-radius: 50%; box-shadow: 0 0 0 3px #ffd84d, 0 0 22px rgba(255, 216, 77, .55); }
+.hf-face .avatar { border-radius: 50%; }
+.hf-face.left { animation: hfleft 1.9s cubic-bezier(.3,1.4,.5,1) forwards; }
+.hf-face.right { animation: hfright 1.9s cubic-bezier(.3,1.4,.5,1) forwards; }
+.hf-clap { font-size: 40px; margin: 0 -10px; z-index: 1; opacity: 0; animation: hfclap 1.9s ease-out forwards; }
+@keyframes hfleft { 0% { transform: translateX(-160px) rotate(-20deg); opacity: 0; } 22% { transform: translateX(6px) rotate(8deg); opacity: 1; } 30%, 80% { transform: translateX(0) rotate(0); opacity: 1; } 100% { transform: translateX(-40px); opacity: 0; } }
+@keyframes hfright { 0% { transform: translateX(160px) rotate(20deg); opacity: 0; } 22% { transform: translateX(-6px) rotate(-8deg); opacity: 1; } 30%, 80% { transform: translateX(0) rotate(0); opacity: 1; } 100% { transform: translateX(40px); opacity: 0; } }
+@keyframes hfclap { 0%, 18% { transform: scale(.2); opacity: 0; } 28% { transform: scale(1.5); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8); opacity: 0; } }
+/* a co-player got their present: their face hops across the top */
+.their-present { position: absolute; left: 0; top: 8%; z-index: 36; display: flex; align-items: flex-end; pointer-events: none; animation: hopacross 2.6s ease-in-out forwards; }
+.their-present .avatar { border-radius: 50%; box-shadow: 0 0 0 3px #ffd84d; }
+.their-present .emoji { font-size: 38px; margin-left: -12px; }
+@keyframes hopacross {
+  0% { transform: translate(-90px, 0); }
+  20% { transform: translate(15vw, -30px); } 30% { transform: translate(25vw, 0); }
+  45% { transform: translate(38vw, -30px); } 55% { transform: translate(48vw, 0); }
+  70% { transform: translate(62vw, -30px); } 80% { transform: translate(72vw, 0); }
+  100% { transform: translate(110vw, -20px); }
+}
+@media (prefers-reduced-motion: reduce) { .high-five *, .their-present { animation-duration: .01s; } }
+/* watching: the others in the same round, tap one to watch them */
+.watch-others:empty { display: none; }
+.watch-others { display: flex; gap: 6px; align-items: center; }
+.watch-other { position: relative; width: 46px; height: 46px; padding: 0; border: 0; background: none; display: grid; place-items: center; border-radius: 50%; }
+.watch-other .avatar { border-radius: 50%; }
+/* gold presents */
+.result-present.gold .gold-gift { width: 150px; height: 150px; filter: drop-shadow(0 0 18px rgba(255, 216, 77, .6)); }
+.gold-tag { background: linear-gradient(180deg, #ffe39a, var(--gold)) !important; color: #3b2a4d !important; }
+.gift-slot.gold { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(255, 216, 77, .45); }
+.gift-slot .gold-gift { width: 30px; height: 30px; }
+.rf.gold .avatar { box-shadow: 0 0 0 3px var(--gold); border-radius: 50%; }
+.door.gold-won .won img { filter: drop-shadow(0 0 10px rgba(255, 216, 77, .7)); }
+.watch-bar { flex-wrap: wrap; row-gap: 6px; }
+.result-present.gold .toy { display: none; }
+.result-present.gold .gold-gift { animation: pop .6s cubic-bezier(.2,1.6,.4,1); }

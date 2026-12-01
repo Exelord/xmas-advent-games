@@ -666,9 +666,10 @@ function door(day, today) {
       el.append(rec.unwrapped
         ? h('span', { class: 'won unwrapped', 'aria-hidden': 'true' },
           h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }),
-          art(artFor(story.CHAPTERS[day - 1]?.prop) || 'star', 'keep'), art('prize' + (day % 6), 'box'))
+          art(artFor(story.CHAPTERS[day - 1]?.prop) || 'star', 'keep'), art(rec.gold ? 'prizeGold' : 'prize' + (day % 6), 'box'))
         : h('span', { class: 'won', 'aria-hidden': 'true' },
-          h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }), art('prize' + (day % 6))));
+          h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }), art(rec.gold ? 'prizeGold' : 'prize' + (day % 6))));
+      if (rec.gold) el.classList.add('gold-won');
       el.style.setProperty('--hop-delay', -((day * 0.7) % 3.6).toFixed(2) + 's');
       wakeWhenSeen(el);
     } else {
@@ -708,7 +709,7 @@ function door(day, today) {
 function openKeepsake(day) {
   const rec = store.dayRecord(day);
   const already = !!rec.unwrapped;
-  const prize = artURL('prize' + (day % 6));
+  const prize = artURL(rec.gold ? 'prizeGold' : 'prize' + (day % 6));
   const keep = artFor(story.CHAPTERS[day - 1]?.prop) || 'star';
   const img = (src, cls) => h('img', { class: cls, src, alt: '', draggable: 'false' });
   // the door is redrawn once this card closes (the calendar never redraws under an open card)
@@ -1083,12 +1084,12 @@ function enterLobby(day) {
   openLobby(day, app, {
     game,
     title: gameTitle(day, game),
-    onPlay: together => playDay(day, { autostart: together ? true : 'count' }),
+    onPlay: together => playDay(day, { autostart: together ? true : 'count', together }),
     onHome: () => renderCalendar(),
   });
 }
 
-function playDay(day, { autostart = false } = {}) {
+function playDay(day, { autostart = false, together = false } = {}) {
   const game = gameFor(day);
   view = 'game';
   stopMusic();
@@ -1103,6 +1104,17 @@ function playDay(day, { autostart = false } = {}) {
   const members = net.others();
   crowd = createCrowd(avatar, members);
   crowd.el.classList.add('only-along');
+  // tap a relative's face in the row to send them a heart (it pops up by my face on their screen)
+  const LOVE = ['❤️', '👋', '😘', '🤗'];
+  let loveN = 0;
+  crowd.el.addEventListener('pointerdown', e => {
+    const p = e.target.closest('.crowd-member.along, .crowd-member.visiting');
+    if (!p) return;
+    const em = LOVE[loveN++ % LOVE.length];
+    net.cheer(p.dataset.id, em);
+    sfx.chime();
+    crowd.react(p.dataset.id, em);
+  });
   // relatives who start watching me jump up in the crowd with 👀
   let watchers = new Set(net.watchersOf(store.player()?.id));
   const offPresence = net.on('presence', list => {
@@ -1143,7 +1155,7 @@ function playDay(day, { autostart = false } = {}) {
       const c = crowd;
       setTimeout(() => c.destroy(), 1500);
       status('result', points);
-      showResult(day, game, points, done);
+      showResult(day, game, points, done, together);
     },
   });
   return handle;
@@ -1156,12 +1168,15 @@ function startWatch(m) {
   view = 'watch';
   crowd = null;
   document.querySelector('.devbar')?.remove();
-  watchPlayer(m, app, { flyEmoji, onClose: () => { if (view === 'watch') renderCalendar(); } });
+  let switching = false;
+  watchPlayer(m, app, { flyEmoji, onSwitch: o => { switching = true; startWatch(o); }, onClose: () => { if (view === 'watch' && !switching) renderCalendar(); } });
 }
 
-function showResult(day, game, points, done) {
+function showResult(day, game, points, done, together = false) {
   const res = store.recordRound(day, points, done);
   if (res.counted) net.submitScore(day, points, done);
+  // a round started together: if everyone in it wins, everyone gets a gold present
+  if (together && done && res.onTime) net.reportWon(day);
 
   const hero = done
     ? h('div', { class: 'result-present' + (res.opened ? ' opening' : '') }, h('span', { class: 'emoji gift' }, '🎁'), h('span', { class: 'emoji toy' }, game.icon))
@@ -1178,11 +1193,23 @@ function showResult(day, game, points, done) {
   for (const m of net.playedDay(day)) {
     if (m.id === store.player().id) continue;
     const r = net.dayOf(m.id, day);
-    famRow.append(h('div', { class: 'rf' }, avatar(m, 40), h('span', { class: 'emoji' }, r.d ? '🎁' : '…')));
+    famRow.append(h('div', { class: 'rf' + (net.isGold(m.id, day) ? ' gold' : '') }, avatar(m, 40), h('span', { class: 'emoji' }, r.d ? '🎁' : '…')));
   }
 
+  // the gold present arrives once the last one in our round has won too
+  const goldNow = () => {
+    if (hero.classList.contains('gold')) return;
+    hero.classList.add('gold');
+    hero.replaceChildren(h('img', { class: 'gold-gift', src: artURL('prizeGold'), alt: '', draggable: 'false' }), h('span', { class: 'emoji toy' }, game.icon));
+    note.replaceChildren(h('span', { class: 'tag gold-tag' }, '✨ ', t('goldPresent')));
+    celebrate('confetti', 3000);
+    sfx.bonus?.();
+  };
+  const offGold = net.on('gold', () => { if (store.dayRecord(day).gold && overlay.isConnected) goldNow(); });
+  if (done && store.dayRecord(day).gold && together) setTimeout(goldNow, 300);
+
   const finale = res.opened && day === DAYS;
-  const close = () => overlay.remove();
+  const close = () => { offGold(); overlay.remove(); };
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card' },
       hero,

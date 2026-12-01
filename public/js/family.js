@@ -139,11 +139,14 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     // ---- used by the engine, the app and the game lab, not by games
     _cheer(memberId, emoji) {
       const m = family.members.find(x => x.id === memberId);
-      // a cheer drops a bonus into the game at most once every 4 s, however many
-      // cheer (their faces still jump in the crowd for every cheer)
+      // a cheer (from a watcher, or a heart from someone playing along) drops
+      // that game's bonus with their face: each person at most every 4 s and
+      // all together at most every 1.5 s, so many cheering never make chaos
+      // (their faces still jump in the crowd for every cheer)
       const now = Date.now();
-      if (!m || now - lastDrop < 4000) return;
+      if (!m || now - lastDrop < 1500 || now - (dropBy.get(m.id) || 0) < 4000) return;
       lastDrop = now;
+      dropBy.set(m.id, now);
       cheerFns.forEach(fn => fn(m, emoji));
     },
     /** a relative tapped at nx, ny (0..1 of their stage); hit: it caught something.
@@ -156,10 +159,17 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
       if (!watching && !hit) return;
       const x = nx * api.W, y = ny * api.H;
       poke(m, x, y);
+      if (!watching) { lastHit.set(m.id, performance.now()); if (performance.now() - myHit < HIGH_FIVE_MS) highFive(m); }
       if (!watching) tapFns.forEach(fn => fn(m, x, y));
     },
     /** the engine saw one of my taps */
-    _localTap(nx, ny, hit = true) { if (useNet) net.sendTap(day, nx, ny, hit); },
+    _localTap(nx, ny, hit = true) {
+      if (hit) {
+        myHit = performance.now();
+        for (const [id, t] of lastHit) if (myHit - t < HIGH_FIVE_MS) { const m = family.members.find(x => x.id === id); if (m) { highFive(m); break; } }
+      }
+      if (useNet) net.sendTap(day, nx, ny, hit);
+    },
     /** the engine counted one of my goal steps */
     _localStep() {
       // replaying an older door is just for fun: it doesn't fill the family jar
@@ -202,6 +212,22 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     // turns: a relative helps out every few seconds (on the game clock)
     api.every(() => TURN_EVERY + rand(-1500, 1500), takeTurn, FIRST_TURN);
     if (sim) simulateRelative();
+    // playing together: every relative in the round sends me one bonus with
+    // their face, spread over the round (each game's own cheer bonus: a bird, a
+    // lantern, a bauble...; a falling present where a game has none)
+    api.after(3000, () => {
+      const along = family.members.filter(m => m.playingNow && !m.npc);
+      const span = Math.max(8000, api.timeLeft * 1000 - 12000);
+      along.forEach((m, i) => api.after(1000 + (i + 0.5) * span / along.length, () => bonusFrom(m)));
+    });
+  }
+
+  function bonusFrom(m) {
+    if (!api || !api.running) return;
+    // their face pops in the crowd with a gift, then the bonus arrives
+    crowd?.react(m.id, '🎁');
+    if (cheerFns.size) cheerFns.forEach(fn => fn(m, '🎁'));
+    else defaultTurn(m);
   }
 
   function paintLane() {
@@ -251,6 +277,44 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
 
   /** A relative's face pops up where they tapped. */
   let lastDrop = 0;  // when a cheer last dropped a bonus into the game
+  const dropBy = new Map();  // member id -> when their cheer last dropped one
+
+  // ---- moments of playing side by side (no points, just the feeling)
+
+  /** High five: a relative and I caught something at almost the same moment,
+   *  so our two faces fly in and bump together with sparkles. */
+  const HIGH_FIVE_MS = 700;
+  const lastHit = new Map();   // member id -> when their last catch arrived
+  let myHit = -1e9;
+  let lastFive = -1e9;
+  function highFive(m) {
+    const now = performance.now();
+    if (!api || !api.running || now - lastFive < 5000) return;
+    lastFive = now;
+    lastHit.delete(m.id);
+    const me = store.player();
+    if (!me) return;
+    const el = h('div', { class: 'high-five', 'aria-hidden': 'true' },
+      h('div', { class: 'hf-face left' }, avatar(me, 64)),
+      h('span', { class: 'hf-clap emoji' }, '👏'),
+      h('div', { class: 'hf-face right' }, avatar(m, 64)));
+    api.stage.append(el);
+    setTimeout(() => api?.sparkle(api.W / 2, api.H * 0.22, 22), 420);
+    setTimeout(() => api?.sfx.chime?.(), 420);
+    setTimeout(() => api?.sfx.bell?.(), 520);
+    setTimeout(() => el.remove(), 1900);
+  }
+
+  /** A relative playing with me just won their present: their face jumps across
+   *  the top of my game with a shower of sparkles. */
+  function cheerTheirPresent(m) {
+    if (!api || watching) return;
+    const el = h('div', { class: 'their-present', 'aria-hidden': 'true' }, avatar(m, 70), h('span', { class: 'emoji' }, '🎁'));
+    api.stage.append(el);
+    for (let i = 0; i < 5; i++) setTimeout(() => api?.sparkle(api.W * (0.15 + i * 0.17), api.H * (0.12 + (i % 2) * 0.08), 16), 200 + i * 220);
+    api.sfx.bonus?.();
+    setTimeout(() => el.remove(), 2600);
+  }
   let pokes = 0;   // relatives' faces on screen now: at most 3, so many players never fill the game
   function poke(m, x, y) {
     if (!api || pokes >= 3) return;
@@ -322,6 +386,7 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
       for (const m of ms) {
         const was = lastGoal.get(m.id) || 0;
         if (m.playingNow && m.goal > was) stepFns.forEach(fn => fn(m));
+        if (m.playingNow && was < goalN && m.goal >= goalN) cheerTheirPresent(m);
         lastGoal.set(m.id, m.playingNow ? m.goal : 0);
       }
       presenceFns.forEach(fn => fn(ms));
