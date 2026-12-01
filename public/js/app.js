@@ -70,7 +70,7 @@ function renderCalendar({ toToday = true } = {}) {
   const soundBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('sound'), onclick: () => { unlock(); const l = cycleLevel(); soundBtn.textContent = SOUND_ICONS[l]; l >= 2 ? startMusic() : stopMusic(); } }, SOUND_ICONS[level()]);
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
-    h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 54)),
+    h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), t('calendarTitle'), h('span', { class: 'flake' }, '❄')),
     h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: playDay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
@@ -94,7 +94,7 @@ function renderCalendar({ toToday = true } = {}) {
     // a small paper sign: "The first door opens in 3 days, at 18:00"
     const words = h('span', { class: 'sign-text' });
     words.innerHTML = whenLine();
-    head.append(h('div', { class: 'countdown sign', title: t('sleeps') }, icon('moon'), words));
+    head.append(tapToToday(h('div', { class: 'countdown sign', title: t('sleeps') }, icon('moon'), words)));
   }
   const path = snowTrail(today);
   wrap.append(head, path);
@@ -103,10 +103,30 @@ function renderCalendar({ toToday = true } = {}) {
   drawTrail(path);
   checkMyName();
   // start where the story is today
-  if (toToday) requestAnimationFrame(() => {
-    const here = path.querySelector('.stop.here') || path.querySelector('.stop:not(.later)');
-    if (here) wrap.scrollTop = Math.max(0, here.offsetTop - wrap.clientHeight * 0.3);
-  });
+  if (toToday) requestAnimationFrame(() => scrollToToday(wrap));
+}
+
+/** The countdown sign is also the way to today's door: tap it and the trail
+ *  glides there. A small bobbing arrow and a short pulse say "tap me". */
+function tapToToday(sign) {
+  const go = () => { sfx.tap(); const w = sign.closest('.calendar-wrap'); if (w) scrollToToday(w, true); };
+  sign.classList.add('to-today');
+  sign.setAttribute('role', 'button');
+  sign.tabIndex = 0;
+  sign.addEventListener('click', go);
+  sign.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  sign.append(h('span', { class: 'to-today-arrow', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="11" fill="#f2c14e"/><path d="M12 6.5v10M7.5 12.5 12 17l4.5-4.5" fill="none" stroke="#5a3a06" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' }));
+  return sign;
+}
+
+/** Scroll the trail so today's door (or, before the first door, where the
+ *  friends wait) sits in the middle of the screen. */
+function scrollToToday(wrap, smooth = false) {
+  const target = wrap.querySelector('.door.today') || wrap.querySelector('.stop.here') || wrap.querySelector('.door.locked') || wrap.querySelector('.stop:not(.later)');
+  if (!target) return;
+  const w = wrap.getBoundingClientRect(), r = target.getBoundingClientRect();
+  const top = wrap.scrollTop + r.top - w.top - (wrap.clientHeight - r.height) / 2;
+  wrap.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
 }
 
 // ---------------------------------------------------------------- the snowy trail
@@ -450,8 +470,8 @@ function doorClock(el, next) {
 let clockTimer = null;
 function nextDoorClock(next) {
   const time = h('span', { class: 'clock' });
-  const el = h('div', { class: 'countdown sign next-door', 'aria-label': t('nextDoor') },
-    icon('door'), h('span', { class: 'sign-text' }, t('nextDoor') + ' ', h('b', {}, String(next.day))), h('span', { class: 'sign-dot', 'aria-hidden': 'true' }), time);
+  const el = tapToToday(h('div', { class: 'countdown sign next-door', 'aria-label': t('nextDoor') + ' ' + next.day + '. ' + t('toToday') },
+    icon('door'), h('span', { class: 'sign-text' }, t('nextDoor') + ' ', h('b', {}, String(next.day))), h('span', { class: 'sign-dot', 'aria-hidden': 'true' }), time));
   let started = false;
   const tick = () => {
     const ms = next.at - store.now();
