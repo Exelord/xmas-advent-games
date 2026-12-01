@@ -125,9 +125,9 @@ function snowTrail(today) {
   trail.append(village(), storyCard(story.INTRO, story.INTRO.scene, 'intro', 'intro'));
   // like a board game: every family member is a pawn on the trail and moves
   // one door along for every present they have won; whoever won nothing yet
-  // waits at the start, just below the story's beginning
+  // waits at the start, just below the story's beginning. drawTrail() stands
+  // them along the road after their door, one behind the other.
   const pawns = pawnSquares(lastOpen);
-  if (pawns.has(0)) trail.append(h('div', { class: 'start-square' }, pawnGroup(pawns.get(0))));
   for (const day of DOOR_ORDER) {
     const open = store.isUnlocked(day);
     const ch = story.CHAPTERS[day - 1];
@@ -135,8 +135,6 @@ function snowTrail(today) {
     const stop = h('div', { class: `stop ${side}` + (open ? '' : ' later') + (day === here ? ' here' : '') });
     stop.dataset.day = day;
     const spot = h('div', { class: 'door-spot' }, door(day, today));
-    // the pawns standing on this door, in the snow at its foot
-    if (pawns.has(day)) spot.append(pawnGroup(pawns.get(day)));
     const chapter = open
       ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop], '', day)
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
@@ -154,6 +152,7 @@ function snowTrail(today) {
   // Pip, Moss and Spark have walked the trail this far, and wait on the road for the next door
   // (before December the friends wait at the start of the trail for door 1)
   trail.append(trailParty(here));
+  trail.append(pawnLayer(pawns));
   if (!here) trail.classList.add('prestart');
   // the big tree waiting at the end of the trail
   const eve = store.isUnlocked(DAYS);
@@ -182,24 +181,76 @@ function pawnSquares(lastOpen) {
   return squares;
 }
 
-/** A huddle of pawns on one square, like pieces on a board game: up to three
- *  in front (mine first, in gold), up to three more just behind them, and a
- *  small "+4" piece when even more of the family stand here. */
-function pawnGroup(list) {
+/** Every pawn of the family, in one layer over the trail; drawTrail() puts
+ *  each on the road by its square (data-square). Mine is gold and stands first. */
+function pawnLayer(squares) {
   const meId = store.player()?.id;
-  const max = 6, more = list.length > max ? list.length - (max - 1) : 0;
-  const shown = more ? list.slice(0, max - 1) : list;
-  const piece = m => {
-    const mine = m.id === meId;
-    const el = h('span', { class: 'pawn' + (mine ? ' me' : ''), title: displayName(m) }, avatar(m, mine ? 36 : 30));
-    el.dataset.id = m.id;
-    return el;
-  };
-  const front = shown.slice(0, 3).map(piece), back = shown.slice(3).map(piece);
-  if (more) back.push(h('span', { class: 'pawn more', title: list.slice(max - 1).map(displayName).join(', ') }, h('b', {}, '+' + more)));
-  return h('span', { class: 'pawns' },
-    back.length ? h('span', { class: 'pawn-row back' }, ...back) : null,
-    h('span', { class: 'pawn-row' }, ...front));
+  const layer = h('div', { class: 'pawn-layer', 'aria-hidden': 'true' });
+  for (const [sq, list] of [...squares].sort((x, y) => x[0] - y[0])) {
+    for (const m of list) {
+      const mine = m.id === meId;
+      const el = h('span', { class: 'pawn' + (mine ? ' me' : ''), title: displayName(m) }, avatar(m, mine ? 36 : 30));
+      el.dataset.id = m.id;
+      el.dataset.square = sq;
+      layer.append(el);
+    }
+  }
+  return layer;
+}
+
+/** Stand the pawns on the road, out in front of the door they last passed
+ *  (they have already walked past it): a loose little crowd, up to four side
+ *  by side across the road, each row a step further on, every pawn a bit off
+ *  the line so it looks like people walking, not a grid. Never on top of a
+ *  door, a story page or another pawn. */
+function placePawns(trail, box, road) {
+  const pawns = [...trail.querySelectorAll('.pawn-layer .pawn')];
+  if (!pawns.length || !road) return;
+  const rel = r => ({ l: r.left - box.left, t: r.top - box.top, r: r.right - box.left, b: r.bottom - box.top });
+  const blocks = [...trail.querySelectorAll('.story, .door-spot, .party.placed, .big-tree')].map(e => rel(e.getBoundingClientRect()));
+  const total = road.getTotalLength(), samples = [];
+  for (let l = 0; l <= total; l += 4) { const p = road.getPointAtLength(l); samples.push([l, p.x, p.y]); }
+  const at = l => samples[Math.max(0, Math.min(samples.length - 1, Math.round(l / 4)))];
+  const taken = [];
+  const hits = (a, list, pad) => list.some(o => a.l < o.r + pad && a.r > o.l - pad && a.t < o.b + pad && a.b > o.t - pad);
+  // a steady little wobble per person, so the crowd keeps its shape between redraws
+  const wob = (id, k) => { let x = k * 7919; for (const c of id) x = (x * 31 + c.charCodeAt(0)) | 0; return ((x >>> 0) % 1000) / 1000 - 0.5; };
+  const bySquare = new Map();
+  for (const p of pawns) { const sq = +p.dataset.square; if (!bySquare.has(sq)) bySquare.set(sq, []); bySquare.get(sq).push(p); }
+  for (const [sq, list] of bySquare) {
+    const from = sq === 0 ? trail.querySelector('.story.intro') : trail.querySelector(`.stop[data-day="${sq}"]`);
+    if (!from) continue;
+    // past the door and its story, out in the open snow on the way to the next one
+    const startY = rel(from.getBoundingClientRect()).b + 84;
+    let i = samples.findIndex(s => s[2] >= startY);
+    let l = i < 0 ? total : samples[i][0];
+    const rows = [];
+    for (let k = 0; k < list.length; k += 4) rows.push(list.slice(k, k + 4));
+    for (const row of rows) {
+      // move on down the road until this whole row fits in the open snow
+      for (; l <= total; l += 6) {
+        const [, x, y] = at(l), nx = at(l + 4), ang = Math.atan2(nx[2] - y, nx[1] - x);
+        const spots = row.map((p, j) => {
+          const w = p.offsetWidth || 32, hgt = p.offsetHeight || 40, id = p.dataset.id;
+          const side = (j - (row.length - 1) / 2) * 30 + wob(id, 1) * 10;
+          const fwd = wob(id, 2) * 14 + (j % 2 ? 6 : -4);
+          const px = Math.max(w / 2 + 2, Math.min(box.width - w / 2 - 2, x - Math.sin(ang) * side + Math.cos(ang) * fwd));
+          const py = y + Math.cos(ang) * side + Math.sin(ang) * fwd + 8;
+          return { p, px, py, a: { l: px - w / 2, r: px + w / 2, t: py - hgt, b: py } };
+        });
+        if (spots.some(s => hits(s.a, blocks, 4) || hits(s.a, taken, -10))) continue;
+        for (const { p, px, py, a } of spots) {
+          p.style.left = (px - (a.r - a.l) / 2) + 'px';
+          p.style.top = (py - (a.b - a.t)) + 'px';
+          p.style.zIndex = String(Math.round(py));
+          p.classList.add('placed');
+          taken.push(a);
+        }
+        l += 34;
+        break;
+      }
+    }
+  }
 }
 
 /** Pawns that moved since this device last saw the trail hop along the road
@@ -216,7 +267,7 @@ function hopPawns(trail) {
   const KEY = 'xmas-advent:pawns:v1:' + (net.familyCode() || 'preview');
   let seen = null;
   try { seen = JSON.parse(localStorage.getItem(KEY)); } catch { /* ignore */ }
-  const squareOf = el => { const st = el.closest('.stop'); return st ? Number(st.dataset.day) : 0; };
+  const squareOf = el => Number(el.dataset.square) || 0;
   const pawns = [...trail.querySelectorAll('.pawn[data-id]')];
   const now = {};
   for (const p of pawns) now[p.dataset.id] = squareOf(p);
@@ -262,10 +313,10 @@ function playHop(trail, p, hop) {
   const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
   const spot = sq => {
     if (sq === hop.to) return [0, 0];
-    const el = sq === 0 ? (trail.querySelector('.start-square') || trail.querySelector('.story.intro')) : trail.querySelector(`.stop[data-day="${sq}"] .door-spot`);
+    const el = sq === 0 ? trail.querySelector('.story.intro') : trail.querySelector(`.stop[data-day="${sq}"] .door-spot`);
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return [r.left + r.width / 2 - cx, (sq === 0 ? r.top + r.height / 2 : r.bottom) - cy];
+    return [r.left + r.width / 2 - cx, r.bottom - cy];
   };
   const stops = [];
   for (let i = 0; i <= n; i++) stops.push(spot(Math.round(hop.from + (hop.to - hop.from) * i / n)));
@@ -410,6 +461,8 @@ function drawTrail(trail) {
       party.style.top = (p.y - (hereIdx < 0 ? 4 : 22)) + 'px';
       party.classList.add('placed');
     }
+    // the family's pawns along the road
+    placePawns(trail, box, road);
   };
   requestAnimationFrame(() => { paint(); if (trail.isConnected) hopPawns(trail); });
   // one observer for the trail on screen (the calendar is redrawn often)
