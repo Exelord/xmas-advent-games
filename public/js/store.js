@@ -190,6 +190,18 @@ export function recordRound(day, points, done) {
   return { counted, onTime, opened, newBest, best: r.best, done: r.done };
 }
 
+/** Everyone I played door `day` with (and I) won it: the present is a gold one.
+ *  It counts the same as any present, it only looks golden. */
+export function markGold(day) {
+  // the room only gives gold for won presents, so it is won here too (another device may have won it)
+  const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
+  if (r.gold) return false;
+  if (!r.done) { r.done = true; r.unwrapped = true; }
+  r.gold = true;
+  save();
+  return true;
+}
+
 /** The won present of `day` has been unwrapped: from now on its door shows it open. */
 export function markUnwrapped(day) {
   const r = state.scores[day];

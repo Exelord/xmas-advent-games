@@ -109,6 +109,9 @@ const D = {
   prize3: () => D.prize('#b07bff', '#ffd23f', '#6f45c8'),
   prize4: () => D.prize('#ffc93c', '#e8473f', '#c88a10'),
   prize5: () => D.prize('#ff8fb1', '#5aa6ff', '#d0507a'),
+  // the gold present: everyone who played a round together won it
+  prizeGold: () => `<circle cx="50" cy="56" r="46" fill="#ffe27a" opacity=".28"/>` + D.prize('#ffcf3a', '#fff3c4', '#b8860b')
+    + `<path d="M78 40 Q79 45 84 46 Q79 47 78 52 Q77 47 72 46 Q77 45 78 40 Z M24 54 Q25 58 29 59 Q25 60 24 64 Q23 60 19 59 Q23 58 24 54 Z" fill="#fff" stroke="${INK}" stroke-width="1.4"/>`,
   elfHat: () => `<path d="M14 80 Q40 6 82 10 Q70 30 74 80 Z" ${st('#3aa35b')}/><circle cx="84" cy="10" r="8" ${st('#fff')}/><rect x="6" y="74" width="80" height="16" rx="8" ${st('#e8473f')}/><circle cx="28" cy="82" r="2.6" fill="#ffd84d"/><circle cx="46" cy="82" r="2.6" fill="#ffd84d"/><circle cx="64" cy="82" r="2.6" fill="#ffd84d"/>`,
   giftPurple: () => D.gift('#b07bff', '#ffd23f'),
   sunHat: () => `<ellipse cx="50" cy="68" rx="46" ry="14" ${st('#ffd98a')}/><path d="M26 66 Q26 30 50 30 Q74 30 74 66 Z" ${st('#ffd98a')}/><path d="M26 58 Q50 66 74 58 V66 Q50 72 26 66 Z" ${st('#ff8fb1')}/><circle cx="70" cy="58" r="7" ${st('#ff5d73')}/>`,

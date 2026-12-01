@@ -21,7 +21,7 @@ const CHEERS = ['👏', '❤️', '🎉', '⭐', '😘'];
  * Watch `member` play. host: element to render into. onClose(): back to the calendar.
  * Returns { close }.
  */
-export function watchPlayer(member, host, { onClose, flyEmoji } = {}) {
+export function watchPlayer(member, host, { onClose, flyEmoji, onSwitch } = {}) {
   let closed = false;
   let round = null;    // { day, handle, fam }
   let cheersSent = 0;
@@ -29,9 +29,32 @@ export function watchPlayer(member, host, { onClose, flyEmoji } = {}) {
 
   const face = () => h('div', { class: 'watch-face' }, avatar(member, 62), h('span', { class: 'live-dot' }));
 
+  /** Everyone else playing the same door right now: small faces with their goal
+   *  ring; tap one to watch them instead. A watcher sees the whole family round. */
+  function othersRow() {
+    const row = h('div', { class: 'watch-others' });
+    const paint = () => {
+      const st = net.statusOf(member.id);
+      const day = st?.day;
+      const ids = day ? net.onlineList().filter(o => o.id !== member.id && o.state === 'playing' && o.day === day) : [];
+      row.replaceChildren(...ids.map(o => {
+        const m = net.member(o.id);
+        if (!m) return null;
+        const goalN = round?.goalN || 10;
+        const k = Math.min(1, (o.goal || 0) / goalN);
+        const ring = h('div', { class: 'crowd-ring', style: { background: `conic-gradient(#ffd84d ${k * 360}deg, rgba(255,255,255,.18) 0)` } });
+        return h('button', { class: 'watch-other', 'aria-label': t('watchLive'), onclick: () => { sfx.tap(); close(); onSwitch?.(m); } }, ring, avatar(m, 40));
+      }).filter(Boolean));
+    };
+    paint();
+    offs.push(net.on('presence', paint));
+    return row;
+  }
+
   function cheerBar() {
     const target = face();
     const bar = h('div', { class: 'watch-bar' },
+      othersRow(),
       target,
       h('div', { class: 'watch-cheers' }, ...CHEERS.map(e => h('button', { class: 'cheer-btn big emoji', 'aria-label': t('cheer') + ' ' + e, onclick: ev => {
         net.cheer(member.id, e);

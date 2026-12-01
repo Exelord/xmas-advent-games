@@ -418,6 +418,8 @@ async function versionedAsset(req, env, url) {
 const STALE_MS = 70 * 1000;
 // jar steps are saved to storage at most this often (broadcast right away)
 const JAR_SAVE_MS = 3000;
+// the game lobby: once everyone waiting for the same door taps Ready, the round starts this long after
+const LOBBY_COUNT_MS = 10 * 1000;
 const PING = '{"type":"ping"}', PONG = '{"type":"pong"}';
 
 export class FamilyRoom extends DurableObject {
@@ -427,6 +429,9 @@ export class FamilyRoom extends DurableObject {
     this.lastLive = new Map();
     this.jars = null; // { season, jars: { day: n } }, loaded lazily from storage
     this.jarTimer = null;
+    this.goAt = {};    // day -> when the lobby's round starts (everyone there is ready)
+    this.groups = {};  // day -> { ids, at, won: [] }: who started the newest round of that door together
+    this.golds = null; // { season, golds: { day: [ids] } }: gold presents (everyone in a round together won)
     // Pings are answered by the runtime without waking this object, so an open
     // tab costs nothing between real messages. Their time still counts as
     // "seen" (see lastSeen).
@@ -466,6 +471,14 @@ export class FamilyRoom extends DurableObject {
     return this.jars;
   }
 
+  async loadGolds() {
+    const season = seasonOf(new Date());
+    if (!this.golds || this.golds.season !== season) {
+      this.golds = { season, golds: (await this.ctx.storage.get('golds:' + season)) || {} };
+    }
+    return this.golds;
+  }
+
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/reset') {
@@ -474,6 +487,8 @@ export class FamilyRoom extends DurableObject {
       this.jarDirty = false;
       await this.ctx.storage.deleteAll();
       this.jars = null;
+      this.golds = null;
+      this.groups = {};
       this.famStart = undefined;
       return new Response('ok');
     }
@@ -488,10 +503,11 @@ export class FamilyRoom extends DurableObject {
       const start = Number(url.searchParams.get('start')) || 0;
       if (start && start !== this.famStart) { this.famStart = start; await this.ctx.storage.put('famStart', start); }
       this.ctx.acceptWebSocket(server, [player]);
-      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, since: Date.now(), seen: Date.now() });
+      server.serializeAttachment({ id: player, state: 'calendar', day: null, score: 0, goal: 0, t: 0, watch: null, ready: false, since: Date.now(), seen: Date.now() });
       this.sendPresence();
       await this.keepSweeping();
       try { server.send(JSON.stringify({ type: 'jars', ...(await this.loadJars()) })); } catch { /* closing */ }
+      try { server.send(JSON.stringify({ type: 'golds', ...(await this.loadGolds()) })); } catch { /* closing */ }
       return new Response(null, { status: 101, webSocket: client });
     }
     return new Response('not found', { status: 404 });
@@ -545,11 +561,37 @@ export class FamilyRoom extends DurableObject {
       // a player with several tabs: show the most "active" one
       if (!prev || (a.state === 'playing' && prev.state !== 'playing')) seen.set(a.id, a);
     }
-    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null }) => ({ id, state, day, score, goal, t, watch }));
+    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null, ready = false, watcher = false }) => ({ id, state, day, score, goal, t, watch, ready, watcher }));
+  }
+
+  /** Game lobbies: everyone waiting for the same door. When two or more are
+   *  there and all of them tapped Ready, the round starts LOBBY_COUNT_MS later
+   *  for all of them at once. Someone new arriving (not ready yet) or anyone
+   *  taking back their Ready stops the countdown. Returns { day: ms left }. */
+  lobbies(online) {
+    const byDay = {};
+    // players only: someone in the lobby just to watch never holds up the start
+    for (const o of online) if (o.state === 'lobby' && o.day && !o.watcher) (byDay[o.day] ||= []).push(o);
+    const now = Date.now();
+    const go = {};
+    for (const day of Object.keys(this.goAt)) if (!byDay[day]) delete this.goAt[day];
+    for (const [day, list] of Object.entries(byDay)) {
+      if (list.length >= 2 && list.every(o => o.ready)) {
+        if (!this.goAt[day]) {
+          this.goAt[day] = now + LOBBY_COUNT_MS;
+          // the round these players start together: if all of them win it, all get a gold present
+          this.groups[day] = { ids: list.map(o => o.id), at: this.goAt[day], won: [] };
+          this.ctx.storage.put('group:' + day, this.groups[day]).catch(() => {});
+        }
+        go[day] = Math.max(0, this.goAt[day] - now);
+      } else delete this.goAt[day];
+    }
+    return go;
   }
 
   sendPresence() {
-    this.broadcast(JSON.stringify({ type: 'presence', online: this.online() }));
+    const online = this.online();
+    this.broadcast(JSON.stringify({ type: 'presence', online, go: this.lobbies(online) }));
   }
 
   broadcast(text, exceptWs = null) {
@@ -575,12 +617,14 @@ export class FamilyRoom extends DurableObject {
     }
     if (msg.type !== 'status') ws.serializeAttachment(a);
     if (msg.type === 'status') {
-      a.state = ['calendar', 'playing', 'result', 'watching'].includes(msg.state) ? msg.state : 'calendar';
+      a.state = ['calendar', 'lobby', 'playing', 'result', 'watching'].includes(msg.state) ? msg.state : 'calendar';
       a.day = Number.isInteger(msg.day) ? msg.day : null;
       a.score = Math.max(0, Math.min(MAX_POINTS, Number(msg.score) || 0));
       a.goal = Math.max(0, Math.min(99, Math.floor(Number(msg.goal) || 0)));
       a.t = Math.max(0, Math.min(600, Math.round(Number(msg.t) || 0)));
       a.watch = a.state === 'watching' && msg.watch ? String(msg.watch).slice(0, 40) : null;
+      a.ready = a.state === 'lobby' && msg.ready === true;
+      a.watcher = a.state === 'lobby' && msg.watcher === true;
       ws.serializeAttachment(a);
       this.sendPresence();
       return;
@@ -603,7 +647,28 @@ export class FamilyRoom extends DurableObject {
       this.lastLive.set(a.id, now);
       const day = Number.isInteger(msg.day) ? msg.day : a.day;
       const x = Math.max(0, Math.min(1, Number(msg.x) || 0)), y = Math.max(0, Math.min(1, Number(msg.y) || 0));
-      this.broadcast(JSON.stringify({ type: 'live', from: a.id, day, k: 'tap', x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 }), ws);
+      this.broadcast(JSON.stringify({ type: 'live', from: a.id, day, k: 'tap', x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, hit: msg.hit === 0 ? 0 : 1 }), ws);
+      return;
+    }
+    if (msg.type === 'won') {
+      // I won this door's present in a round started together from the lobby
+      const day = Math.floor(Number(msg.day));
+      if (!(day >= 1 && day <= DAYS)) return;
+      const now = Date.now();
+      const opens = doorOpens(seasonOf(new Date(now)), day);
+      this.famStart ??= (await this.ctx.storage.get('famStart')) || 0;
+      if (now < opens || (now >= opens + DAY_MS + ROUND_GRACE_MS && opens >= this.famStart)) return;
+      const g = this.groups[day] ||= await this.ctx.storage.get('group:' + day);
+      // only the members of that round, and only soon after it started (a round is under a minute)
+      if (!g || !g.ids.includes(a.id) || now - g.at > 5 * 60000 || now < g.at) return;
+      if (!g.won.includes(a.id)) g.won.push(a.id);
+      await this.ctx.storage.put('group:' + day, g);
+      if (g.ids.every(id => g.won.includes(id))) {
+        const gs = await this.loadGolds();
+        gs.golds[day] = [...new Set([...(gs.golds[day] || []), ...g.ids])];
+        await this.ctx.storage.put('golds:' + gs.season, gs.golds);
+        this.broadcast(JSON.stringify({ type: 'gold', day, ids: g.ids }));
+      }
       return;
     }
     if (msg.type === 'jar') {
