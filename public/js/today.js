@@ -1,10 +1,10 @@
 // Today's family tree: the shared goal of the day. One bulb per family member
 // on a little Christmas tree under the family strip. A bulb lights up (with
-// their face, in their colour) once they've played today's door in its own 24
-// hours; when everyone has, the star on top lights up and the family
+// their face) once they've earned today's present in its own 24 hours (just
+// playing doesn't count); when everyone has, the star on top lights up and the family
 // celebrates. Tap the tree (or the 🎁 at the top) for the family tree card:
 // everyone's face hanging on a big tree, their presents, my presents, and a
-// friendly nudge for whoever hasn't played: a 🔔 in the app, or a WhatsApp /
+// friendly nudge for whoever hasn't earned it yet: a 🔔 in the app, or a WhatsApp /
 // text message with the link.
 
 import { h, celebrate } from './fx.js';
@@ -25,7 +25,8 @@ export function todayStatus(day = store.todayDoor()) {
   const meId = store.player()?.id;
   return data.members.map(m => {
     const r = net.dayOf(m.id, day);
-    return { m, played: !!r, opened: !!r?.d, me: m.id === meId };
+    // only earning today's present counts: just playing changes nothing
+    return { m, played: !!r?.d, opened: !!r?.d, me: m.id === meId };
   });
 }
 
@@ -93,7 +94,8 @@ function familyList(day) {
     const me = m.id === meId;
     const r = day ? net.dayOf(m.id, day) : null;
     const total = me ? { presents: store.presents(), points: store.total() } : net.memberTotal(m.id);
-    return { m, me, played: day ? !!r : null, opened: !!r?.d, presents: total.presents, points: total.points };
+    // played = earned today's present (just playing changes nothing)
+    return { m, me, played: day ? !!r?.d : null, opened: !!r?.d, presents: total.presents, points: total.points };
   });
 }
 
@@ -192,15 +194,14 @@ export function familyCard({ onPlay }) {
   const rows = ranked.map((x, i) => {
     // the top three wear a medal on their face
     const pic = h('span', { class: 'tt-pic' }, avatar(x.m, 42), x.presents && medals[i] ? h('span', { class: 'tt-medal emoji' }, medals[i]) : null);
-    const row = h('div', { class: 'tt-row' + (x.played ? ' played' : '') + (x.played === false ? ' waiting' : '') + (x.me ? ' me' : '') },
+    const row = h('div', { class: 'tt-row' + (x.me ? ' me' : '') },
       pic,
       h('span', { class: 'tt-name' }, displayName(x.m)),
       h('span', { class: 'tt-pts' },
         h('span', { class: 'tt-gifts' }, h('span', { class: 'emoji' }, '🎁'), String(x.presents)),
         h('span', { class: 'tt-score' }, h('span', { class: 'emoji' }, '⭐'), String(x.points))));
     const act = h('span', { class: 'tt-act' });
-    if (x.played) act.append(h('span', { class: 'emoji tt-done' }, '✅'));
-    else if (x.played === false && x.me) act.append(h('button', { class: 'big-btn emoji pulse tt-play', 'aria-label': t('start'), onclick: () => { close(); onPlay(day); } }, '▶️'));
+    if (x.played === false && x.me) act.append(h('button', { class: 'big-btn emoji pulse tt-play', 'aria-label': t('start'), onclick: () => { close(); onPlay(day); } }, '▶️'));
     else if (x.played === false && goal) {
       const text = nudgeText(x.m, day);
       const bell = h('button', { class: 'cheer-btn emoji', 'aria-label': t('nudge'), onclick: () => {
