@@ -11,6 +11,8 @@
 // `hat` is a hat id ('santa', 'elf', ...); old emoji hats are mapped.
 // `color` is the player's colour: the badge behind them and their scarf.
 
+import { bringToLife } from './life.js';
+
 const OUT = '#4a2c2a';      // soft brown outline
 const INK = '#2b1a17';      // eyes
 const MOUTH = '#8a2b36';
@@ -411,14 +413,17 @@ export function avatarSvg(ch, { blink = true } = {}) {
   s += `<g clip-path="url(#cl${uid})">${k.person ? hairBack(look.hair, hairC) : ''}${body(look.scarf, color, uid)}</g>`;
 
   // head (a little big, for a cosy chibi look)
-  s += `<g transform="translate(50 47) scale(1.08) translate(-50 -47)">`;
+  // Parts that come alive (life.js) sit in their own groups, each with its
+  // pivot: av-head (tilts on the neck), av-ears, av-look > av-eyes, av-mouth, av-hat.
+  const pivot = (x, y) => `style="transform-origin:${x}px ${y}px"`;
+  s += `<g class="av-head" ${pivot(50, 74)}><g transform="translate(50 47) scale(1.08) translate(-50 -47)">`;
   if (k.person) {
-    if (k.elf) s += `<g fill="${skin}" ${o}><path d="M27 46 L8 36 L26 58Z"/><path d="M73 46 L92 36 L74 58Z"/></g><g fill="${CHEEK}" opacity=".35"><path d="M24 48 L13 40 L24 54Z"/><path d="M76 48 L87 40 L76 54Z"/></g>`;
+    if (k.elf) s += `<g class="av-ears" ${pivot(50, 50)}><g fill="${skin}" ${o}><path d="M27 46 L8 36 L26 58Z"/><path d="M73 46 L92 36 L74 58Z"/></g><g fill="${CHEEK}" opacity=".35"><path d="M24 48 L13 40 L24 54Z"/><path d="M76 48 L87 40 L76 54Z"/></g></g>`;
     else s += `<g fill="${skin}" ${o}><circle cx="25" cy="52" r="5"/><circle cx="75" cy="52" r="5"/></g>`;
     s += `<rect x="44" y="68" width="12" height="8" fill="${shade(skin, 0.08)}"/>`;
     s += `<ellipse cx="50" cy="50" rx="25" ry="25.5" fill="${skin}" ${o}/>`;
   } else {
-    if (k.back) s += k.back();
+    if (k.back) s += `<g class="av-ears" ${pivot(50, 44)}>${k.back()}</g>`;
     s += k.head();
   }
 
@@ -428,16 +433,17 @@ export function avatarSvg(ch, { blink = true } = {}) {
   else s += `<g fill="${k.cheek || CHEEK}" opacity=".45"><ellipse cx="${50 - dx - 4}" cy="${cy}" rx="4.6" ry="3.2"/><ellipse cx="${50 + dx + 4}" cy="${cy}" rx="4.6" ry="3.2"/></g>`;
   if (look.extra === 2) s += `<g fill="#b8693a" opacity=".75">${[-1, 1].map(sd => `<circle cx="${50 + sd * (dx + 2)}" cy="${cy - 1.5}" r=".9"/><circle cx="${50 + sd * (dx + 5)}" cy="${cy - 2.5}" r=".9"/><circle cx="${50 + sd * (dx + 4.5)}" cy="${cy + 0.8}" r=".9"/>`).join('')}</g>`;
 
-  // eyes (blink together, at a random moment)
+  // eyes (life.js makes them blink together and look at neighbours)
   if (k.eyeDisc) s += `<g fill="${k.eyeDisc}" ${o} stroke-width="1.4"><circle cx="${50 - dx}" cy="${eyeY}" r="8.4"/><circle cx="${50 + dx}" cy="${eyeY}" r="8.4"/></g>`;
   const eyes = eye(50 - dx, eyeY, look.eyes, -1, k.eyeRing) + eye(50 + dx, eyeY, look.eyes, 1, k.eyeRing);
-  const canBlink = blink && (look.eyes === 0 || look.eyes === 1);
-  s += canBlink ? `<g class="av-eyes" style="transform-origin:50px ${eyeY}px;animation-delay:${-(uid * 1.7 % 6).toFixed(1)}s">${eyes}</g>` : eyes;
+  const canBlink = look.eyes === 0 || look.eyes === 1 || look.eyes === 5;
+  s += blink ? `<g class="av-look"><g class="av-eyes${canBlink ? ' can-blink' : ''}" ${pivot(50, eyeY)}>${eyes}</g></g>` : eyes;
 
   // beard sits under the mouth and nose
   if (look.extra === 3) s += `<path d="M26 54 C28 66 34 82 50 84 C66 82 72 66 74 54 C68 62 60 60 50 60 C40 60 32 62 26 54Z" fill="#fbfbf8" ${o} stroke-width="1.8"/>`;
   if (k.person) s += `<ellipse cx="50" cy="${eyeY + 6}" rx="2.6" ry="2" fill="${shade(skin, 0.14)}"/>`;
-  s += mouth(mouthY, look.mouth, k.mouthW ?? 6, k.mouthColor || MOUTH);
+  const m = mouth(mouthY, look.mouth, k.mouthW ?? 6, k.mouthColor || MOUTH);
+  s += blink ? `<g class="av-mouth" ${pivot(50, mouthY + 1)}>${m}</g>` : m;
   if (k.nose) s += k.nose();
   if (look.extra === 4) {
     const mc = k.person ? hairC : '#5a3a26';
@@ -446,16 +452,24 @@ export function avatarSvg(ch, { blink = true } = {}) {
   if (look.extra === 1) s += `<g fill="#fff" fill-opacity=".18" stroke="${OUT}" stroke-width="1.9"><circle cx="${50 - dx}" cy="${eyeY}" r="7"/><circle cx="${50 + dx}" cy="${eyeY}" r="7"/></g><path d="M${50 - dx + 7} ${eyeY - 1} Q50 ${eyeY - 4} ${50 + dx - 7} ${eyeY - 1}" fill="none" stroke="${OUT}" stroke-width="1.9"/>`;
 
   if (k.person) s += hairFront(look.hair, hairC);
-  s += hatSvg(hat, k.person ? 22 : top, color);
-  s += `</g>`;
+  const hs = hatSvg(hat, k.person ? 22 : top, color);
+  if (hs) s += blink ? `<g class="av-hat${hat === 'antlers' ? ' av-ears' : ''}" ${pivot(50, (k.person ? 22 : top) + 10)}>${hs}</g>` : hs;
+  s += `</g></g>`;
+  // two mittens, tucked away until someone waves, high-fives or throws a snowball
+  if (blink) s += [1, -1].map(sd => `<g class="av-hand ${sd > 0 ? 'r' : 'l'}" ${pivot(50 + sd * 33, 100)} opacity="0"><g transform="translate(${50 + sd * 34} 84) scale(${sd * 1.35} 1.35)">` +
+    `<path d="M-6 -1 C-12 -2 -12 -9 -7 -9 L-5 -8 Z" fill="#f5ead6" ${o} stroke-width="1.8"/>` +
+    `<rect x="-7" y="-15" width="14" height="19" rx="7" fill="#f5ead6" ${o} stroke-width="1.8"/><path d="M-3 -9 l3 -3 l3 3" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>` +
+    `<rect x="-7.5" y="2" width="15" height="6" rx="3" fill="${color}" ${o} stroke-width="1.6"/></g></g>`).join('');
   return `<svg class="av-svg" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${s}</svg>`;
 }
 
-/** Render a character as a round badge `size` px across. */
+/** Render a character as a round badge `size` px across. It comes alive
+ *  (blinks, waves, plays with its neighbours) unless opts.blink is false. */
 export function avatarEl(ch, size = 64, opts) {
   const el = document.createElement('div');
   el.className = 'avatar';
   el.style.width = el.style.height = size + 'px';
   el.innerHTML = avatarSvg(ch, opts);
+  if (opts?.blink !== false) bringToLife(el);
   return el;
 }

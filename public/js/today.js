@@ -11,6 +11,7 @@ import { h, celebrate } from './fx.js';
 import { sfx } from './audio.js';
 import { avatar, displayName } from './character.js';
 import { bigTree } from './decor.js';
+import { bringToLife } from './life.js';
 import { gameFor } from './games/index.js';
 import { t, gameTitle } from './i18n.js';
 import * as net from './net.js';
@@ -148,7 +149,7 @@ function faceSpots(n) {
  *  they've played today's door, asleep until then. The star lights when everyone has. */
 export function faceTree(list, { allLit = false, gifts = null } = {}) {
   const everyone = allLit || (list.length > 1 && list.every(x => x.played));
-  const box = h('div', { class: 'ft-tree' + (everyone ? ' all' : '') }, bigTree(everyone, { bare: true, gifts }));
+  const box = h('div', { class: 'ft-tree' + (everyone ? ' all' : '') }, bringToLife(bigTree(everyone, { bare: true, gifts }), 'gift'));
   const { spots, size } = faceSpots(list.length);
   list.forEach((x, i) => {
     const [u, v] = spots[i];
@@ -170,7 +171,7 @@ export function giftGrid() {
   const grid = h('div', { class: 'gift-grid' });
   for (let d = 1; d <= store.DAYS; d++) {
     const r = store.dayRecord(d);
-    if (r.done) grid.append(h('div', { class: 'gift-slot got', style: { animationDelay: d * 0.03 + 's' } }, h('span', { class: 'emoji' }, '🎁'), String(r.best)));
+    if (r.done) grid.append(bringToLife(h('div', { class: 'gift-slot got', style: { animationDelay: d * 0.03 + 's' } }, h('span', { class: 'emoji' }, '🎁'), String(r.best)), 'gift'));
     else grid.append(h('div', { class: 'gift-slot' }, String(d)));
   }
   return grid;
