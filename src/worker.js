@@ -7,7 +7,6 @@
 //   POST /api/players/:id/leave        leave the family: delete my profile and progress (PIN needed if set)
 //   POST /api/scores                   submit a finished round
 //   POST /api/hugs                     leave a hug for someone (works when they are offline)
-//   GET  /api/top                      global top players this season
 //   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
 //
 // A door's present (and family goals) only count while it is the newest door:
@@ -292,14 +291,6 @@ async function handleApi(req, env, url) {
     const to = cleanText(body.to, 40) || null;
     await env.DB.prepare('INSERT INTO hugs (family, from_id, to_id, emoji, created) VALUES (?, ?, ?, ?, ?)').bind(p.family, p.id, to, emoji, Date.now()).run();
     return json({ ok: true });
-  }
-
-  // ---- global top
-  if (parts[1] === 'top' && method === 'GET') {
-    const season = Number(url.searchParams.get('season')) || seasonOf(new Date());
-    const top = await env.DB.prepare(`SELECT p.id, p.name, p.face, p.hat, p.color, SUM(s.done) AS presents, SUM(s.best) AS total
-      FROM scores s JOIN players p ON p.id = s.player_id WHERE s.season = ? GROUP BY p.id ORDER BY presents DESC, total DESC LIMIT 20`).bind(season).all();
-    return json({ season, top: top.results });
   }
 
   // ---- live room

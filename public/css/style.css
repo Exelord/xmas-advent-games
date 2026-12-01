@@ -578,7 +578,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .rank-list .avatar { margin: 6px 0; }
 .rank-list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank-list .pts { color: var(--gold); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.rank-list.world li { font-size: 16px; }
 
 /* family tree */
 .fam-tree-wrap { display: flex; flex-direction: column; align-items: center; }

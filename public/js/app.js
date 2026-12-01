@@ -1033,15 +1033,6 @@ function showRanking() {
       h('span', { class: 'pts' }, h('span', { class: 'emoji' }, '🎁'), String(p.t.presents), h('small', {}, ' ⭐' + p.t.points))));
   });
 
-  const world = h('ol', { class: 'rank-list world' });
-  const worldBtn = h('button', { class: 'small-link', onclick: async () => {
-    worldBtn.remove();
-    const top = await net.topPlayers();
-    top.forEach((p, i) => world.append(h('li', { class: p.id === meId ? 'me' : '' },
-      h('span', { class: 'pos emoji' }, medals[i] || String(i + 1)), avatar(p, 36), h('span', { class: 'nm' }, displayName(p)), h('span', { class: 'pts' }, h('span', { class: 'emoji' }, '🎁'), String(p.presents), h('small', {}, ' ⭐' + p.total)))));
-    if (!top.length) world.append(h('li', {}, h('span', { class: 'emoji' }, '🌍'), '—'));
-  } }, '🌍 ' + t('wholeWorld'));
-
   const close = () => overlay.remove();
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'card' },
@@ -1049,7 +1040,6 @@ function showRanking() {
       list,
       h('div', { style: { marginTop: '14px' } }, avatar(store.player(), 44)),
       giftGrid(),
-      worldBtn, world,
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍')),
     ));
   document.body.append(overlay);
