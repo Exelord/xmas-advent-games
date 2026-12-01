@@ -334,11 +334,11 @@ export default {
 // rewritten in that language.
 
 const PREVIEW = {
-  en: { title: '24 Doors to Christmas', text: "Let's play together this Advent, even from far away. 24 quick family games, a new door every evening at 18:00." },
-  pl: { title: '24 drzwiczki do Świąt', text: 'Zagrajmy razem w tym Adwencie, nawet z daleka. 24 szybkie rodzinne gry, nowe drzwiczki co wieczór o 18:00.' },
-  ro: { title: '24 de ușițe până la Crăciun', text: 'Hai să ne jucăm împreună în acest Advent, chiar și de departe. 24 de jocuri scurte pentru familie, o ușiță nouă în fiecare seară la 18:00.' },
-  sv: { title: '24 luckor till jul', text: 'Vi spelar tillsammans i advent, även på långt avstånd. 24 snabba familjespel, en ny lucka varje kväll kl. 18.00.' },
-  es: { title: '24 puertitas hasta Navidad', text: 'Juguemos juntos este Adviento, aunque estemos lejos. 24 juegos rápidos en familia, una puertita nueva cada tarde a las 18:00.' },
+  en: { title: '24 Days to Christmas', text: "Let's play together this Advent, even from far away. 24 quick family games, a new door every evening at 18:00." },
+  pl: { title: '24 dni do Świąt', text: 'Zagrajmy razem w tym Adwencie, nawet z daleka. 24 szybkie rodzinne gry, nowe drzwiczki co wieczór o 18:00.' },
+  ro: { title: '24 de zile până la Crăciun', text: 'Hai să ne jucăm împreună în acest Advent, chiar și de departe. 24 de jocuri scurte pentru familie, o ușiță nouă în fiecare seară la 18:00.' },
+  sv: { title: '24 dagar till jul', text: 'Vi spelar tillsammans i advent, även på långt avstånd. 24 snabba familjespel, en ny lucka varje kväll kl. 18.00.' },
+  es: { title: '24 días para Navidad', text: 'Juguemos juntos este Adviento, aunque estemos lejos. 24 juegos rápidos en familia, una puertita nueva cada tarde a las 18:00.' },
 };
 
 function previewLang(req, url) {
