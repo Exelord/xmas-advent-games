@@ -806,7 +806,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* a calm walk: lots of snow between the stops, and each chapter hangs a little
    below its door so the trail reads as a winding path, not a list of rows */
-.stop { position: relative; display: grid; grid-template-columns: minmax(96px, 120px) minmax(0, 300px); justify-content: space-between; column-gap: 18px; align-items: start; margin-bottom: clamp(150px, 40vw, 210px); z-index: 1; }
+.stop { position: relative; display: grid; grid-template-columns: minmax(96px, 120px) minmax(0, 300px); justify-content: space-between; column-gap: 18px; align-items: start; margin-bottom: clamp(200px, 55vw, 250px); z-index: 1; }
 .stop.right { grid-template-columns: minmax(0, 300px) minmax(96px, 120px); }
 /* the story comes first on the way down, then its door: the door stands
    at the foot of its chapter, a little lower than the page ends */

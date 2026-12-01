@@ -221,7 +221,7 @@ function placePawns(trail, box, road) {
     const from = sq === 0 ? trail.querySelector('.story.intro') : trail.querySelector(`.stop[data-day="${sq}"]`);
     if (!from) continue;
     // past the door and its story, out in the open snow on the way to the next one
-    const startY = rel(from.getBoundingClientRect()).b + 44;
+    const startY = rel(from.getBoundingClientRect()).b + 84;
     let i = samples.findIndex(s => s[2] >= startY);
     let l = i < 0 ? total : samples[i][0];
     const rows = [];
