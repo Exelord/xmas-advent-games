@@ -9,7 +9,7 @@ import { getCrowd, createCrowd } from './social.js';
 import { createFamily } from './family.js';
 import * as net from './net.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
-import { t, gameTitle, langPicker, onLangChange, lang, SPEECH } from './i18n.js';
+import { t, gameTitle, langPicker, onLangChange } from './i18n.js';
 import * as story from './story.js';
 import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
@@ -375,7 +375,6 @@ function trailParty(day) {
 /** One chapter: the friends and a picture, very short lines, and a button that reads it aloud. */
 function storyCard(part, scene, extra = '', day = 0) {
   const lines = story.lines(part);
-  const read = h('button', { class: 'read-aloud', 'aria-label': t('readAloud'), onclick: e => { e.stopPropagation(); readAloud(lines.join(' ')); } }, icon('speak'));
   // the friends are drawn; the day's picture sits in a little round frame
   const pic = (s, i) => {
     const art = storyArt(s);
@@ -390,23 +389,8 @@ function storyCard(part, scene, extra = '', day = 0) {
     // every chapter gets a little storybook picture (the row of friends is the fallback)
     vignette(day) || h('div', { class: 'scene' }, ...scene.map(pic)),
     // a little rhyme: one line of the verse per line
-    h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))),
-    'speechSynthesis' in window ? read : null);
+    h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))));
   return card;
-}
-
-function readAloud(text) {
-  try {
-    const s = window.speechSynthesis;
-    s.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = SPEECH[lang()] || 'en-GB';
-    u.rate = 0.9;
-    u.pitch = 1.1;
-    const v = s.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith(lang()));
-    if (v) u.voice = v;
-    s.speak(u);
-  } catch { /* no voice here */ }
 }
 
 let trailRO = null;
