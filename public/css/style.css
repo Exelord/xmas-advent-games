@@ -589,7 +589,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ft-face { position: absolute; transform: translate(-50%, -50%); animation: pop .45s cubic-bezier(.2,1.6,.4,1) backwards; }
 .ft-face .avatar { position: relative; border-radius: 50%; background: #dfe4ee; box-shadow: 0 0 0 3px #aeb8cc, 0 3px 6px rgba(0,0,0,.3); }
 .ft-face:not(.on) .avatar > * { opacity: .55; filter: grayscale(.85); }
-.ft-face.on .avatar { background: #fff8e6; box-shadow: 0 0 0 3px var(--c), 0 0 0 6px #ffe28a, 0 0 22px 8px rgba(255, 210, 100, .8); }
+/* lit faces glow like candle-lit ornaments: a brass rim and a soft amber light, the same warm tone as the lamps on the trail */
+.ft-face.on .avatar { background: #fff8e6; box-shadow: 0 0 0 2.5px #d9a632, 0 0 0 4px rgba(255, 236, 190, .8), 0 0 14px 5px rgba(255, 176, 72, .5); }
 /* the little gold hook each face hangs from */
 .ft-string { position: absolute; left: 50%; top: -9px; width: 6px; height: 8px; margin-left: -3px; border: 2px solid #d9a632; border-bottom: 0; border-radius: 4px 4px 0 0; }
 .ft-zz { position: absolute; right: -10px; top: -12px; font-size: 16px; line-height: 1; }
@@ -911,7 +912,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* centred without transform, so the pulse (a scale) keeps it on the treetop instead of jumping sideways */
 .tt-tree.all .tt-star { opacity: 1; text-shadow: 0 0 14px #ffd84d; animation: pulse 1.2s infinite; }
 .tt-bulb { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; opacity: .4; transition: opacity .5s; }
-.tt-bulb.on { opacity: 1; box-shadow: 0 0 0 3px var(--c), 0 0 16px 4px var(--c); }
+.tt-bulb.on { opacity: 1; box-shadow: 0 0 0 2px #d9a632, 0 0 10px 3px rgba(255, 176, 72, .5); }
 @keyframes twinkle-on { 50% { box-shadow: 0 0 0 3px var(--c), 0 0 24px 8px var(--c); } }
 .tt-gift { position: absolute; right: -8px; bottom: -6px; font-size: 14px; }
 .tt-info { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
