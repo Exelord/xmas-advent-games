@@ -313,7 +313,9 @@ function storyCard(part, scene, extra = '', day = 0) {
     p.style.animationDelay = (i * 0.35) + 's';
     return p;
   };
-  const card = h('div', { class: 'story ' + extra },
+  // each day's page has its own Christmas colour: red, blue, green, gold, red...
+  const tint = day > 0 ? ' tint-' + ['red', 'blue', 'green', 'gold'][(day - 1) % 4] : '';
+  const card = h('div', { class: 'story ' + extra + tint },
     // every chapter gets a little storybook picture (the row of friends is the fallback)
     vignette(day) || h('div', { class: 'scene' }, ...scene.map(pic)),
     // a little rhyme: one line of the verse per line
