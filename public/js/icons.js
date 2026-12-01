@@ -91,10 +91,8 @@ const envelope = (seal) => `<rect x="8" y="22" width="84" height="60" rx="8" ${s
 
 // a pointing hand: a mitten with one finger out (dir: 1 up, -1 down)
 const pointer = (dir = 1) => `<g transform="${dir < 0 ? 'rotate(180 50 50)' : ''}">`
-  + `<rect x="40" y="6" width="18" height="50" rx="9" ${st(SKIN)}/>`
-  + `<path d="M28 46 Q28 40 36 40 H70 Q80 40 80 50 V70 Q80 88 62 88 H44 Q28 88 28 72 Z" ${st(SKIN)}/>`
-  + `<path d="M28 58 Q18 50 14 56 Q12 62 28 72" ${st(SKIN)}/><path d="M58 46 V58 M69 46 V58" ${line(2.6)}/>`
-  + cuff(32, 86, 46, '#3cb371') + '</g>';
+  + `<ellipse cx="50" cy="16" rx="22" ry="8" fill="none" stroke="#fff6c8" stroke-width="4" opacity=".9"/>`
+  + chunky('M50 90 V44', '#ffc93c', 16) + `<path d="M22 50 L50 14 L78 50 Z" ${st('#ffc93c')}/>` + shine(44, 40, 4) + '</g>'
 
 const D = {
   // --- buttons
@@ -105,9 +103,6 @@ const D = {
   back: () => chunky('M80 82 V54 Q80 34 58 34 H24', '#ffc93c', 12) + `<path d="M36 12 L10 34 L36 56 Z" ${st('#ffc93c')}/>`,
   again: () => `<path d="M80 46 A30 30 0 1 1 64 22" ${line(12 + SW * 2)}/><path d="M80 46 A30 30 0 1 1 64 22" ${line(12, '#5aa6ff')}/>`
     + `<path d="M54 4 L84 18 L58 40 Z" ${st('#5aa6ff')}/>`,
-  thumbsUp: () => `<path d="M40 44 L50 14 Q54 6 62 10 Q68 14 64 28 L60 40 H82 Q92 40 90 52 L84 80 Q82 88 72 88 H40 Z" ${st(SKIN)}/>`
-    + `<path d="M66 52 H86 M64 64 H84 M62 76 H80" ${line(2.6)}/>`
-    + `<rect x="12" y="40" width="28" height="52" rx="6" ${st('#5aa6ff')}/><circle cx="26" cy="80" r="3.4" fill="#fff"/>`,
   pencil: () => `<g transform="rotate(45 50 50)"><rect x="38" y="4" width="24" height="64" rx="3" ${st('#ffc93c')}/><rect x="38" y="4" width="24" height="12" rx="3" ${st('#ff8fb1')}/>`
     + `<path d="M38 68 L50 94 L62 68 Z" ${st('#f6d9b0')}/><path d="M46 86 L50 94 L54 86 Z" fill="${INK}"/><path d="M50 18 V66" ${line(2.4)} opacity=".5"/></g>`,
   link: () => `<g transform="rotate(-40 50 50)"><rect x="8" y="34" width="46" height="32" rx="16" ${line(9 + SW * 2)}/><rect x="8" y="34" width="46" height="32" rx="16" ${line(9, '#5aa6ff')}/>`
@@ -151,9 +146,9 @@ const D = {
     + face(26, 46, .5, { blush: true }) + face(74, 46, .5) + face(50, 68, .42),
   wave: () => `<path d="M30 92 V60 L18 42 Q14 34 22 32 Q28 30 32 38 L36 46 V16 Q36 8 43 8 Q50 8 50 16 V40 V10 Q50 2 57 2 Q64 2 64 10 V40 V16 Q64 8 71 8 Q78 8 78 16 V44 V26 Q78 20 84 20 Q90 20 90 28 V62 Q90 92 64 92 Z" ${st(SKIN)}/>`
     + `<path d="M4 20 q-2 10 4 16 M96 6 q4 8 0 16" ${line(3, '#ffc93c')}/>`,
-  clap: () => `<g transform="rotate(-18 40 56)"><rect x="18" y="20" width="40" height="66" rx="18" ${st(SKIN)}/><path d="M28 30 V52 M38 26 V52 M48 30 V52" ${line(2.4)} opacity=".6"/></g>`
-    + `<g transform="rotate(18 60 56)"><rect x="42" y="20" width="40" height="66" rx="18" ${st('#f0c09a')}/><path d="M52 30 V52 M62 26 V52 M72 30 V52" ${line(2.4)} opacity=".6"/></g>`
-    + `<path d="M50 4 V14 M30 8 L36 16 M70 8 L64 16" ${line(4, '#ffc93c')}/>`,
+  clap: () => `<g transform="translate(4 14) scale(.78) rotate(-16 50 50)">${D.wave().replace(/<path d="M4 20[^>]*>/, '')}</g>`
+    + `<g transform="translate(96 14) scale(-.78 .78) rotate(-16 50 50)">${D.wave().replace(/<path d="M4 20[^>]*>/, '')}</g>`
+    + `<path d="M50 2 V12 M36 6 L41 14 M64 6 L59 14" ${line(4, '#ffc93c')}/>`,
   hug: () => heart(50, 48, 1.15, '#ff5d73') + shine(32, 34, 6) + face(50, 50, .9)
     + `<path d="M8 50 Q20 74 40 70" ${line(9 + SW * 2)}/><path d="M8 50 Q20 74 40 70" ${line(9, SKIN)}/>`
     + `<path d="M92 50 Q80 74 60 70" ${line(9 + SW * 2)}/><path d="M92 50 Q80 74 60 70" ${line(9, SKIN)}/>`,
@@ -205,7 +200,7 @@ export const UI_DRAWINGS = D;
 
 export const UI_EMOJI = {
   '✅': 'check', '✔️': 'check', '✖️': 'cross', '❌': 'cross', '➕': 'plus', '▶️': 'play', '▶': 'play', '↩️': 'back', '↩': 'back',
-  '🔁': 'again', '🔄': 'again', '👍': 'thumbsUp', '✏️': 'pencil', '🔗': 'link', '📤': 'share', '⌫': 'backspace',
+  '🔁': 'again', '🔄': 'again', '👍': 'check', '✏️': 'pencil', '🔗': 'link', '📤': 'share', '⌫': 'backspace',
   '🔒': 'lock', '🔓': 'unlock', '🔐': 'key2', '👁️': 'eye', '👁': 'eye', '🙈': 'eyeShut', '📋': 'clipboard',
   '✉️': 'envelope', '💌': 'loveLetter', '💬': 'chat', '📮': 'mailbox', '⏰': 'clock', '⏱️': 'clock', '⏳': 'hourglass',
   '🥇': 'medalGold', '🥈': 'medalSilver', '🥉': 'medalBronze', '🏅': 'medal',
