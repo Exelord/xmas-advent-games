@@ -561,13 +561,12 @@ export class FamilyRoom extends DurableObject {
       // a player with several tabs: show the most "active" one
       if (!prev || (a.state === 'playing' && prev.state !== 'playing')) seen.set(a.id, a);
     }
-    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null, ready = false, watcher = false }) => ({ id, state, day, score, goal, t, watch, ready, watcher }));
+    return [...seen.values()].map(({ id, state, day, score, goal = 0, t = 0, watch = null, ready = false, watcher = false, push = false }) => ({ id, state, day, score, goal, t, watch, ready, watcher, push }));
   }
 
   /** Game lobbies: everyone waiting for the same door. When two or more are
    *  there and all of them tapped Ready, the round starts LOBBY_COUNT_MS later
-   *  for all of them at once. Someone new arriving (not ready yet) or anyone
-   *  taking back their Ready stops the countdown. Returns { day: ms left }. */
+   *  for all of them at once. Returns { day: ms left }. */
   lobbies(online) {
     const byDay = {};
     // players only: someone in the lobby just to watch never holds up the start
@@ -576,11 +575,22 @@ export class FamilyRoom extends DurableObject {
     const go = {};
     for (const day of Object.keys(this.goAt)) if (!byDay[day]) delete this.goAt[day];
     for (const [day, list] of Object.entries(byDay)) {
-      if (list.length >= 2 && list.every(o => o.ready)) {
-        if (!this.goAt[day]) {
-          this.goAt[day] = now + LOBBY_COUNT_MS;
-          // the round these players start together: if all of them win it, all get a gold present
-          this.groups[day] = { ids: list.map(o => o.id), at: this.goAt[day], won: [] };
+      const ready = list.filter(o => o.ready);
+      // the countdown starts when everyone is ready, or when the ready ones
+      // chose to start without someone who never tapped Ready (push)
+      const starts = ready.length >= 2 && (ready.length === list.length || ready.some(o => o.push));
+      // once it runs, someone arriving (not ready) never stops it: they can tap
+      // Ready to join in time, or they end up watching. It stops only when
+      // fewer than two ready players are left.
+      const keeps = this.goAt[day] && ready.length >= 2;
+      if (starts || keeps) {
+        if (!this.goAt[day]) this.goAt[day] = now + LOBBY_COUNT_MS;
+        // the round these players start together: if all of them win it, all get a gold present
+        const ids = ready.map(o => o.id);
+        const g = this.groups[day];
+        // (who is in it can change until the start; after that players leave the lobby one by one)
+        if (!g || g.at !== this.goAt[day] || (now < this.goAt[day] && g.ids.join() !== ids.join())) {
+          this.groups[day] = { ids, at: this.goAt[day], won: [] };
           this.ctx.storage.put('group:' + day, this.groups[day]).catch(() => {});
         }
         go[day] = Math.max(0, this.goAt[day] - now);
@@ -625,6 +635,7 @@ export class FamilyRoom extends DurableObject {
       a.watch = a.state === 'watching' && msg.watch ? String(msg.watch).slice(0, 40) : null;
       a.ready = a.state === 'lobby' && msg.ready === true;
       a.watcher = a.state === 'lobby' && msg.watcher === true;
+      a.push = a.ready && msg.push === true;
       ws.serializeAttachment(a);
       this.sendPresence();
       return;

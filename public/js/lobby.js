@@ -46,10 +46,23 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
   let seen = new Set();     // who was in the lobby last time (a bell when someone new arrives)
   let players = new Set();  // who played in this lobby last time (a watcher follows the first to start)
   const waved = new Set();
+  let push = false;         // ready and tired of waiting: start with those who are ready
+  let readyAt = 0;          // when I tapped Ready (the "start without them" button comes after a while)
+  let pushTimer = null;
   let myGo = null;          // the start time I last heard; kept if the room forgets it in the very last moment
   let seatSig = '', awaySig = '', watchSig = '', btnSig = '';
 
-  const status = () => net.setStatus('lobby', day, 0, { ready, watcher });
+  const PUSH_AFTER = 15000;
+  function setReady(on) {
+    ready = on;
+    if (!on) { push = false; myGo = null; } // said "not yet": don't keep counting to the old time
+    readyAt = on ? Date.now() : 0;
+    clearTimeout(pushTimer);
+    if (on) pushTimer = setTimeout(render, PUSH_AFTER + 100);
+    status();
+    render();
+  }
+  const status = () => net.setStatus('lobby', day, 0, { ready, watcher, push });
   status();
 
   const pic = artFor(game.icon);
@@ -111,12 +124,15 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     // drops it, so in the last second and a half keep counting to the time we know
     let goAt = net.lobbyGo(day);
     if (goAt) myGo = goAt;
-    else if (myGo && (ready || watcher) && Date.now() > myGo - 1500) goAt = myGo;
+    else if (myGo && Date.now() > myGo - 1500) goAt = myGo;
     else myGo = null;
     const left = goAt ? Math.max(0, Math.ceil((goAt - Date.now()) / 1000)) : null;
     if (left === 0 && ready && !watcher) { start(true); return; }
+    // came in late (or never tapped Ready) and the round starts without me: I watch it
+    if (left === 0 && !ready && !watcher) { watcher = true; status(); }
     // left alone (everyone else went home): Ready again once someone comes
-    if (alone && ready && left == null) { ready = false; status(); }
+    if (alone && ready && left == null) { ready = false; push = false; status(); }
+    if (!alone && !others.some(x => !x.o.ready) && push) { push = false; status(); }
 
     // the seats: the players, me first (unless I only watch); two empty chairs while alone
     const sig = [ready, watcher, ...others.map(({ o }) => o.id + o.ready)].join();
@@ -146,13 +162,20 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     // the big countdown when everyone is ready, over the blurred lobby
     screen.classList.toggle('counting', left != null);
     if (left != null) {
-      if (left !== lastN) {
-        lastN = left;
-        sfx.count();
+      const cSig = left + ':' + ready + ':' + watcher;
+      if (cSig !== lastN) {
+        if (!String(lastN).startsWith(left + ':')) sfx.count();
+        lastN = cSig;
+        // late in the room (the others are already counting): hop in, or just watch
+        const late = !ready && !watcher;
         count.replaceChildren(...[
           h('span', { class: 'count-num' }, String(left)),
-          h('p', { class: 'count-line' }, watcher ? t('lobbyWatchSoon') : t('lobbyStarting')),
-          ready && !watcher ? btn('red', '✖️', t('lobbyNotYet'), () => { sfx.tap(); ready = false; status(); render(); }) : null].filter(Boolean));
+          h('p', { class: 'count-line' }, watcher ? t('lobbyWatchSoon') : late ? t('lobbyHopIn') : t('lobbyStarting')),
+          ready && !watcher ? btn('red', '✖️', t('lobbyNotYet'), () => { sfx.tap(); setReady(false); }) : null,
+          late ? h('div', { class: 'btn-row' },
+            btn('pulse', '👍', t('lobbyReadyBtn'), () => { sfx.chime(); setReady(true); }),
+            btn('blue small', '👀', t('lobbyJustWatch'), () => { sfx.tap(); watcher = true; setReady(false); })) : null,
+        ].filter(Boolean));
       }
     } else if (lastN != null) {
       count.replaceChildren();
@@ -180,16 +203,19 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     ] : []));
 
     // the buttons (rebuilt only when what they say changes)
-    const bSig = [alone, waiting, ready, watcher].join();
-    if (bSig !== btnSig) { btnSig = bSig; drawButtons(alone); }
+    // I'm ready, someone else isn't, and it's been a while: offer to start without them
+    const slow = others.filter(x => !x.o.ready).length;
+    const canPush1 = ready && !watcher && !push && slow > 0 && others.length > slow && Date.now() - readyAt >= PUSH_AFTER;
+    const bSig = [alone, waiting, ready, watcher, canPush1].join();
+    if (bSig !== btnSig) { btnSig = bSig; drawButtons(alone, canPush1); }
 
     // tick once a second while the countdown runs
     if (left != null && !tick) tick = setInterval(render, 250);
     if (left == null && tick) { clearInterval(tick); tick = null; }
   }
 
-  function drawButtons(alone) {
-    const watchBtn = () => btn('blue small', '👀', t('lobbyJustWatch'), () => { sfx.tap(); watcher = true; ready = false; status(); render(); });
+  function drawButtons(alone, canPush) {
+    const watchBtn = () => btn('blue small', '👀', t('lobbyJustWatch'), () => { sfx.tap(); watcher = true; setReady(false); });
     if (watcher) {
       // changed my mind: play after all
       buttons.replaceChildren(btn('pulse', '▶️', t('lobbyPlayToo'), () => { sfx.tap(); watcher = false; status(); render(); }));
@@ -199,12 +225,14 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
         waiting ? null : btn('blue', '⏳', t('lobbyWait'), () => { sfx.tap(); waiting = true; render(); }),
       ].filter(Boolean));
     } else {
-      buttons.replaceChildren(
+      buttons.replaceChildren(...[
         ready
-          ? btn('ready-on', '✅', t('lobbyReady'), () => { sfx.tap(); ready = false; status(); render(); })
-          : btn('pulse', '👍', t('lobbyReadyBtn'), () => { sfx.chime(); ready = true; status(); render(); }),
-        watchBtn(),
-      );
+          ? btn('ready-on', '✅', t('lobbyReady'), () => { sfx.tap(); setReady(false); })
+          : btn('pulse', '👍', t('lobbyReadyBtn'), () => { sfx.chime(); setReady(true); }),
+        // the others who are ready can start; whoever isn't ready yet can still hop in or watch
+        canPush ? btn('pulse', '▶️', t('lobbyStartWithout'), () => { sfx.chime(); push = true; status(); render(); }) : null,
+        canPush ? null : watchBtn(),
+      ].filter(Boolean));
     }
   }
 
@@ -221,6 +249,7 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     if (closed) return;
     closed = true;
     clearInterval(tick);
+    clearTimeout(pushTimer);
     offs.forEach(f => f());
   }
   return { close };
