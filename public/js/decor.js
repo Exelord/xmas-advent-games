@@ -247,8 +247,10 @@ export function trailFriend(n, lit) {
 }
 
 /** The big tree at the end of the trail. Lit once Christmas Eve opens.
- *  bare: no baubles or fairy lights (the family tree hangs faces there instead). */
-export function bigTree(lit, { bare = false } = {}) {
+ *  bare: no baubles or fairy lights (the family tree hangs faces there instead).
+ *  gifts: how many presents to pile under it (the family's presents won);
+ *  left out, the usual three. */
+export function bigTree(lit, { bare = false, gifts = null } = {}) {
   const bauble = ['#c8423c', '#f2c14e', '#4a7fd4', '#e7709a', '#f2f2f2', '#c8423c', '#f2c14e', '#4a7fd4'];
   let s = `<defs><radialGradient id="dc-treeglow"><stop offset="0" stop-color="#ffd27a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>`;
   if (lit) s += `<ellipse cx="110" cy="150" rx="110" ry="140" fill="url(#dc-treeglow)"/>`;
@@ -288,8 +290,74 @@ export function bigTree(lit, { bare = false } = {}) {
   const gift = (x, w, h, c, rib) => `<rect x="${x}" y="${258 - h}" width="${w}" height="${h}" rx="2" fill="${c}"/>`
     + `<rect x="${x + w / 2 - 2.5}" y="${258 - h}" width="5" height="${h}" fill="${rib}"/><rect x="${x}" y="${258 - h * .62}" width="${w}" height="4" fill="${rib}"/>`
     + `<path d="M${x + w / 2} ${258 - h} q-8 -9 -11 -1 q4 4 11 1 q8 -9 11 -1 q-4 4 -11 1" fill="${rib}"/>`;
-  s += gift(44, 34, 24, '#c8423c', '#f2c14e') + gift(140, 30, 30, '#3f6fc0', '#eef3fb') + gift(170, 22, 18, '#2e8a5f', '#c8423c');
+  if (gifts == null) s += gift(44, 34, 24, '#c8423c', '#f2c14e') + gift(140, 30, 30, '#3f6fc0', '#eef3fb') + gift(170, 22, 18, '#2e8a5f', '#c8423c');
+  else s += giftPile(gifts);
   return svg('0 0 220 272', s, 'big-tree-art' + (lit ? ' lit' : '') + (bare ? ' bare' : ''));
+}
+
+// ---------------------------------------------------------------- presents under the tree
+
+const WRAPS = ['#c8423c', '#3f6fc0', '#2e8a5f', '#e7709a', '#f2c14e', '#8a5ad4', '#e98a3a', '#eef3fb', '#1f7a7a'];
+const RIBBONS = ['#f2c14e', '#eef3fb', '#c8423c', '#2e8a5f', '#e7709a'];
+
+/** One present standing on y = base, centred on x: the kind picks the shape
+ *  (box, tall box, flat box, round hat box, striped, dotted, star-topped). */
+function present(i, x, base, w) {
+  // steps that share no factor with the list length walk through every colour
+  const c = WRAPS[(i * 5 + 2) % WRAPS.length];
+  let rib = RIBBONS[(i * 3) % RIBBONS.length];
+  if (rib === c) rib = c === '#eef3fb' ? '#c8423c' : '#eef3fb';
+  const kind = i % 7;
+  let pw = w, ph = w * .82;
+  if (kind === 1) { pw = w * .74; ph = w * 1.12; }
+  if (kind === 2) { pw = w * 1.12; ph = w * .55; }
+  const l = x - pw / 2, t = base - ph, rb = Math.max(1.6, w * .15);
+  const bow = (bx, by, k = 1) => `<path d="M${bx} ${by} q${-w * .3 * k} ${-w * .3 * k} ${-w * .36 * k} ${-w * .04 * k} q${w * .12 * k} ${w * .14 * k} ${w * .36 * k} ${w * .04 * k} q${w * .3 * k} ${-w * .3 * k} ${w * .36 * k} ${-w * .04 * k} q${-w * .12 * k} ${w * .14 * k} ${-w * .36 * k} ${w * .04 * k}Z" fill="${rib}"/><circle cx="${bx}" cy="${by}" r="${rb * .55}" fill="${rib}"/>`;
+  let g = '';
+  if (kind === 3) {
+    // a round hat box with a lid
+    const ry = pw * .16;
+    g += `<path d="M${l} ${t + ry} V${base - ry} A${pw / 2} ${ry} 0 0 0 ${l + pw} ${base - ry} V${t + ry}Z" fill="${c}"/>`
+      + `<rect x="${l}" y="${base - ph * .55}" width="${pw}" height="${rb}" fill="${rib}" opacity=".9"/>`
+      + `<ellipse cx="${x}" cy="${t + ry}" rx="${pw / 2 + 1}" ry="${ry}" fill="${c}"/><ellipse cx="${x}" cy="${t + ry}" rx="${pw / 2 + 1}" ry="${ry}" fill="#fff" opacity=".22"/>`
+      + bow(x, t + ry * .6);
+    return g;
+  }
+  g += `<rect x="${l}" y="${t}" width="${pw}" height="${ph}" rx="${Math.min(2.5, w * .08)}" fill="${c}"/>`;
+  if (kind === 4) for (let sx = l + pw * .12; sx < l + pw; sx += pw * .26) g += `<rect x="${sx}" y="${t}" width="${pw * .1}" height="${ph}" fill="#fff" opacity=".28"/>`;
+  if (kind === 5) for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) g += `<circle cx="${l + pw * (.2 + q * .3)}" cy="${t + ph * (.22 + r * .3)}" r="${w * .05}" fill="#fff" opacity=".45"/>`;
+  // a lid line on top, then the ribbons
+  g += `<rect x="${l - .8}" y="${t}" width="${pw + 1.6}" height="${Math.max(2, ph * .16)}" fill="#000" opacity=".12"/>`;
+  if (kind !== 2) g += `<rect x="${x - rb / 2}" y="${t}" width="${rb}" height="${ph}" fill="${rib}"/>`;
+  if (kind !== 1) g += `<rect x="${l}" y="${t + ph * .45}" width="${pw}" height="${rb}" fill="${rib}"/>`;
+  if (kind === 6) {
+    // a little gold star instead of a bow
+    const r = w * .22, cy = t - r * .6;
+    let d = '';
+    for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; d += (k ? 'L' : 'M') + (x + Math.cos(a) * rr).toFixed(1) + ' ' + (cy + Math.sin(a) * rr).toFixed(1); }
+    g += `<path d="${d}Z" fill="#f2c14e" stroke="#d99a1c" stroke-width=".8"/>`;
+  } else g += bow(x, t);
+  return g;
+}
+
+/** A pile of n presents under the tree: up to four rows from the floor up,
+ *  each a bit shorter; presents get smaller as the pile grows. About 38 at most show. */
+function giftPile(n) {
+  if (n <= 0) return '';
+  const rowsFor = w => { const c = Math.max(1, Math.floor(200 / (w * 1.1))); return [c, c - 1, c - 2, c - 3].map(x => Math.max(1, x)); };
+  let w = 30;
+  while (w > 16 && rowsFor(w).reduce((a, b) => a + b, 0) < n) w--;
+  const cap = rowsFor(w), rows = [];
+  for (let left = n, r = 0; left > 0 && r < 4; r++) { rows.push(Math.min(cap[r], left)); left -= rows[r]; }
+  let i = 0;
+  const layers = rows.map((c, r) => {
+    const base = 258 - r * w * .6, gap = w * 1.1;
+    let g = '';
+    for (let j = 0; j < c; j++) g += present(i++, 110 + (j - (c - 1) / 2) * gap + (r % 2 ? w * .2 : 0), base, w * (1 - r * .06));
+    return g;
+  });
+  // upper rows first, so the front row covers where they rest
+  return layers.reverse().join('');
 }
 
 // ---------------------------------------------------------------- little icons
