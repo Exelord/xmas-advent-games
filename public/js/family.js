@@ -139,19 +139,27 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     // ---- used by the engine, the app and the game lab, not by games
     _cheer(memberId, emoji) {
       const m = family.members.find(x => x.id === memberId);
-      if (m) cheerFns.forEach(fn => fn(m, emoji));
+      // a cheer drops a bonus into the game at most once every 4 s, however many
+      // cheer (their faces still jump in the crowd for every cheer)
+      const now = Date.now();
+      if (!m || now - lastDrop < 4000) return;
+      lastDrop = now;
+      cheerFns.forEach(fn => fn(m, emoji));
     },
-    /** a relative tapped at nx, ny (0..1 of their stage) */
-    _remoteTap(memberId, nx, ny) {
+    /** a relative tapped at nx, ny (0..1 of their stage); hit: it caught something.
+     *  While I play, only their catches show (calm, even with many playing); a
+     *  watcher replays every tap elsewhere (watch.js). */
+    _remoteTap(memberId, nx, ny, hit = true) {
       if (!api) return;
       const m = family.members.find(x => x.id === memberId);
       if (!m) return;
+      if (!watching && !hit) return;
       const x = nx * api.W, y = ny * api.H;
       poke(m, x, y);
       if (!watching) tapFns.forEach(fn => fn(m, x, y));
     },
     /** the engine saw one of my taps */
-    _localTap(nx, ny) { if (useNet) net.sendTap(day, nx, ny); },
+    _localTap(nx, ny, hit = true) { if (useNet) net.sendTap(day, nx, ny, hit); },
     /** the engine counted one of my goal steps */
     _localStep() {
       // replaying an older door is just for fun: it doesn't fill the family jar
@@ -242,8 +250,12 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
   }
 
   /** A relative's face pops up where they tapped. */
+  let lastDrop = 0;  // when a cheer last dropped a bonus into the game
+  let pokes = 0;   // relatives' faces on screen now: at most 3, so many players never fill the game
   function poke(m, x, y) {
-    if (!api) return;
+    if (!api || pokes >= 3) return;
+    pokes++;
+    setTimeout(() => pokes--, 900);
     const s = 40;
     const el = h('div', { class: 'ghost-poke', style: { left: x - s / 2 + 'px', top: y - s / 2 + 'px' } }, avatar(m, s));
     api.stage.append(el);
@@ -317,7 +329,7 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     }));
     offs.push(net.on('live', msg => {
       if (msg.day !== day || msg.k !== 'tap') return;
-      family._remoteTap(msg.from, msg.x, msg.y);
+      family._remoteTap(msg.from, msg.x, msg.y, msg.hit !== 0);
     }));
     offs.push(net.on('jars', () => paintJar()));
     for (const m of family.members) lastGoal.set(m.id, m.playingNow ? m.goal : 0);

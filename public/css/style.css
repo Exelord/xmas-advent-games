@@ -736,7 +736,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lane-face { position: relative; width: 46px; height: 46px; display: grid; place-items: center; animation: pop .4s cubic-bezier(.2,1.6,.4,1); }
 .lane-ring { position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px); mask: radial-gradient(circle, transparent 19px, #000 20px); }
 .lane-tag { position: absolute; right: -8px; bottom: -6px; font-size: 18px; }
-.ghost-poke { position: absolute; z-index: 40; pointer-events: none; opacity: .9; animation: poke .9s ease-out forwards; }
+.ghost-poke { position: absolute; z-index: 40; pointer-events: none; opacity: .7; animation: poke .9s ease-out forwards; }
 @keyframes poke { 0% { transform: scale(.3); opacity: 0; } 20% { transform: scale(1.15); opacity: .95; } 60% { transform: scale(1); opacity: .85; } 100% { transform: translateY(-24px) scale(.8); opacity: 0; } }
 .turn-banner { position: absolute; left: 50%; top: 10px; z-index: 35; display: flex; align-items: center; gap: 4px; padding: 6px 14px 6px 6px; border-radius: 40px; background: rgba(20, 30, 70, .55); border: 1px solid rgba(255, 216, 77, .6); box-shadow: 0 0 24px rgba(255, 216, 77, .35); pointer-events: none; font-size: 30px; animation: turnin 2.2s ease-in-out forwards; }
 @keyframes turnin { 0% { transform: translate(-50%, -90px); } 18%, 78% { transform: translate(-50%, 0); } 100% { transform: translate(-50%, -90px); } }

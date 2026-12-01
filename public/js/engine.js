@@ -232,13 +232,13 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     const r = stage.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
-    if (W && H) family?._localTap?.(Math.round(x / W * 1000) / 1000, Math.round(y / H * 1000) / 1000);
-    tapAt(x, y);
+    const hit = tapAt(x, y);
+    if (W && H) family?._localTap?.(Math.round(x / W * 1000) / 1000, Math.round(y / H * 1000) / 1000, hit);
   }
 
   function tapAt(x, y) {
-    if (!running || paused) return;
-    for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return; }
+    if (!running || paused) return false;
+    for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return true; }
     let best = null, bestScore = Infinity;
     for (const s of sprites) {
       if (!s.tap || !s.alive) continue;
@@ -253,10 +253,11 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       hideHand();
       best.boing();
       best.tap(best, x, y);
-    } else {
-      if (missHandlers.length) missHandlers.forEach(fn => fn(x, y));
-      else { ripple(stage, x, y); sfx.tap(); }
+      return true;
     }
+    if (missHandlers.length) missHandlers.forEach(fn => fn(x, y));
+    else { ripple(stage, x, y); sfx.tap(); }
+    return false;
   }
   stage.addEventListener('pointerdown', pointerDown);
   const onResize = () => measure();

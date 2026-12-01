@@ -627,7 +627,7 @@ export class FamilyRoom extends DurableObject {
       this.lastLive.set(a.id, now);
       const day = Number.isInteger(msg.day) ? msg.day : a.day;
       const x = Math.max(0, Math.min(1, Number(msg.x) || 0)), y = Math.max(0, Math.min(1, Number(msg.y) || 0));
-      this.broadcast(JSON.stringify({ type: 'live', from: a.id, day, k: 'tap', x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 }), ws);
+      this.broadcast(JSON.stringify({ type: 'live', from: a.id, day, k: 'tap', x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000, hit: msg.hit === 0 ? 0 : 1 }), ws);
       return;
     }
     if (msg.type === 'jar') {

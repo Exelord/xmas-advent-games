@@ -338,11 +338,11 @@ function sendStatus() {
 
 /** Mirror one of my taps (x, y as 0..1 of the stage) to relatives watching or
  *  playing the same door. Nobody there to see it: nothing is sent. */
-export function sendTap(day, x, y) {
+export function sendTap(day, x, y, hit = true) {
   if (myStatus.state !== 'playing') return;
   const me = store.player()?.id;
   const someone = online.some(o => o.id !== me && ((o.state === 'playing' && o.day === day) || (o.state === 'watching' && o.watch === me)));
-  if (someone) send({ type: 'live', day, k: 'tap', x, y });
+  if (someone) send({ type: 'live', day, k: 'tap', x, y, hit: hit ? 1 : 0 });
 }
 
 /** Put one of my goal steps into the family jar for `day`. Steps go out in
