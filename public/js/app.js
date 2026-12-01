@@ -566,6 +566,10 @@ function familyStrip() {
     b.append(h('span', { class: 'fam-name' }, displayName(m)));
     strip.append(b);
   }
+  // hugs I got are kept in a small mailbox: open it whenever you like
+  const unread = unreadHugs().length;
+  if (unread) strip.append(h('button', { class: 'fam-mail round-btn', 'aria-label': t('hugInbox'), onclick: () => showHugs() },
+    h('span', { class: 'emoji' }, '📮'), h('b', { class: 'fam-mail-count' }, String(unread))));
   strip.append(h('button', { class: 'fam-invite round-btn', 'aria-label': t('inviteFamily'), onclick: () => inviteCard(net.familyCode()) }, '+'));
   if (!others.length || reactedYet()) return strip;
   // until I have sent my first hug, a small paper sign shows the way
@@ -643,6 +647,33 @@ function toast(m, ...parts) {
   box.append(t);
   setTimeout(() => t.classList.add('out'), 3800);
   setTimeout(() => t.remove(), 4300);
+}
+
+/** A hug from a relative: their small face with the emoji drifts up along the
+ *  side of the screen and fades away by itself. Nothing to tap, never in the way. */
+function floatHug(m, emoji, delay = 0) {
+  let layer = document.querySelector('.hug-floats');
+  if (!layer) { layer = h('div', { class: 'hug-floats', 'aria-hidden': 'true' }); document.body.append(layer); }
+  if (layer.childElementCount >= 5) return;
+  const right = Math.random() < 0.75; // mostly on the right, now and then the left
+  const el = h('div', { class: 'hug-float', style: { [right ? 'right' : 'left']: (6 + Math.random() * 14) + 'px', opacity: '0' } },
+    avatar(m, 40), h('span', { class: 'hug-float-emoji emoji' }, emoji));
+  layer.append(el);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const side = right ? 1 : -1;
+  const rise = Math.min(innerHeight * 0.42, 340);
+  const frames = calm
+    ? [{ opacity: 0 }, { opacity: 0.92, offset: 0.15 }, { opacity: 0.92, offset: 0.8 }, { opacity: 0 }]
+    : [
+      { transform: `translate(${side * 70}px, 0) scale(.6)`, opacity: 0 },
+      { transform: 'translate(0, -20px) scale(1)', opacity: 0.92, offset: 0.12 },
+      { transform: `translate(${-side * 10}px, ${-rise * 0.4}px) rotate(${-side * 6}deg)`, opacity: 0.9, offset: 0.45 },
+      { transform: `translate(${side * 6}px, ${-rise * 0.75}px) rotate(${side * 5}deg)`, opacity: 0.7, offset: 0.75 },
+      { transform: `translate(0, ${-rise}px) scale(.9)`, opacity: 0 },
+    ];
+  const a = el.animate(frames, { duration: 5200, delay, easing: 'ease-out', fill: 'both' });
+  a.onfinish = () => el.remove();
+  a.oncancel = () => el.remove();
 }
 
 // ---------------------------------------------------------------- family onboarding
@@ -1042,7 +1073,7 @@ net.on('family', () => {
   if (topTotal) topTotal.textContent = String(store.presents());
   refreshCalendar();
   checkMyName();
-  showHugs();
+  floatNewHugs();
   checkMyFace();
 });
 
@@ -1092,20 +1123,17 @@ net.on('cheer', msg => {
       crowd.react(from.id, msg.emoji);
       gameFamily?._cheer(from.id, msg.emoji);
       sfx.chime();
-    } else if (msg.emoji === NUDGE && store.todayDoor()) {
-      // a relative rings my bell: come play today's game (tap to start)
-      const day = store.todayDoor();
-      toast(from, h('span', { class: 'emoji big' }, NUDGE), h('span', { class: 'emoji big' }, gameFor(day)?.icon || '🎄'), () => { if (gameFor(day)) playDay(day); });
-      sfx.bell();
     } else {
-      // one tap on the toast sends the same back
-      toast(from, h('span', { class: 'emoji big' }, msg.emoji), h('span', { class: 'toast-back emoji', 'aria-label': t('sendBack') }, '↩️'), () => {
-        sendCheer(from, msg.emoji);
-        sfx.chime();
-        const el = document.querySelector(`.fam-member[data-id="${from.id}"]`);
-        if (el) flyEmoji(msg.emoji, innerWidth / 2, innerHeight - 60, el);
-      });
-      sfx.bonus();
+      // a relative's face floats by with the hug; it waits in the mailbox too
+      floatHug(from, msg.emoji);
+      if (msg.emoji !== NUDGE) {
+        liveHugs.push({ from_id: from.id, emoji: msg.emoji, created: Date.now() });
+        if (view === 'calendar' && !document.querySelector('.overlay')) {
+          const strip = document.querySelector('.trail-head .family-strip-wrap') || document.querySelector('.trail-head .family-strip');
+          if (strip) strip.replaceWith(familyStrip());
+        }
+      }
+      sfx.chime();
     }
   } else if (view === 'calendar') {
     // someone cheered someone else: show it on the family strip
@@ -1129,15 +1157,40 @@ function groupHugs(list) {
   return [...map.values()].sort((a, b) => b.created - a.created);
 }
 
-/** Hugs left while I was away. */
-function showHugs() {
-  const data = net.familyData();
-  if (!data?.hugs?.length || view !== 'calendar' || document.querySelector('.overlay')) return;
-  let seen = 0;
-  try { seen = Number(localStorage.getItem('xmas-advent:hugs-seen')) || 0; } catch { /* ignore */ }
-  const fresh = data.hugs.filter(x => x.created > seen);
+// hugs that came live while the site was open (they are not saved for later)
+const liveHugs = [];
+const HUGS_SEEN = 'xmas-advent:hugs-seen';     // mailbox opened up to here
+const HUGS_FLOATED = 'xmas-advent:hugs-floated'; // already floated by up to here
+function readNum(key) { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } }
+function writeNum(key, n) { try { localStorage.setItem(key, String(n)); } catch { /* ignore */ } }
+
+/** Hugs I have not looked at in the mailbox yet. */
+function unreadHugs() {
+  const seen = readNum(HUGS_SEEN);
+  return [...(net.familyData()?.hugs || []), ...liveHugs].filter(x => x.created > seen);
+}
+
+/** Hugs left while I was away float by once, gently, one after another. */
+function floatNewHugs() {
+  const hugs = net.familyData()?.hugs || [];
+  if (!hugs.length || view !== 'calendar') return;
+  const done = Math.max(readNum(HUGS_FLOATED), readNum(HUGS_SEEN));
+  const fresh = hugs.filter(x => x.created > done);
   if (!fresh.length) return;
-  try { localStorage.setItem('xmas-advent:hugs-seen', String(Math.max(...fresh.map(x => x.created)))); } catch { /* ignore */ }
+  writeNum(HUGS_FLOATED, Math.max(...fresh.map(x => x.created)));
+  groupHugs(fresh).slice(0, 5).forEach((g, i) => {
+    const m = net.member(g.from);
+    if (m) floatHug(m, g.emoji, 600 + i * 1400);
+  });
+}
+
+/** The mailbox: every hug I got, tap one to send the same back. */
+function showHugs() {
+  const fresh = unreadHugs();
+  if (!fresh.length || document.querySelector('.overlay')) return;
+  sfx.tap();
+  writeNum(HUGS_SEEN, Math.max(...fresh.map(x => x.created)));
+  liveHugs.length = 0;
   const close = () => overlay.remove();
   const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'card' },
@@ -1161,7 +1214,8 @@ function showHugs() {
       h('p', { class: 'hug-hint' }, t('tapToSendBack')),
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('thanks'), onclick: close }, '🥰'))));
   document.body.append(overlay);
-  sfx.win();
+  const strip = document.querySelector('.trail-head .family-strip-wrap') || document.querySelector('.trail-head .family-strip');
+  if (strip) strip.replaceWith(familyStrip());
 }
 
 // ---------------------------------------------------------------- preview (dev)
