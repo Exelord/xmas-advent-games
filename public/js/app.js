@@ -832,7 +832,7 @@ function familyStrip() {
     b.dataset.id = m.id;
     if (playing) {
       const g = gameFor(st.day);
-      b.append(h('span', { class: 'fam-badge emoji' }, g?.icon || '🎮'), h('span', { class: 'fam-score' }, '👀 ⭐' + st.score));
+      b.append(h('span', { class: 'fam-badge emoji' }, g?.icon || '🎮'), h('span', { class: 'fam-score' }, h('span', { class: 'emoji' }, '⭐'), String(st.score ?? 0)));
     }
     b.append(h('span', { class: 'fam-name' }, displayName(m)));
     strip.append(b);
