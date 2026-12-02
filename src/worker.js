@@ -631,6 +631,9 @@ const PHOTO_MAX = 160 * 1024, THUMB_MAX = 24 * 1024;
 const photoOpen = (season, day, now) => now >= doorOpens(season, day) && now < doorOpens(season, day) + DAY_MS + ROUND_GRACE_MS;
 const voteOpen = (season, day, now) => now >= doorOpens(season, day) + DAY_MS + ROUND_GRACE_MS && now < doorOpens(season, day) + 2 * DAY_MS;
 const voteDone = (season, day, now) => now >= doorOpens(season, day) + 2 * DAY_MS;
+// the vote also ends early, once everyone who may vote (all with a photo on
+// that door, when there are 2 or more) has voted
+const allVoted = (owners, ballots) => owners.length >= 2 && owners.every(id => ballots[id] && ballots[id] !== id && owners.includes(ballots[id]));
 export const REACTIONS = ['❤️', '😄', '👏', '🥰', '🤗', '⭐'];
 
 function fromB64(s, max) {
@@ -701,6 +704,7 @@ async function photosApi(req, env, url, parts) {
     const owner = cleanText(body?.for, 40);
     if (!owner || owner === p.id) return bad('pick someone else');
     const ok = await r.votePhoto(season, day, p.id, owner);
+    if (ok === 'over') return bad('the vote is over', 403);
     if (!ok) return bad('no such photo', 404);
     return json({ ok: true });
   }
@@ -1243,7 +1247,8 @@ export class FamilyRoom extends DurableObject {
       const day = Number(k.split(':')[2]);
       const ballots = Object.entries(v).filter(([voter, owner]) => photos.some(x => x.day === day && x.id === owner) && voter !== owner);
       const out = { mine: v[me] || null, n: ballots.length };
-      if (voteDone(season, day, now)) {
+      const owners = photos.filter(x => x.day === day).map(x => x.id);
+      if (voteDone(season, day, now) || allVoted(owners, v)) {
         const tally = {};
         for (const [, owner] of ballots) tally[owner] = (tally[owner] || 0) + 1;
         const top = Math.max(0, ...Object.values(tally));
@@ -1266,7 +1271,6 @@ export class FamilyRoom extends DurableObject {
   async canSeePhoto(season, day, me, owner) {
     if (me === owner || Date.now() >= doorOpens(season, DAYS)) return true;
     if (await this.ctx.storage.get(`pm:${season}:${day}:${me}`)) return true;
-    if (!voteDone(season, day, Date.now())) return false;
     const { votes } = await this.listPhotos(season, me);
     return !!votes[day]?.wins?.includes(owner);
   }
@@ -1278,6 +1282,9 @@ export class FamilyRoom extends DurableObject {
     if (photos.size < 2 || !photos.has(`pm:${season}:${day}:${owner}`) || !photos.has(`pm:${season}:${day}:${voter}`)) return false;
     const key = `pv:${season}:${day}`;
     const v = (await this.ctx.storage.get(key)) || {};
+    // once everyone has voted the result is out: no more changes
+    const owners = [...photos.keys()].map(k => k.split(':')[3]);
+    if (allVoted(owners, v)) return 'over';
     v[voter] = owner;
     await this.ctx.storage.put(key, v);
     this.broadcast(JSON.stringify({ type: 'photos', day, from: voter, vote: true }));
