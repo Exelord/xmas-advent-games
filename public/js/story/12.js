@@ -1,6 +1,7 @@
 // Door 12: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Bird Feeder",
   "pl": "Karmnik dla ptaszków",
   "ro": "Căsuța păsărelelor",
   "sv": "Fågelbordet",

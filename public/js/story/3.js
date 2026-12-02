@@ -1,6 +1,7 @@
 // Door 3: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Light the Tree",
   "pl": "Rozświetl choinkę",
   "ro": "Aprinde bradul",
   "sv": "Tänd granen",

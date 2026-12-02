@@ -1,6 +1,7 @@
 // Door 9: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Elf Peekaboo",
   "pl": "A kuku, elfie!",
   "ro": "Cucu, spiridușule!",
   "sv": "Tittut, nisse!",

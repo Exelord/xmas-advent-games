@@ -1,6 +1,7 @@
 // Door 10: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Gingerbread House",
   "pl": "Piernikowa chatka",
   "ro": "Căsuța de turtă dulce",
   "sv": "Pepparkakshuset",

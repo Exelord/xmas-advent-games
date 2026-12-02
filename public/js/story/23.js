@@ -1,6 +1,7 @@
 // Door 23: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Chimney Drop",
   "pl": "Prezenty do komina",
   "ro": "Cadouri pe horn",
   "sv": "Paket i skorstenen",

@@ -1,6 +1,7 @@
 // Door 22: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Toy Workshop",
   "pl": "Warsztat zabawek",
   "ro": "Atelierul de jucării",
   "sv": "Leksaksverkstaden",

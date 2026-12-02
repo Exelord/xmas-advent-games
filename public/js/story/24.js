@@ -1,6 +1,7 @@
 // Door 24: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Christmas Eve Flight",
   "pl": "Wigilijny lot",
   "ro": "Zborul din Ajun",
   "sv": "Julaftonsflygturen",

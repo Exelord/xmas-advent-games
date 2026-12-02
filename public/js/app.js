@@ -468,10 +468,14 @@ function storyCard(part, scene, extra = '', day = 0) {
     return p;
   };
   // each day's page has its own Christmas colour: red, blue, green, gold, red...
+  const title = day > 0 ? gameTitle(day, gameFor(day)) : '';
   const tint = day > 0 ? ' tint-' + ['red', 'blue', 'green', 'gold'][(day - 1) % 4] : '';
   const card = h('div', { class: 'story ' + extra + tint },
     // every chapter gets a little storybook picture (the row of friends is the fallback)
     vignette(day) || h('div', { class: 'scene' }, ...scene.map(pic)),
+    // the name of the day's game, like a chapter heading; it arrives with the
+    // chapter (served only once the door opens), so it is never seen early
+    title ? h('h3', { class: 'story-title' }, h('span', { class: 'story-kicker' }, t('day', { n: day })), title) : null,
     // a little rhyme: one line of the verse per line
     h('p', { class: 'verse' }, ...lines.map(l => h('span', {}, l))));
   return card;

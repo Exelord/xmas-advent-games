@@ -1,6 +1,7 @@
 // Door 19: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Ornament Sort",
   "pl": "Sortowanie bombek",
   "ro": "Sortăm globurile",
   "sv": "Sortera julgranskulor",

@@ -1,6 +1,7 @@
 // Door 15: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Sleigh Hop",
   "pl": "Skoki saniami",
   "ro": "Sărituri cu sania",
   "sv": "Kälkhopp",

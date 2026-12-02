@@ -1,6 +1,7 @@
 // Door 14: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Snowflake Catch",
   "pl": "Łap śnieżynki",
   "ro": "Prinde fulgii",
   "sv": "Fånga snöflingor",
