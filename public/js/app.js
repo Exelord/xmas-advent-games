@@ -18,7 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, addPhotoButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -184,6 +184,9 @@ function snowTrail(today) {
     if (open && net.photosEnabled()) {
       const show = slideshowButton(day);
       if (show) spot.append(show);
+      // won today's present but no photo yet: a "+" print hangs by the door
+      const add = addPhotoButton(day);
+      if (add) spot.append(add);
     }
     stop.append(spot, chapter);
     if (deco && day !== here) stop.append(deco);

@@ -21,6 +21,7 @@
 //   winnersLine()           the line of each day's best photo, on the trail
 //   beforePlay(day, go)     the vote on yesterday's photos, before a game
 //   canAddPhoto(day)        I won today's present and my photo isn't there yet
+//   addPhotoButton(day)     the "+" print by that door
 //   slideshowButton(day)    the button by the door (null without photos)
 //   askPhoto(day, opts)     the camera card
 //   playSlideshow(days, o)  the slideshow (one day or many; o.collage)
@@ -218,18 +219,22 @@ export function winnersLine() {
     const p = list.find(x => x.day === d && x.id === id);
     if (p) pegs.push(p);
   }
-  // today's door, won and still without my photo: a "+" at the front
-  let add = 0;
-  for (let d = DAYS; d >= 1 && !add; d--) if (canAddPhoto(d)) add = d;
-  if (!pegs.length && !add) return null;
-  const line = lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
-  if (add) line.firstChild.prepend(h('button', {
-    class: 'pl-photo wl-photo wl-add', 'aria-label': t('photoAdd'),
-    onclick: () => { unlock(); sfx.tap(); askPhoto(add); },
-  }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
-    h('span', { class: 'ix ix-snow' }, h('span', { class: 'ix-pic wl-add-pic' }, h('span', { class: 'emoji' }, '📷'), h('b', {}, '+')),
-      h('span', { class: 'ix-cap' }, t('photoAddShort')))));
-  return line;
+  if (!pegs.length) return null;
+  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
+}
+
+/** By a door whose present I won today, while my photo isn't there yet: an
+ *  empty "+" print hanging on a short string of lights. Null otherwise. */
+export function addPhotoButton(day) {
+  if (!canAddPhoto(day)) return null;
+  return h('div', { class: 'door-add' },
+    h('i', { class: 'door-add-lights', 'aria-hidden': 'true' }),
+    h('button', {
+      class: 'pl-photo wl-photo wl-add', 'aria-label': t('photoAdd'),
+      onclick: e => { e.stopPropagation(); unlock(); sfx.tap(); askPhoto(day); },
+    }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
+      h('span', { class: 'ix ix-snow' }, h('span', { class: 'ix-pic wl-add-pic' }, h('span', { class: 'emoji' }, '📷'), h('b', {}, '+')),
+        h('span', { class: 'ix-cap' }, t('photoAddShort')))));
 }
 
 /** Prints pegged on a string of Christmas lights, scrolling sideways. */
