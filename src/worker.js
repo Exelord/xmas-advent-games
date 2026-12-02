@@ -728,8 +728,8 @@ async function photosApi(req, env, url, parts) {
   }
   const pid = cleanText(who, 40);
   if (pid && !act && method === 'GET') {
-    // the others' photos on a door show only once my own is there too
-    // (the line's winning photos are for everyone)
+    // the others' photos on a door show only to those whose photo hangs there
+    // too (a door's winners and, from the last door, all are for everyone)
     if (!(await r.canSeePhoto(season, day, p.id, pid))) return bad('add yours first', 403);
     const thumb = url.searchParams.get('s') === 'th';
     const buf = await r.getPhoto(season, day, pid, thumb);
@@ -1253,19 +1253,19 @@ export class FamilyRoom extends DurableObject {
       }
       votes[day] = out;
     }
-    // the others' photos on a door are hidden until I hang mine there too;
-    // only each door's winners (once its vote is over) are for everyone
+    // the others' photos on a door are seen only by those whose own photo hangs
+    // there too (the rest get backs only: who, not the picture), each door's
+    // winners once its vote is over, and everything once the last door opens
     const mineOn = new Set(photos.filter(x => x.id === me).map(x => x.day));
-    const seen = photos.filter(x => x.id === me || mineOn.has(x.day) || votes[x.day]?.wins?.includes(x.id));
-    const hidden = {};
-    for (const x of photos) if (!seen.includes(x)) hidden[x.day] = (hidden[x.day] || 0) + 1;
-    return { photos: seen, votes, hidden };
+    const all = now >= doorOpens(season, DAYS);
+    const open = x => all || x.id === me || mineOn.has(x.day) || !!votes[x.day]?.wins?.includes(x.id);
+    return { photos: photos.filter(open), backs: photos.filter(x => !open(x)).map(x => ({ day: x.day, id: x.id })), votes };
   }
 
   /** May `me` see `owner`'s photo on a door: my own, any on a door where mine
-   *  hangs too, or a door's winner once its vote is over. */
+   *  hangs too, a door's winner once its vote is over, and all once the last door opens. */
   async canSeePhoto(season, day, me, owner) {
-    if (me === owner) return true;
+    if (me === owner || Date.now() >= doorOpens(season, DAYS)) return true;
     if (await this.ctx.storage.get(`pm:${season}:${day}:${me}`)) return true;
     if (!voteDone(season, day, Date.now())) return false;
     const { votes } = await this.listPhotos(season, me);

@@ -18,7 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, addPhotoButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -184,9 +184,9 @@ function snowTrail(today) {
     if (open && net.photosEnabled()) {
       const show = slideshowButton(day);
       if (show) spot.append(show);
-      // won today's present but no photo yet: a "+" print hangs by the door
-      const add = addPhotoButton(day);
-      if (add) spot.append(add);
+      // the door's own string of photos (and my "+" once I won today's present) on its story page
+      const line = open && ch ? dayLine(day) : null;
+      if (line) chapter.append(line);
     }
     stop.append(spot, chapter);
     if (deco && day !== here) stop.append(deco);
@@ -1770,4 +1770,23 @@ function afterBoot(fetched) {
   // the family's photos: yesterday's vote can't wait (it can't be skipped)
   loadPhotos().then(() => { const v = pendingVote(); if (v && view === 'calendar' && !document.querySelector('.overlay')) askVote(v); });
 }
-onPhotos(() => refreshCalendar());
+// photos come and go live: patch the strings of photos in place (a full
+// redraw waits while a card is open, so the strings are kept fresh anyway)
+onPhotos(() => {
+  if (view !== 'calendar') return;
+  for (const stop of document.querySelectorAll('.stop[data-day]')) {
+    const day = Number(stop.dataset.day);
+    const page = stop.querySelector(':scope > .story');
+    if (!page || !store.isUnlocked(day)) continue;
+    const old = page.querySelector('.day-line');
+    const line = dayLine(day);
+    if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) page.append(line);
+    const spot = stop.querySelector('.door-spot');
+    spot?.querySelector('.show-btn')?.remove();
+    const show = slideshowButton(day);
+    if (show) spot?.append(show);
+  }
+  const top = document.querySelector('.trail-head .winners-line');
+  const fresh = winnersLine();
+  if (top && fresh) top.replaceWith(fresh); else if (top) top.remove(); else if (fresh) document.querySelector('.trail-head')?.append(fresh);
+});
