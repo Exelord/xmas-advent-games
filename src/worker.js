@@ -736,8 +736,12 @@ async function photosApi(req, env, url, parts) {
     if (!buf) return bad('no photo', 404);
     return new Response(buf, { headers: {
       'content-type': 'image/jpeg',
-      // never kept on disk or by any cache: the page keeps it in memory while open
-      'cache-control': 'private, no-store',
+      // a photo never changes under its address (a retake gets a new ?v=), so
+      // this browser keeps it for good; private: never a shared or CDN cache,
+      // and kept per signed-in person (Vary), so another profile on the same
+      // device can't read it from the cache
+      'cache-control': 'private, max-age=31536000, immutable',
+      'vary': 'x-player, x-token',
       'x-content-type-options': 'nosniff',
     } });
   }
