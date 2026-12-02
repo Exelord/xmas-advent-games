@@ -1878,7 +1878,15 @@ function afterBoot(fetched) {
   // the family arrived while the star was up: the checks its arrival runs
   if (fetched && net.familyData()) { checkMyName(); floatNewHugs(); checkMyFace(); checkNewcomers(); }
   // the family's photos: yesterday's vote can't wait (it can't be skipped)
-  loadPhotos().then(() => { const v = pendingVote(); if (v && view === 'calendar' && !document.querySelector('.overlay')) askVote(v); });
+  // then a photo still owed: once a door's present is won, its photo is
+  // required, so it's asked for again on every visit until it hangs there
+  loadPhotos().then(() => {
+    if (view !== 'calendar' || document.querySelector('.overlay')) return;
+    const v = pendingVote();
+    if (v) { askVote(v); return; }
+    const owed = Array.from({ length: DAYS }, (_, i) => DAYS - i).find(d => store.isUnlocked(d) && canAddPhoto(d));
+    if (owed) askPhoto(owed, { hello: t('photoStill') });
+  });
 }
 // New photos from relatives: their faces float by with a camera (like hugs,
 // never in the way), and the first time this visit a small "3 new photos"
