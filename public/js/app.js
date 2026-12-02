@@ -43,6 +43,7 @@ let view = 'calendar'; // calendar | lobby | game | watch
 let crowd = null;      // crowd of the running game
 let gameFamily = null; // api.family of the running game
 let topTotal = null;
+let mailBtn = null; // the mailbox in the top bar, only while there are hugs to look at
 
 startBackgroundSnow(document.getElementById('snow'), 26);
 
@@ -83,6 +84,8 @@ function renderCalendar({ toToday = true } = {}) {
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
     h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), daysToChristmas(sleepsToChristmas()), h('span', { class: 'flake' }, '❄')),
+    mailBtn = h('button', { class: 'round-btn mail-btn', hidden: true, 'aria-label': t('hugInbox'), onclick: () => showHugs() },
+      h('span', { class: 'emoji' }, '📮'), h('b', { class: 'mail-count' })),
     h('button', { class: 'round-btn ticket-btn emoji', 'aria-label': t('ticketTitle'), onclick: () => { sfx.tap(); showMyTicket(); } }, '🎫'),
     h('button', { class: 'pill', 'aria-label': t('presentsTree'), onclick: () => { sfx.tap(); familyCard({ onPlay: gatedPlay }); } }, h('span', { class: 'emoji' }, '🎁'), topTotal),
     soundBtn,
@@ -841,10 +844,7 @@ function familyStrip() {
     b.append(h('span', { class: 'fam-name' }, displayName(m)));
     strip.append(b);
   }
-  // hugs I got are kept in a small mailbox: open it whenever you like
-  const unread = unreadHugs().length;
-  if (unread) strip.append(h('button', { class: 'fam-mail round-btn', 'aria-label': t('hugInbox'), onclick: () => showHugs() },
-    h('span', { class: 'emoji' }, '📮'), h('b', { class: 'fam-mail-count' }, String(unread))));
+  updateMail();
   strip.append(h('button', { class: 'fam-invite round-btn', 'aria-label': t('inviteFamily'), onclick: () => inviteCard(net.familyCode()) }, '+'));
   if (before) requestAnimationFrame(() => shuffleStrip(strip, before));
   return strip;
@@ -1604,10 +1604,7 @@ net.on('cheer', msg => {
       floatHug(from, msg.emoji);
       if (msg.emoji !== NUDGE) {
         liveHugs.push({ from_id: from.id, emoji: msg.emoji, created: Date.now() });
-        if (view === 'calendar' && !document.querySelector('.overlay')) {
-          const strip = document.querySelector('.trail-head .family-strip-wrap') || document.querySelector('.trail-head .family-strip');
-          if (strip) strip.replaceWith(familyStrip());
-        }
+        updateMail();
       }
       sfx.chime();
     }
@@ -1639,6 +1636,20 @@ const HUGS_SEEN = 'xmas-advent:hugs-seen';     // mailbox opened up to here
 const HUGS_FLOATED = 'xmas-advent:hugs-floated'; // already floated by up to here
 function readNum(key) { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } }
 function writeNum(key, n) { try { localStorage.setItem(key, String(n)); } catch { /* ignore */ } }
+
+/** The top-bar mailbox shows up with a small count while hugs wait unread. */
+function updateMail() {
+  if (!mailBtn) return;
+  const n = unreadHugs().length;
+  const was = mailCount;
+  mailCount = n;
+  mailBtn.hidden = !n;
+  if (!n) return;
+  mailBtn.lastChild.textContent = n > 9 ? '9+' : String(n);
+  // a little wiggle when a new hug lands in it
+  if (n > was) { mailBtn.classList.remove('got'); void mailBtn.offsetWidth; mailBtn.classList.add('got'); }
+}
+let mailCount = 0;
 
 /** Hugs I have not looked at in the mailbox yet. */
 function unreadHugs() {
@@ -1690,8 +1701,7 @@ function showHugs() {
       h('p', { class: 'hug-hint' }, t('tapToSendBack')),
       h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('thanks'), onclick: close }, '🥰'))));
   document.body.append(overlay);
-  const strip = document.querySelector('.trail-head .family-strip-wrap') || document.querySelector('.trail-head .family-strip');
-  if (strip) strip.replaceWith(familyStrip());
+  updateMail();
 }
 
 // ---------------------------------------------------------------- preview (dev)
