@@ -1,14 +1,23 @@
-// Day 9: Elf Peekaboo. Whack-a-mole reaction game in a moonlit garden at the
+// Day 9: Elf Peekaboo, HIDE AND SEEK IN THE DARK. A moonlit garden at the
 // North Pole, full of hiding places: fir trees, a snowman, presents, a
-// snowdrift and a cottage chimney. Cheeky elves peek out; tap one before it
-// ducks back and it giggles and leaps out of hiding. Santa peeks out now and
-// then (5 points), and so do the family: a relative in an elf hat is worth 2,
-// and a live cheer makes the cheering relative pop out, glowing, worth 3.
-// Rising challenge (after the present): peeks get shorter, several elves pop
-// out at once, sleepy decoys peek too (a dozy owl or a little snowman in a
-// nightcap: tapping one scores nothing and ends the combo, never costs), and
-// quick elves do a double-peek: duck, then pop up somewhere else for a blink.
-// An elf that slips away uncaught ends the combo.
+// snowdrift and a cottage chimney. The elves are hiding and the garden is
+// dark. You carry a lantern: tap anywhere and it glides there, or drag it
+// around to sweep its warm light over the garden. Shine on the right hiding
+// place and the elf is found: it giggles and leaps out. The skill is
+// SEEKING: watching and listening for clues (a hiding place that rustles and
+// shakes off snow, a giggle), and searching the garden in a smart order.
+// Santa hides now and then (5 points), and so do the family: a relative in an
+// elf hat is worth 2, and on a relative's turn (or a live cheer) they hide
+// with a golden glow showing through the dark, worth 3.
+// Before the present opens the lantern is big, a tap near a hiding place
+// carries it right there, elves only hide and never run off, and their
+// hiding place rustles often, so little ones find one with almost every tap.
+// Rising challenge (after the present): the light shrinks, the rustles come
+// less often, a found elf must be held in the light a moment longer, an elf
+// left too long sneaks off to another hiding place (only footprints in the
+// snow show where: the combo ends), sleepy owls hide too (shining on one ends
+// the combo, never costs), and at the top levels two or three elves hide at
+// once and rustle only once.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artURL } from '../art.js';
@@ -97,12 +106,12 @@ export default {
     }
     stage.append(flakes);
 
-    // hiding places
+
+    // hiding places (not targets: the lantern finds what hides in them)
     const spots = SPOTS.map(def => {
-      const s = api.sprite({ html: hiderHtml(def), size: 100, z: 4, tap: (_, x, y) => tapSpot(spot, x, y) });
+      const s = api.sprite({ html: hiderHtml(def), size: 100, z: 4 });
       s.el.style.overflow = 'visible';
-      const spot = { ...def, s, elf: null, wob: 0 };
-      return spot;
+      return { ...def, s, who: null, wob: 0, lit: 0, seen: false };
     });
 
     function sizeEl(s, w, hgt) {
@@ -110,12 +119,11 @@ export default {
       s.el.style.width = w + 'px';
       s.el.style.height = hgt + 'px';
       s.el.style.fontSize = Math.min(w, hgt) * 0.95 + 'px';
-      s.r = Math.max(w, hgt) * 0.45;
     }
 
     let lastW = 0, lastH = 0;
     function layout() {
-      if (api.W === lastW && api.H === lastH) return;
+      if (api.W === lastW && api.H === lastH) return false;
       lastW = api.W; lastH = api.H;
       const u = unit();
       for (const sp of spots) {
@@ -126,247 +134,305 @@ export default {
         // the engine centres a sprite by its size; correct for non-square ones
         sp.s.el.style.marginLeft = (sp.s.size - sp.pw) / 2 + 'px';
         sp.s.el.style.marginTop = (sp.s.size - sp.ph) / 2 + 'px';
+        if (sp.who) placeHidden(sp);
+        if (sp.glow) placeGlow(sp);
       }
-      const ch = spots.find(sp => sp.id === 'chimney');
+      const chim = spots.find(sp => sp.id === 'chimney');
       const cw = u * 1.9, chh = u * 1.7;
-      Object.assign(cottage.style, { width: cw + 'px', height: chh + 'px', left: ch.x - cw * 0.62 + 'px', top: ch.y - u * 0.05 + 'px', fontSize: u * 0.3 + 'px' });
+      Object.assign(cottage.style, { width: cw + 'px', height: chh + 'px', left: chim.x - cw * 0.62 + 'px', top: chim.y - u * 0.05 + 'px', fontSize: u * 0.3 + 'px' });
+      return true;
     }
     layout();
 
     const elfSize = () => Math.max(64, unit() * 0.78);
 
-    // where an elf sits when hidden (t=0) and when fully peeking (t=1)
-    function elfPose(sp, elf, t) {
-      const e = elf.size;
+    // where a hider sits when hidden (t=0) and when fully peeking (t=1)
+    function pose(sp, size, t) {
       if (sp.kind === 'up') {
-        const hidden = sp.y + sp.ph * 0.5 - e * 0.5;
-        const out = sp.y - sp.ph * 0.5 - e * (sp.id === 'chimney' ? 0.15 : 0.12);
+        const hidden = sp.y + sp.ph * 0.5 - size * 0.5;
+        const out = sp.y - sp.ph * 0.5 - size * (sp.id === 'chimney' ? 0.15 : 0.12);
         return { x: sp.x, y: hidden + (out - hidden) * t, rot: 0 };
       }
       const dir = sp.kind === 'right' ? 1 : -1;
       return { x: sp.x + dir * sp.pw * 0.4 * t, y: sp.y - sp.ph * 0.12, rot: dir * 0.38 * t };
     }
-
-    function peek(sp, { santa = false, stay = 3, member = null, cheer = false, decoy = null, double = false } = {}) {
-      const size = santa ? elfSize() * 1.08 : elfSize();
-      const elf = api.sprite({ emoji: santa || member || decoy ? '' : pick(ELVES), size, z: 3, tap: () => catchElf(sp) });
-      if (santa) elf.set('🎅');
-      if (decoy === 'owl') elf.set('🦉');
-      if (decoy === 'snowman') {
-        // a sleepy little snowman in a nightcap
-        elf.el.innerHTML = `<img src="${artURL('snowman')}" alt="" draggable="false" style="width:100%;height:100%;display:block;filter:saturate(.7)">`;
-      }
-      if (decoy) {
-        const z = h('div', { style: { position: 'absolute', right: '-18%', top: '-22%', fontSize: size * 0.32 + 'px', color: '#dfe9ff', fontWeight: 700, pointerEvents: 'none' } }, 'z');
-        elf.el.append(z);
-        elf.el.style.opacity = '.92';
-      }
-      elf.r = size * 0.6;
-      if (member && api.family) {
-        // a relative playing hide-and-seek, wearing an elf hat
-        const face = api.family.avatar(member, size * 0.86);
-        face.style.position = 'relative';
-        const hat = h('img', { src: artURL('elfHat'), alt: '', draggable: 'false', style: { position: 'absolute', left: '50%', top: -size * 0.36 + 'px', width: size * 0.62 + 'px', height: size * 0.62 + 'px', transform: 'translateX(-50%) rotate(-12deg)' } });
-        elf.el.append(face);
-        if (!cheer) face.append(hat);
-        if (cheer) elf.el.style.filter = 'drop-shadow(0 0 12px #ffd84d) drop-shadow(0 0 4px #fff)';
-      }
-      if (santa) elf.el.style.filter = 'drop-shadow(0 0 14px #ffd84d) drop-shadow(0 0 4px #fff)';
-      elf.data = { t: 0, stay, age: 0, santa, member, cheer, decoy, double, phase: 'in', blink: rand(0, 6) };
-      sp.elf = elf;
-      const p = elfPose(sp, elf, 0);
-      elf.x = p.x; elf.y = p.y;
-      if (decoy) api.sfx.soft(); else api.sfx.note(santa ? 7 : Math.floor(rand(2, 6)));
-      return elf;
+    function placeHidden(sp) {
+      const w = sp.who, p = pose(sp, w.s.size, w.t);
+      w.s.x = p.x; w.s.y = p.y; w.s.rot = p.rot;
     }
 
-    function catchElf(sp) {
-      const elf = sp.elf;
-      if (!elf || elf.data.phase === 'caught') return;
-      if (elf.data.decoy) return tapDecoy(sp, elf);
-      sp.elf = null;
-      elf.tap = null;
-      elf.data.phase = 'caught';
-      elf.data.jt = 0;
-      elf.data.sx = elf.x; elf.data.sy = elf.y;
-      elf.data.vx = (sp.x < api.W / 2 ? 1 : -1) * rand(60, 140);
-      elf.el.style.zIndex = 9;
-      sp.wob = 1;
-      api.sfx.giggle();
-      api.sparkle(sp.x, sp.y - sp.ph * 0.4, 10, ['#ffffff', '#dff1ff', '#ffe27a']);
-      // a quick double-peek caught on its second pop is worth a little more
-      const quick = elf.data.second ? 1 : 0;
-      if (elf.data.cheer) {
-        api.sfx.bonus();
-        ch.hit(3, elf.x, elf.y - 30, '#ffd84d');
-        api.float(elf.x, elf.y - 70, '💛');
-      } else if (elf.data.member) {
-        api.sfx.chime();
-        ch.hit(2 + quick, elf.x, elf.y - 30, '#ff9ecb');
-      } else if (elf.data.santa) {
-        api.sfx.bell();
-        ch.hit(5, elf.x, elf.y - 30, '#ffd84d');
-        api.float(elf.x, elf.y - 70, '🎅');
-      } else {
-        api.sfx.chime();
-        ch.hit(1 + quick, elf.x, elf.y - 30);
+    // ---- the night: a dark veil over the garden with a warm hole where the lantern shines
+    const veil = h('div', { 'aria-hidden': 'true', style: { position: 'absolute', inset: 0, zIndex: 8, pointerEvents: 'none' } });
+    stage.append(veil);
+    const lantern = api.sprite({ emoji: '🏮', size: 46, z: 11 });
+    lantern.el.style.filter = 'drop-shadow(0 0 10px rgba(255, 200, 110, .9))';
+    const L = { x: api.W * 0.5, y: api.H * 0.66 }, T = { x: L.x, y: L.y };
+    let drawn = '';
+    const lightR = () => unit() * (api.goalDone ? ch.pick([1.3, 1.15, 1.0, 0.9, 0.8]) : 1.7);
+    function drawVeil() {
+      const r = Math.round(lightR()), x = Math.round(L.x), y = Math.round(L.y);
+      const key = x + ',' + y + ',' + r;
+      if (key === drawn) return;
+      drawn = key;
+      veil.style.background = `radial-gradient(circle ${r}px at ${x}px ${y}px, rgba(255, 210, 140, .14), rgba(255, 200, 120, .05) 55%, rgba(7, 9, 30, .8))`;
+      // past the circle the last colour carries on, so the rest of the garden stays dark
+    }
+    function placeLantern() {
+      lantern.x = L.x + unit() * 0.32;
+      lantern.y = L.y - unit() * 0.42;
+      lantern.rot = Math.sin(api.time * 2.4) * 0.12 + (T.x - L.x) * -0.002;
+    }
+
+    // is the lantern shining on this hiding place? (grow > 1 asks "or nearly")
+    const shines = (sp, grow = 1) => Math.hypot(sp.x - L.x, sp.y - L.y) < (lightR() * 0.6 + Math.min(sp.pw, sp.ph) * 0.3) * grow;
+
+    // ---- who hides
+    function hide(sp, kind, member = null) {
+      const size = kind === 'santa' ? elfSize() * 1.08 : elfSize();
+      const s = api.sprite({ emoji: kind === 'elf' ? pick(ELVES) : kind === 'santa' ? '🎅' : kind === 'owl' ? '🦉' : '', size, z: 3 });
+      s.opacity = 0;
+      if (member && api.family) {
+        const face = api.family.avatar(member, size * 0.86);
+        face.style.position = 'relative';
+        s.el.append(face);
+        if (kind !== 'glow') face.append(h('img', { src: artURL('elfHat'), alt: '', draggable: 'false', style: { position: 'absolute', left: '50%', top: -size * 0.36 + 'px', width: size * 0.62 + 'px', height: size * 0.62 + 'px', transform: 'translateX(-50%) rotate(-12deg)' } }));
       }
+      sp.who = { s, kind, member, t: 0, phase: 'hidden', age: 0, dwell: 0 };
+      placeHidden(sp);
+      if (kind === 'glow') addGlow(sp);
+      rustle(sp);
+      return sp.who;
+    }
+
+    // a relative's golden glow shows through the dark from their hiding place
+    function addGlow(sp) {
+      sp.glow = h('div', { 'aria-hidden': 'true', style: { position: 'absolute', zIndex: 9, pointerEvents: 'none', borderRadius: '50%',
+        background: 'radial-gradient(circle, rgba(255, 220, 110, .55), rgba(255, 200, 80, .18) 45%, transparent 70%)', animation: 'flicker 1.6s ease-in-out infinite' } });
+      stage.append(sp.glow);
+      placeGlow(sp);
+    }
+    function placeGlow(sp) {
+      const d = Math.max(sp.pw, sp.ph) * 1.1;
+      Object.assign(sp.glow.style, { left: sp.x - d / 2 + 'px', top: sp.y - d / 2 + 'px', width: d + 'px', height: d + 'px' });
+    }
+    function dropGlow(sp) { sp.glow?.remove(); sp.glow = null; }
+
+    // a clue: the hiding place rustles. Elves shake off snow, owls shake off a feather or two
+    function rustle(sp) {
+      sp.wob = 1;
+      const top = sp.y - sp.ph * 0.42;
+      if (sp.who?.kind === 'owl') api.sparkle(sp.x, top, 4, ['#c9a27a', '#e8dcc8']);
+      else { api.sparkle(sp.x, top, 7, ['#ffffff', '#e8f2ff']); api.sfx.note(Math.floor(rand(5, 9))); }
+    }
+
+    function found(sp) {
+      const w = sp.who;
+      w.phase = 'peek';
+      dropGlow(sp);
+      w.s.el.style.zIndex = 9;
+      if (w.kind === 'owl') {
+        // a sleepy owl: it blinks, hoots softly and the combo starts again (nothing is lost)
+        ch.miss();
+        api.sfx.soft();
+        api.float(sp.x, sp.y - sp.ph * 0.6, '💤');
+        return;
+      }
+      api.sfx.giggle();
+      api.sparkle(sp.x, sp.y - sp.ph * 0.4, 12, ['#ffffff', '#fff1b0', '#ffd84d']);
+      const at = pose(sp, w.s.size, 1);
+      if (w.kind === 'glow') { api.sfx.bonus(); ch.hit(3, at.x, at.y - 30, '#ffd84d'); api.float(at.x, at.y - 70, '💛'); }
+      else if (w.kind === 'santa') { api.sfx.bell(); ch.hit(5, at.x, at.y - 30, '#ffd84d'); api.float(at.x, at.y - 70, '🎅'); }
+      else if (w.member) { api.sfx.chime(); ch.hit(2, at.x, at.y - 30, '#ff9ecb'); }
+      else { api.sfx.chime(); ch.hit(1, at.x, at.y - 30); }
       api.goalStep();
     }
 
-    // a sleepy decoy: it yawns and ducks away; no points, and the combo starts again
-    function tapDecoy(sp, d) {
-      if (d.data.phase === 'away') return;
-      d.data.phase = 'away';
-      d.tap = null;
-      sp.wob = 1;
-      ch.miss();
-      api.sfx.soft();
-      api.float(d.x, d.y - d.size * 0.6, '💤');
+    // an elf that waited too long tiptoes to another hiding place; only footprints show where
+    function sneak(sp) {
+      const free = spots.filter(o => !o.who && o !== sp && !shines(o, 1.4));
+      if (!free.length) { sp.who.age = 0; return; }
+      const to = pick(free), w = sp.who;
+      sp.who = null;
+      to.who = w;
+      w.age = 0; w.dwell = 0;
+      placeHidden(to);
+      if (w.kind !== 'owl') ch.miss();
+      footprints(sp, to);
     }
-
-    function tapSpot(sp, x, y) {
-      const e = sp.elf;
-      // before the present a tap anywhere on the hiding place finds the elf;
-      // after it, you have to tap the elf itself
-      if (e && e.data.phase !== 'caught' && (!api.goalDone || Math.hypot(e.x - x, e.y - y) < e.size * 0.85)) return catchElf(sp);
-      if (api.goalDone && e && !e.data.decoy && e.data.phase !== 'caught') ch.miss();
-      // nobody home: the hider wiggles and shakes off a little snow
-      sp.wob = 1;
-      api.sfx.tap();
-      api.sparkle(sp.x, sp.y - sp.ph * 0.45, 6, ['#ffffff', '#e8f2ff']);
-    }
-
-    // a tap that just misses an elf still finds it (little fingers are not precise)
-    api.onMiss((x, y) => {
-      api.ripple(x, y); api.sfx.tap();
-      if (api.goalDone) return;
-      let best = null, bd = elfSize() * 1.4;
-      for (const sp of spots) {
-        const e = sp.elf;
-        if (!e || e.data.decoy || e.data.phase === 'caught' || e.data.phase === 'away') continue;
-        const d = Math.hypot(e.x - x, e.y - y);
-        if (d < bd) { bd = d; best = sp; }
+    function footprints(a, b) {
+      const n = 7, ax = a.x, ay = a.y + a.ph * 0.4, bx = b.x, by = b.y + b.ph * 0.4;
+      const ang = Math.atan2(by - ay, bx - ax);
+      for (let i = 1; i < n; i++) {
+        const k = i / n, side = i % 2 ? 1 : -1;
+        const x = ax + (bx - ax) * k + Math.cos(ang + Math.PI / 2) * side * 5;
+        const y = ay + (by - ay) * k + Math.sin(ang + Math.PI / 2) * side * 5;
+        const f = h('div', { style: { position: 'absolute', left: x - 4 + 'px', top: y - 6 + 'px', width: '8px', height: '12px', borderRadius: '50%', zIndex: 9, pointerEvents: 'none',
+          background: 'rgba(200, 225, 255, .75)', transform: `rotate(${ang + Math.PI / 2}rad)`, opacity: 0 } });
+        stage.append(f);
+        f.animate([{ opacity: 0 }, { opacity: 0.85, offset: 0.15 }, { opacity: 0.85, offset: 0.6 }, { opacity: 0 }], { duration: 2600, delay: i * 110, fill: 'forwards' }).onfinish = () => f.remove();
       }
-      if (best) catchElf(best);
+      api.sfx.soft();
+    }
+
+    // ---- moving the lantern: a tap carries it there, a drag sweeps it
+    let dragging = false;
+    function aim(x, y, snap) {
+      T.x = Math.max(0, Math.min(api.W, x));
+      T.y = Math.max(0, Math.min(api.H, y));
+      if (!snap) return;
+      // little fingers: before the present a tap near a hiding place goes right to it
+      let best = null, bd = unit() * 1.7;
+      for (const sp of spots) { const d = Math.hypot(sp.x - x, sp.y - y); if (d < bd) { bd = d; best = sp; } }
+      if (best) { T.x = best.x; T.y = best.y; }
+    }
+    api.onTap((x, y) => {
+      dragging = true;
+      aim(x, y, !api.goalDone);
+      api.ripple(x, y);
+      api.sfx.tap();
+      return true;
+    });
+    function move(e) {
+      if (!dragging || !api.running) return;
+      const r = stage.getBoundingClientRect();
+      aim(e.clientX - r.left, e.clientY - r.top, false);
+    }
+    function up() { dragging = false; }
+    stage.addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    api.onEnd(() => {
+      stage.removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
     });
 
-    // the first elf waits under the hint hand until it is found
-    const startSpot = spots.find(sp => sp.id === 'giftA');
-    const firstElf = peek(startSpot, { stay: 8 });
-    firstElf.data.t = 1; firstElf.data.phase = 'out';
-    { const p = elfPose(startSpot, firstElf, 1); firstElf.x = p.x; firstElf.y = p.y; firstElf.rot = p.rot; }
-    api.hint(firstElf);
-
-    function spawn() {
-      const out = spots.filter(sp => sp.elf && !sp.elf.data.decoy).length;
-      // gentle before the present (two at most, long peeks); then levels take over
-      const maxOut = api.goalDone ? ch.pick([2, 3, 3, 4, 4]) : 2;
-      if (out >= maxOut) return;
-      const free = spots.filter(sp => !sp.elf);
+    // ---- filling the hiding places
+    function wants() {
+      return {
+        elves: api.goalDone ? ch.pick([2, 2, 2, 3, 3]) : 2,
+        owls: api.goalDone ? ch.pick([0, 1, 1, 2, 2]) : 0,
+      };
+    }
+    function fill() {
+      const want = wants();
+      const hiders = spots.filter(sp => sp.who && sp.who.phase === 'hidden');
+      const elves = hiders.filter(sp => sp.who.kind !== 'owl').length;
+      const owls = hiders.length - elves;
+      // never hide right under the lantern: the fun is in looking
+      const free = spots.filter(sp => !sp.who && !shines(sp, 1.4));
       if (!free.length) return;
-      const sp = pick(free);
-      const stay = api.goalDone ? ch.pick([2.6, 2.0, 1.6, 1.3, 1.05]) : 3.0;
-      // sleepy decoys peek out too once the levels start
-      if (api.goalDone && Math.random() < ch.pick([0, 0.22, 0.28, 0.32, 0.36])) {
-        peek(sp, { decoy: pick(['owl', 'snowman']), stay: stay * 1.3 });
-        return;
-      }
-      const santa = api.time > 5 && Math.random() < 0.08;
-      // often a relative hides among the elves (worth 2)
-      const member = !santa && Math.random() < 0.35 ? api.family?.next() : null;
-      const double = api.goalDone && !santa && Math.random() < ch.pick([0, 0, 0.25, 0.32, 0.4]);
-      peek(sp, { santa, member, stay: double ? 0.45 : stay, double });
+      if (elves < want.elves) {
+        const santa = api.time > 5 && Math.random() < 0.08;
+        const member = !santa && Math.random() < 0.35 ? api.family?.next() : null;
+        hide(pick(free), santa ? 'santa' : member ? 'member' : 'elf', member);
+      } else if (owls < want.owls) hide(pick(free), 'owl');
     }
-    // a double-peek: the elf ducks, then pops up somewhere else for a blink
-    function secondPeek(member, fromSp) {
-      const free = spots.filter(sp => !sp.elf && sp !== fromSp);
-      if (!free.length || !api.running) return;
-      const e = peek(pick(free), { member, stay: ch.pick([1.4, 1.2, 1.0, 0.85, 0.75]) });
-      e.data.second = true;
-      e.data.t = 0.4;
-    }
-    // a cheer from a relative: they pop out of a hiding place, glowing, for a while (3 points)
-    // a relative's turn works the same way: it's their go to hide, and yours to find them
+    // the first elf rustles under the hint hand until it is found
+    const first = spots.find(sp => sp.id === 'giftA');
+    hide(first, 'elf');
+    hide(spots.find(sp => sp.id === 'treeR'), 'elf');
+    api.hint({ x: first.x, y: first.y - first.ph * 0.2 });
+    api.every(() => (api.goalDone ? 700 : 450), fill, 600);
+
+    // clues: one hiding place rustles every so often (rarer at higher levels)
+    api.every(() => (api.goalDone ? ch.pick([2100, 2600, 3200, 4000, 5000]) : 1100), () => {
+      const hiders = spots.filter(sp => sp.who && sp.who.phase === 'hidden');
+      if (!hiders.length) return;
+      // the one waiting longest gets restless first; owls only now and then
+      hiders.sort((a, b) => b.who.age - a.who.age);
+      const elf = hiders.find(sp => sp.who.kind !== 'owl');
+      const sp = elf && Math.random() < 0.75 ? elf : pick(hiders);
+      rustle(sp);
+    }, 300);
+
+    // ---- the family
+    // A relative's turn, or a live cheer: they hide in the garden, glowing gold (3 points)
     const relativeHides = m => {
-      const free = spots.filter(sp => !sp.elf);
-      const busy = spots.filter(sp => sp.elf && sp.elf.data.phase !== 'caught' && !sp.elf.data.cheer);
-      const sp = free.length ? pick(free) : busy.length ? pick(busy) : null;
+      const free = spots.filter(sp => !sp.who && !shines(sp, 1.4));
+      const sp = free.length ? pick(free) : spots.find(o => o.who && o.who.phase === 'hidden' && o.who.kind !== 'glow');
       if (!sp) return;
-      if (sp.elf) { sp.elf.remove(); sp.elf = null; }
-      peek(sp, { member: m, cheer: true, stay: 5 });
+      if (sp.who) { sp.who.s.remove(); sp.who = null; }
+      hide(sp, 'glow', m);
     };
     api.family?.onCheer(relativeHides);
     api.family?.onTurn(relativeHides);
-    // a relative playing along: the hiding place they tapped wiggles and puffs snow in their colour
+    // a relative playing along: a soft glow of their lantern, in their colour, where they looked
+    let lastFam = 0;
     api.family?.onTap((m, x, y) => {
-      let best = spots[0];
-      for (const sp of spots) if (Math.hypot(sp.x - x, sp.y - y) < Math.hypot(best.x - x, best.y - y)) best = sp;
-      best.wob = 1;
-      api.sparkle(best.x, best.y - best.ph * 0.45, 6, [m.color, '#ffffff']);
+      if (api.time - lastFam < 0.3) return;
+      lastFam = api.time;
+      const d = unit() * 1.3;
+      const g = h('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: x - d / 2 + 'px', top: y - d / 2 + 'px', width: d + 'px', height: d + 'px', borderRadius: '50%', zIndex: 9, pointerEvents: 'none',
+        background: `radial-gradient(circle, color-mix(in srgb, ${m.color} 45%, transparent), transparent 70%)` } });
+      stage.append(g);
+      g.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 1000 }).onfinish = () => g.remove();
     });
 
-    api.every(() => (api.goalDone ? ch.pick([1100, 900, 780, 680, 600]) : 1250), spawn, 900);
-
-    // the skilled bot taps the elf that has been out longest (never a decoy)
+    // the skilled bot shines on a hiding place with an elf in it (never an owl)
+    const need = () => (api.goalDone ? ch.pick([0.25, 0.32, 0.4, 0.45, 0.5]) : 0.05);
     api.bot = () => {
-      let best = null;
-      for (const sp of spots) {
-        const e = sp.elf;
-        if (!e || e.data.decoy || e.data.phase === 'caught' || e.data.phase === 'away' || e.data.age < 0.25) continue;
-        if (!best || e.data.age > best.data.age) best = e;
-      }
-      return best ? { x: best.x, y: best.y, wait: 160 } : null;
+      const sp = spots.find(o => o.who && o.who.phase === 'hidden' && o.who.kind !== 'owl');
+      return sp ? { x: sp.x, y: sp.y, wait: 350 + need() * 1000 } : null;
     };
 
+    const leaping = [];
     api.loop(dt => {
       layout();
+      const k = Math.min(1, dt * (dragging ? 14 : 8));
+      L.x += (T.x - L.x) * k;
+      L.y += (T.y - L.y) * k;
+      drawVeil();
+      placeLantern();
       for (const sp of spots) {
-        // wiggle when tapped
+        // wiggle when it rustles
         if (sp.wob > 0) {
-          sp.wob = Math.max(0, sp.wob - dt * 2.5);
+          sp.wob = Math.max(0, sp.wob - dt * 2.2);
           sp.s.rot = Math.sin(sp.wob * 22) * 0.08 * sp.wob;
           sp.s.scale = 1 + sp.wob * 0.06;
         }
-        const elf = sp.elf;
-        if (!elf) continue;
-        const d = elf.data;
-        d.age += dt;
-        if (d.phase === 'in') {
-          d.t = Math.min(1, d.t + dt * 4);
-          if (d.t >= 1) d.phase = 'out';
-        } else if (d.phase === 'out') {
-          if (d.age > d.stay) d.phase = 'away';
-        } else if (d.phase === 'away') {
-          d.t -= dt * 3;
-          if (d.t <= 0) {
-            elf.remove(); sp.elf = null;
-            if (d.double && !d.decoy) api.after(220, () => secondPeek(d.member, sp));
-            else if (!d.decoy && api.goalDone) ch.miss();
-            continue;
+        const inLight = shines(sp);
+        // shining on an empty hiding place: it wobbles once, nobody home
+        if (inLight && !sp.lit && !sp.who) { sp.wob = Math.max(sp.wob, 0.5); }
+        sp.lit = inLight;
+        const w = sp.who;
+        if (!w) continue;
+        w.age += dt;
+        if (w.phase === 'hidden') {
+          if (inLight) { w.dwell += dt; if (w.dwell >= need()) found(sp); }
+          else {
+            w.dwell = 0;
+            // after the present: elves (and owls) left too long tiptoe somewhere else
+            if (api.goalDone && w.kind !== 'glow' && w.age > ch.pick([9, 7.5, 6.5, 5.5, 5])) sneak(sp);
           }
+          continue;
         }
-        // ease out-back for a springy peek
-        const t = d.t, c = 1.7;
-        const k = d.phase === 'away' ? t : 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
-        const p = elfPose(sp, elf, k);
-        // a cheeky little sway while peeking
-        const sway = d.phase === 'out' ? Math.sin(d.age * 6) * 0.08 : 0;
-        elf.x = p.x; elf.y = p.y + (d.phase === 'out' ? Math.sin(d.age * 5) * 2 : 0); elf.rot = p.rot + sway;
-        elf.opacity = Math.min(1, Math.max(0, k * 3));
+        // peeking out of the light
+        w.t = Math.min(1, w.t + dt * 4.5);
+        const c = 1.7, e = 1 + (c + 1) * (w.t - 1) ** 3 + c * (w.t - 1) ** 2;
+        const p = pose(sp, w.s.size, e);
+        w.s.x = p.x; w.s.y = p.y; w.s.rot = p.rot + Math.sin(w.age * 6) * 0.06;
+        w.s.opacity = Math.min(1, w.t * 3);
+        w.peek = (w.peek || 0) + dt;
+        if (w.kind === 'owl') {
+          if (w.peek > 1.1) { w.s.remove(); sp.who = null; }
+        } else if (w.peek > 0.45) {
+          // and off it leaps out of hiding, spinning away
+          w.s.data = { leap: 0, sx: w.s.x, sy: w.s.y, vx: (sp.x < api.W / 2 ? 1 : -1) * rand(60, 140) };
+          sp.who = null;
+          leaping.push(w.s);
+        }
       }
-      // caught elves leap out of hiding, spin, and skip away
-      for (const s of api.sprites()) {
-        const d = s.data;
-        if (!d || d.phase !== 'caught') continue;
-        d.jt += dt;
-        const jt = d.jt;
+      for (let i = leaping.length - 1; i >= 0; i--) {
+        const s = leaping[i], d = s.data;
+        d.leap += dt;
+        const jt = d.leap;
         s.x = d.sx + d.vx * jt;
         s.y = d.sy - 260 * jt + 380 * jt * jt;
         s.rot += dt * 9 * Math.sign(d.vx);
         s.scale = 1 + Math.min(0.4, jt);
         s.opacity = Math.max(0, 1 - Math.max(0, jt - 0.6) * 2.5);
-        if (jt > 1.05) s.remove();
+        if (jt > 1.05) { s.remove(); leaping.splice(i, 1); }
       }
     });
   },

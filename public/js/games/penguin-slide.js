@@ -1,20 +1,23 @@
-// Day 16: Penguin Slide. A frozen lake under the northern lights. Fish leap
-// out of holes in the ice and flop about; tap anywhere and the next penguin
-// toboggans out of the igloo on its belly, scooping up every fish on its way.
-// Tapping right on a fish always works; grown-ups can line up a slide through
-// two or three fish for a bonus. Each penguin wears the scarf colour of
-// someone in the family, and that person's face pops up when it scores. A
-// live cheer makes a shiny fish with the cheering relative's face leap out,
-// and relatives playing this door right now skate along the far shore.
-// The skill is LAUNCH TIMING: a slide takes time, so you aim where a fish
-// will be, not where it is.
-// Before the present opens the fish stay put and a tap near a fish slides
-// straight to it. Rising challenge after the goal: fish skitter across the ice
-// (faster every star) and the aim help shrinks, so you have to lead them;
-// from 2 stars whole lines of fish skate past together (one slide through the
-// line scoops them all for a big combo); from 4 stars fish slip under the
-// thin ice for a moment (only a ripple shows) and keep moving. A slide that
-// scoops nothing ends the combo.
+// Day 16: Penguin Slide, SWITCH THE ICE TRACKS. A frozen lake under the
+// northern lights. From the igloo an icy chute runs down the lake and splits,
+// twice, at little signposts, into four fishing holes. Tap anywhere and the
+// next penguin toboggans out of the igloo down the chute; tap a signpost to
+// switch which way it sends the penguins. A penguin that lands in a hole with
+// fish in it catches one. The skill is ROUTING: setting the switches ahead of
+// each penguin, and juggling the switches while several slide at once.
+// Each penguin wears the scarf colour of someone in the family, and that
+// person's face pops up when it catches a fish. Relatives playing this door
+// right now skate along the far shore.
+// Before the present opens every hole is full of fish, so any slide catches
+// one: little ones just tap and watch. Rising challenge after the goal: only
+// one hole has fish (it moves after every catch), penguins also set off by
+// themselves, faster and more of them on the chute every star; from 3 stars
+// the fish swim to another hole now and then, and from 4 stars a penguin
+// sometimes sets off before the last one has landed. A penguin landing in an
+// empty hole just splashes about (the combo ends, nothing is lost).
+// A relative's turn sends their own golden penguin to the front of the queue:
+// it finds fish in any hole (worth 3). A live cheer makes a shiny fish with
+// the cheerer's face leap into one hole (worth 3 to the penguin that gets it).
 import { h, rand, pick, clamp } from '../fx.js';
 import { challenge } from '../challenge.js';
 import * as sc from '../scenes.js';
@@ -27,20 +30,16 @@ export default {
   goal: { n: 10, icon: '🐟' },
   stars: [14, 38, 70],
   music: 'greensleeves',
-  background: 'linear-gradient(180deg, #06102e 0%, #0f2350 30%, #23467a 42%, #a9d4f0 43%, #dff1fc 70%, #c7e4f7 100%)',
+  background: 'linear-gradient(180deg, #06102e 0%, #0f2350 30%, #23467a 35%, #a9d4f0 36%, #dff1fc 70%, #c7e4f7 100%)',
   setup(api) {
     const stage = api.stage;
-    const chg = challenge(api, { per: 8 });
-    // after an empty slide the next catch only finds the rhythm again: points, but no climb
-    let recover = 0;
-    const slip = () => { chg.miss(); if (api.goalDone) recover = 1; };
-    const score = (n, x, y, c) => recover > 0 ? (recover--, api.addPoints(n * chg.level, x, y, c)) : chg.hit(n, x, y, c);
+    const chg = challenge(api, { per: 6 });
     sc.stars(stage, 45, 34);
     sc.aurora(stage);
     // a second, greener aurora ribbon for this lake
     stage.append(h('div', { style: { position: 'absolute', left: '-20%', right: '-20%', top: '6%', height: '26%', pointerEvents: 'none', zIndex: 0, background: 'linear-gradient(100deg, transparent 10%, rgba(90, 255, 180, .28) 30%, rgba(120, 220, 255, .22) 50%, rgba(190, 130, 255, .2) 70%, transparent 90%)', borderRadius: '50%', animation: 'aurora 9s ease-in-out -3s infinite alternate-reverse' } }));
 
-    const horizon = () => api.H * 0.43;
+    const horizon = () => api.H * (api.H < 480 ? 0.24 : 0.36); // short landscape stages keep more ice
     const depth = y => clamp((y - horizon()) / (api.H - horizon()), 0, 1);
     const persp = y => 0.68 + 0.4 * depth(y);
     const u = () => Math.max(0.65, Math.min(1.25, Math.min(api.W / 420, api.H / 700)));
@@ -113,6 +112,7 @@ export default {
         g.strokeStyle = `rgba(160,230,255,${t.life * 0.6})`; g.lineWidth = 3 * t.w;
         g.stroke();
       }
+      drawChutes();
       // snowfall
       g.fillStyle = '#fff';
       for (const f of flakes) {
@@ -124,6 +124,72 @@ export default {
       g.globalAlpha = 1;
     }
 
+    // ---------------------------------------------------------------- the chute: igloo -> A -> B|C -> four holes
+    const HOLE_X = [0.12, 0.37, 0.63, 0.88];
+    // the chute runs from the igloo door (start) down to the holes near the front of the lake
+    const start = { get x() { return api.W / 2; }, get y() { return horizon() + 74 * u(); } };
+    const bottom = () => api.H - 44 * u();
+    const node = (fx, fy) => ({ fx, fy, get x() { return this.fx * api.W; }, get y() { return start.y + this.fy * (bottom() - start.y); } });
+    const holes = HOLE_X.map((fx, i) => Object.assign(node(fx, 1), { i, fish: true, gift: null }));
+    const A = Object.assign(node(0.5, 0.3), { gate: true, dir: 0 });
+    const B = Object.assign(node(0.25, 0.64), { gate: true, dir: 0 });
+    const C = Object.assign(node(0.75, 0.64), { gate: true, dir: 1 });
+    A.kids = [B, C]; B.kids = [holes[0], holes[1]]; C.kids = [holes[2], holes[3]];
+    const gates = [A, B, C];
+    const edges = [[start, A], [A, B], [A, C], [B, holes[0]], [B, holes[1]], [C, holes[2]], [C, holes[3]]];
+    const open = (a, b) => a === start || a.kids[a.dir] === b;
+
+    function drawChutes() {
+      const s = u();
+      g.lineCap = 'round';
+      // the icy grooves
+      for (const [a, b] of edges) {
+        g.strokeStyle = 'rgba(120, 180, 225, .5)'; g.lineWidth = 30 * s;
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+        g.strokeStyle = 'rgba(255, 255, 255, .85)'; g.lineWidth = 18 * s; g.stroke();
+      }
+      // the way the signposts point now glows softly
+      for (const [a, b] of edges) {
+        if (!open(a, b)) continue;
+        g.strokeStyle = 'rgba(255, 214, 110, .75)'; g.lineWidth = 6 * s;
+        g.setLineDash([10 * s, 10 * s]); g.lineDashOffset = -api.time * 30 * s;
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      }
+      g.setLineDash([]);
+    }
+
+    // signposts: a little wooden sign with an arrow; tap to switch it
+    const signHtml = `<div style="position:relative;width:76px;height:76px">
+      <div style="position:absolute;left:50%;top:6px;width:66px;height:66px;margin-left:-33px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#c98a52,#8a5128 70%,#5e3517);border:3px solid #fff3dc;box-shadow:0 4px 0 rgba(40,60,100,.35),0 0 18px rgba(255,220,140,.55)"></div>
+      <svg class="arrow" viewBox="0 0 64 64" style="position:absolute;left:6px;top:12px;width:64px;height:64px;transition:transform .18s ease-out">
+        <path d="M14 32 H46 M34 20 L48 32 L34 44" fill="none" stroke="#fff6dd" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>`;
+    for (const gt of gates) {
+      gt.s = api.sprite({ html: signHtml, size: 76, z: 6, r: 40, tap: () => flip(gt) });
+      gt.arrow = gt.s.el.querySelector('.arrow');
+      gt.wob = 0;
+    }
+    function pointSign(gt) {
+      const k = gt.kids[gt.dir];
+      gt.arrow.style.transform = `rotate(${Math.atan2(k.y - gt.y, k.x - gt.x)}rad)`;
+    }
+    function flip(gt) {
+      gt.dir = 1 - gt.dir;
+      gt.wob = 1;
+      pointSign(gt);
+      api.sfx.tick();
+      api.sparkle(gt.x, gt.y, 5, ['#ffe9a8', '#ffffff']);
+    }
+
+    // fishing holes, with fish leaping in the ones that have fish
+    const holeHtml = '<div style="width:84px;height:32px;border-radius:50%;background:radial-gradient(ellipse,#0b2c4f 40%,#2d6a9a 70%,rgba(255,255,255,.95) 72%,transparent 80%)"></div>';
+    for (const ho of holes) {
+      ho.s = api.sprite({ html: holeHtml, size: 84, z: 2 });
+      ho.f = api.sprite({ emoji: '🐟', size: 46, z: 3 });
+      ho.f.data = { t: rand(0, 3) };
+      ho.glow = null;
+    }
+
     // ---------------------------------------------------------------- igloo and the penguin queue
     const igloo = api.sprite({
       html: `<div style="position:relative;width:130px;height:80px">
@@ -131,9 +197,8 @@ export default {
         <div style="position:absolute;inset:0;border-radius:65px 65px 6px 6px;background:repeating-linear-gradient(0deg,transparent 0 18px,rgba(120,160,200,.35) 18px 20px)"></div>
         <div style="position:absolute;left:44px;bottom:0;width:42px;height:38px;border-radius:21px 21px 0 0;background:radial-gradient(circle at 50% 80%,#ffcf7a,#d9822b 60%,#5a2e14);box-shadow:0 0 22px 6px rgba(255,170,70,.55)"></div>
       </div>`,
-      size: 130, x: api.W / 2, y: api.H - 56, z: 3,
+      size: 130, z: 3, r: 50, tap: () => { if (!launch()) api.sfx.tap(); },
     });
-    const launch = () => ({ x: api.W / 2, y: api.H - 52 * u() });
 
     const fam = api.family;
     const face = (m, size) => (fam ? fam.avatar(m, size) : avatar(m, size));
@@ -146,139 +211,88 @@ export default {
         <div style="position:absolute;left:46px;top:46px;width:8px;height:18px;border-radius:3px;background:${color};transform:rotate(-12deg)"></div>
       </div>`;
     }
-
-    // a few penguins waiting by the igloo, bobbing happily
     const waiting = [];
-    function refillQueue() {
-      while (waiting.length < 3) {
-        const who = folk[folkIdx++ % folk.length];
-        const p = api.sprite({ html: penguinHtml(who.color || '#e63946'), size: 80, x: 0, y: 0, z: 4 });
-        p.data = { who, slot: waiting.length, t: rand(0, 6) };
-        waiting.push(p);
+    function makePenguin(who, gift = false) {
+      const p = api.sprite({ html: penguinHtml(who.color || '#e63946'), size: 80, z: 5 });
+      p.data = { who, gift, t: rand(0, 6) };
+      if (gift) {
+        p.el.style.filter = 'drop-shadow(0 0 12px #ffd84d) drop-shadow(0 0 4px #fff)';
+        const fc = face(who, 34);
+        Object.assign(fc.style, { position: 'absolute', left: '50%', top: '-20px', marginLeft: '-17px' });
+        p.el.append(fc);
       }
+      p.x = start.x; p.y = start.y - 20;
+      return p;
+    }
+    function refillQueue() {
+      while (waiting.length < 3) waiting.push(makePenguin(folk[folkIdx++ % folk.length]));
     }
     function placeQueue(dt) {
-      const L = launch();
+      const s = u();
       waiting.forEach((p, i) => {
         const side = i === 0 ? 0 : i % 2 ? -1 : 1;
-        const tx = i === 0 ? L.x : L.x + side * (88 + (i > 2 ? 40 : 0)) * u();
-        const ty = i === 0 ? L.y - 2 : L.y + 4;
+        const tx = start.x + side * 92 * s, ty = start.y - (i === 0 ? 0 : 26 * s);
         p.data.t += dt;
         p.x += (tx - p.x) * Math.min(1, dt * 8);
         p.y += (ty - p.y) * Math.min(1, dt * 8);
-        p.scale = u() * (i === 0 ? 1 : 0.9);
+        p.scale = s * (i === 0 ? 0.85 : 0.72);
         p.rot = Math.sin(p.data.t * 5) * 0.08;
         p.el.style.zIndex = i === 0 ? 5 : 4;
       });
     }
     refillQueue();
-    waiting.forEach((p, i) => { p.x = launch().x + (i === 0 ? 0 : (i % 2 ? -1 : 1) * 88); p.y = launch().y; });
 
-    // ---------------------------------------------------------------- fish
-    const fish = [];
-    function spawnFish(first = false, from = null, at = null) {
-      if (!from && !at && fish.filter(f => !f.data.gone).length >= (api.goalDone ? chg.pick([4, 5, 5, 6, 6]) : 3)) return null;
-      const gold = from || (!first && Math.random() < 0.1);
-      const L = launch();
-      let x, y, tries = 0;
-      if (at) ({ x, y } = at);
-      else do {
-        x = rand(50, api.W - 50);
-        y = first ? horizon() + (api.H - horizon()) * 0.42 : rand(horizon() + 40, api.H - 150 * u());
-        tries++;
-      } while (tries < 30 && (Math.hypot(x - L.x, y - L.y) < 140 || fish.some(f => Math.hypot(f.x - x, f.y - y) < 90)));
-      const hole = api.sprite({ html: '<div style="width:70px;height:26px;border-radius:50%;background:radial-gradient(ellipse,#0b2c4f 40%,#2d6a9a 70%,rgba(255,255,255,.9) 72%,transparent 80%)"></div>', size: 70, x, y: y + 18, z: 2 });
-      hole.scale = 0;
-      const f = api.sprite({ emoji: gold ? '🐠' : '🐟', size: 64, x, y: y + 18, z: 3, r: 40, tap: null });
-      if (gold) f.el.style.filter = 'drop-shadow(0 0 12px #ffd84d)';
-      if (from) {
-        f.el.style.filter = 'drop-shadow(0 0 14px #ff9cc0) drop-shadow(0 0 4px #fff)';
-        const fc = face(from, 32); Object.assign(fc.style, { position: 'absolute', left: '50%', top: '-22px', marginLeft: '-16px' }); f.el.append(fc);
-      }
-      const dir = at ? at.dir : Math.random() < 0.5 ? -1 : 1;
-      // after the goal the fish skitter across the ice; from 4 stars they dip under it now and then
-      const vx = at ? at.vx : api.goalDone && !first ? dir * chg.pick([45, 60, 80, 100, 120]) * rand(0.8, 1.2) * u() : 0;
-      f.data = { hole, gold, homeY: y, t: 0, from, life: first ? 99 : from ? 7 : (api.goalDone ? rand(5.5, 7) : rand(4.5, 6)), gone: false, dir, vx, hide: chg.level >= 4 && !from ? rand(1.4, 2.6) : 0 };
-      fish.push(f);
-      api.sfx.pop();
-      return f;
-    }
-    // from 2 stars: a line of fish skating past together, lined up on a ray from the igloo
-    function spawnLine() {
-      const L = launch();
-      const n = chg.pick([1, 3, 3, 4, 4]);
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      const vx = dir * chg.pick([45, 50, 65, 80, 95]) * u();
-      const ang = -Math.PI / 2 + rand(-0.7, 0.7);
-      const d0 = 150 * u(), step = Math.min(85 * u(), ((L.y - horizon() - 40) - d0) / Math.max(1, n - 1));
-      for (let k = 0; k < n; k++) {
-        const d = d0 + k * step;
-        const x = clamp(L.x + Math.cos(ang) * d, 50, api.W - 50), y = Math.max(horizon() + 40, L.y + Math.sin(ang) * d);
-        spawnFish(false, null, { x, y, dir, vx });
-      }
-    }
-
-    function removeFish(f) {
-      const i = fish.indexOf(f);
-      if (i >= 0) fish.splice(i, 1);
-    }
-
-    // ---------------------------------------------------------------- sliding penguins
+    // ---------------------------------------------------------------- sliding
     const sliders = [];
-    const caughtFish = [];
-    function slideTo(tx, ty) {
-      // forgiving aim: a tap near a fish goes straight for it (only very near, after the goal)
-      let best = null, bd = chg.pick([95, 50, 40, 30, 26]) * u();
-      for (const f of fish) {
-        if (f.data.gone || f.data.caught) continue;
-        const d = Math.hypot(f.x - tx, f.y - ty);
-        if (d < bd) { bd = d; best = f; }
+    let lastLaunch = -9;
+    const maxOnChute = () => (api.goalDone ? chg.pick([2, 2, 3, 3, 3]) : 2);
+    const speed = () => (api.goalDone ? chg.pick([250, 285, 320, 355, 390]) : 230) * u();
+    function launch() {
+      const on = sliders.filter(p => p.data.phase === 'slide').length;
+      if (api.time - lastLaunch < 0.45 || on >= maxOnChute()) {
+        // not yet: the front penguin hops on the spot, eager to go
+        if (waiting[0]) waiting[0].boing();
+        return false;
       }
-      if (best) { tx = best.x; ty = best.y; }
-      ty = Math.max(ty, horizon() + 30);
+      lastLaunch = api.time;
       const p = waiting.shift();
       refillQueue();
-      const L = launch();
-      const dx = tx - L.x, dy = ty - L.y, dist = Math.hypot(dx, dy) || 1;
-      // overshoot a little past the target so it feels like a real slide
-      const over = 40 * u();
-      p.data = { ...p.data, sx: L.x, sy: L.y, ex: tx + (dx / dist) * over, ey: ty + (dy / dist) * over, t: 0, dur: 0.35 + (dist + over) / (900 * u()), angle: Math.atan2(dy, dx), caught: 0, phase: 'slide', last: { x: L.x, y: L.y } };
-      p.x = L.x; p.y = L.y;
-      p.el.style.zIndex = 6;
-      p.data.caught = 0;
+      Object.assign(p.data, { phase: 'slide', from: { x: p.x, y: p.y }, to: A, k: 0 });
+      p.scale = u() * 0.9;
+      p.el.style.zIndex = 7;
       sliders.push(p);
       api.sfx.whoosh();
-    }
-
-    // after the goal the next penguin needs a moment to waddle up to the start: make each slide count
-    let readyAt = 0;
-    api.onTap((x, y) => {
-      if (api.goalDone && api.time < readyAt) { api.sfx.tick(); waiting[0].scale *= 1.1; return true; }
-      readyAt = api.time + chg.pick([0.75, 0.8, 0.85, 0.9, 0.9]);
-      slideTo(x, y);
+      api.hideHint();
       return true;
-    });
-
-    function scoop(p, f) {
-      f.data.caught = true;
-      f.data.by = p;
-      f.opacity = 1;
-      removeFish(f);
-      caughtFish.push(f);
-      p.data.caught++;
-      if (f.data.from) { api.sfx.bonus(); score(3, f.x, f.y, '#ff9cc0'); api.float(f.x, f.y - 50, '❤️'); }
-      else if (f.data.gold) { api.sfx.bonus(); score(5, f.x, f.y, '#ffd84d'); }
-      else { api.sfx.chime(); score(f.data.vx ? 2 : 1, f.x, f.y); }
-      if (p.data.caught >= 2) {
-        api.sfx.bell();
-        api.addPoints((p.data.caught - 1) * chg.level, f.x, f.y - 40, '#9be8ff');
-        api.float(f.x, f.y - 70, '×' + p.data.caught, '#9be8ff');
-      }
-      api.goalStep();
-      if (!p.data.popped) { p.data.popped = true; cheerFrom(p.data.who, p.x, p.y); }
     }
+    api.onMiss((x, y) => { api.ripple(x, y); if (!launch()) api.sfx.tap(); });
 
-    function cheerFrom(who, x, y) {
+    // after the present, penguins also set off by themselves
+    api.every(() => (api.goalDone ? chg.pick([3400, 2900, 2500, 2200, 1900]) : 1000), () => {
+      if (!api.goalDone) return;
+      launch();
+      // from 4 stars a second one sometimes follows close behind
+      if (chg.level >= 4 && Math.random() < 0.35) api.after(700, launch);
+    }, 2000);
+
+    // ---------------------------------------------------------------- fish
+    // before the present every hole has fish; after it, one hole (it moves after a catch)
+    function fishy(ho) { return ho.fish || !!ho.gift; }
+    function moveFish(away) {
+      if (!api.goalDone) return;
+      const opts = holes.filter(ho => ho !== away);
+      holes.forEach(ho => { ho.fish = false; });
+      const to = pick(opts);
+      to.fish = true;
+      to.f.data.t = 0;
+      api.sparkle(to.x, to.y, 6, ['#bfefff', '#ffffff']);
+    }
+    let wasDone = false;
+    api.every(() => (chg.level >= 3 ? chg.pick([0, 0, 5200, 4400, 3600]) : 1000), () => {
+      if (api.goalDone && chg.level >= 3) moveFish(holes.find(ho => ho.fish));
+    }, 4000);
+
+    function popFace(who, x, y) {
       const a = api.sprite({ html: '', size: 44, x, y: y - 50, z: 9 });
       a.el.append(face(who, 44));
       a.data = { t: 0 };
@@ -287,12 +301,54 @@ export default {
     }
     const popups = [];
 
-    // a live cheer from a relative: a big shiny fish wearing their face leaps out of the ice (worth 3)
-    fam?.onCheer(m => spawnFish(false, m));
-    // a relative's turn: their shiny fish leaps out of the ice for your next penguin
-    fam?.onTurn(m => spawnFish(false, m));
-    // a relative playing along: a splash in their colour where they sent their penguin
-    fam?.onTap((m, x, y) => api.sparkle(x, y, 8, [m.color, '#bfe9ff', '#ffffff']));
+    function land(p, ho) {
+      const d = p.data;
+      d.phase = 'happy'; d.t = 0; d.hole = ho;
+      p.x = ho.x; p.y = ho.y - 14 * u();
+      if (d.gift || fishy(ho)) {
+        const pts = d.gift || ho.gift ? 3 : 1;
+        api.sfx.munch();
+        api.sparkle(ho.x, ho.y, 10, ['#ffffff', '#bfefff', '#ffd84d']);
+        chg.hit(pts, ho.x, ho.y - 50, pts > 1 ? '#ffd84d' : undefined);
+        api.goalStep();
+        popFace(d.who, ho.x, ho.y - 30);
+        if (ho.gift) { popFace(ho.gift, ho.x + 30, ho.y - 10); ho.gift = null; ho.glow?.remove(); ho.glow = null; }
+        if (!d.gift && ho.fish) moveFish(ho);
+        api.sfx.giggle();
+      } else {
+        // an empty hole: a splash and a puzzled penguin
+        api.ripple(ho.x, ho.y);
+        api.sfx.soft();
+        api.float(ho.x, ho.y - 40, '💦');
+        chg.miss();
+      }
+    }
+
+    // ---------------------------------------------------------------- the family
+    // a relative's turn: their golden penguin jumps to the front of the queue (any hole has fish for it)
+    fam?.onTurn(m => {
+      const p = makePenguin(m, true);
+      waiting.unshift(p);
+      while (waiting.length > 4) waiting.pop().remove();
+      api.sfx.bell();
+    });
+    // a live cheer: a shiny fish with their face leaps into one hole (worth 3)
+    fam?.onCheer(m => {
+      const ho = pick(holes.filter(o => !o.gift).length ? holes.filter(o => !o.gift) : holes);
+      ho.glow?.remove();
+      ho.gift = m;
+      ho.glow = h('div', { style: { position: 'absolute', zIndex: 4, pointerEvents: 'none', width: '46px', height: '46px', marginLeft: '-23px', marginTop: '-23px', borderRadius: '50%', boxShadow: '0 0 18px 6px rgba(255, 216, 77, .8)', animation: 'flicker 1.4s ease-in-out infinite' } });
+      ho.glow.append(face(m, 46));
+      stage.append(ho.glow);
+      api.sparkle(ho.x, ho.y, 10, ['#ffd84d', '#ffffff']);
+    });
+    // a relative playing along: the signpost nearest their tap wiggles in their colour
+    fam?.onTap((m, x, y) => {
+      let best = gates[0];
+      for (const gt of gates) if (Math.hypot(gt.x - x, gt.y - y) < Math.hypot(best.x - x, best.y - y)) best = gt;
+      best.wob = Math.max(best.wob, 0.6);
+      api.sparkle(best.x, best.y, 5, [m.color, '#ffffff']);
+    });
 
     // relatives playing this door right now skate along the far shore, waving
     const skaters = new Map();
@@ -310,124 +366,97 @@ export default {
     syncSkaters();
     fam?.onPresence(syncSkaters);
 
-    // first fish, with the hand hint
-    const first = spawnFish(true);
-    api.hint(first);
-    let spawnNo = 0;
-    api.every(() => api.goalDone ? chg.pick([1300, 1300, 1200, 1100, 1000]) : 1500, () => {
-      if (api.goalDone && chg.level >= 2 && ++spawnNo % 3 === 0 && fish.length < chg.pick([4, 5, 5, 6, 6])) spawnLine();
-      else spawnFish();
-    }, 900);
+    // the first penguin waits under the hint hand
+    api.hint(waiting[0]);
 
-    // the skilled bot (tests): lead a moving fish so the penguin arrives with it
-    function slideTime(dist) {
-      const over = 40 * u(), dur = 0.35 + (dist + over) / (900 * u());
-      const e = dist / (dist + over);
-      return (1 - Math.cbrt(1 - e)) * dur;
-    }
+    // the skilled bot (tests): switch the signposts ahead of each penguin, then send the next one
+    const target = () => holes.find(ho => ho.gift) || holes.find(ho => ho.fish) || holes[0];
+    const wantDir = (gt, ho) => (gt === A ? (ho.i < 2 ? 0 : 1) : ho.i % 2);
     api.bot = () => {
-      if (api.goalDone && api.time < readyAt) return null;
-      const L = launch();
-      let best = null, bs = -Infinity;
-      for (const f of fish) {
-        const d = f.data;
-        if (d.caught || d.gone || d.t < 0.45 || d.t > d.life - 0.6) continue;
-        let px = f.x, py = d.homeY;
-        for (let k = 0; k < 4; k++) { const tt = slideTime(Math.hypot(px - L.x, py - L.y)); px = f.x + d.vx * tt; }
-        if (px < 30 || px > api.W - 30) continue;
-        // prefer fish whose lead line passes other fish too
-        let score = d.gold || d.from ? 3 : 1;
-        for (const o of fish) if (o !== f && !o.data.caught && Math.abs(o.data.vx - d.vx) < 1 && Math.hypot(o.x - f.x, o.y - f.y) < 260) score += 1;
-        score -= Math.hypot(px - L.x, py - L.y) / 600;
-        if (score > bs) { bs = score; best = { x: px, y: py } }
+      const ho = target();
+      for (const p of sliders) {
+        const d = p.data;
+        if (d.phase !== 'slide' || d.gift) continue;
+        const ahead = d.to === A ? [A, ho.i < 2 ? B : C] : d.to.gate ? [d.to] : [];
+        const wrong = ahead.find(gt => gt.dir !== wantDir(gt, ho));
+        if (wrong) return { x: wrong.x, y: wrong.y, wait: 120 };
+        break; // only steer the front penguin; the next one gets the switches after it
       }
-      if (!best) return null;
-      // aim a little past the far end of a line
-      return { ...best, wait: 380 };
+      if (sliders.some(p => p.data.phase === 'slide')) return null;
+      return { x: igloo.x, y: igloo.y, wait: 200 };
     };
 
     // ---------------------------------------------------------------- loop
+    let laidOut = '';
     api.loop(dt => {
-      igloo.x = api.W / 2; igloo.y = api.H - 56 * u(); igloo.scale = u();
+      const s = u();
+      igloo.x = api.W / 2; igloo.y = start.y - 30 * s; igloo.scale = s;
+      const key = api.W + 'x' + api.H;
+      if (key !== laidOut) {
+        laidOut = key;
+        gates.forEach(pointSign);
+        const hp = horizon() / api.H * 100;
+        stage.style.background = `linear-gradient(180deg, #06102e 0%, #0f2350 ${hp * 0.7}%, #23467a ${hp - 1}%, #a9d4f0 ${hp}%, #dff1fc 70%, #c7e4f7 100%)`;
+      }
+      if (api.goalDone && !wasDone) {
+        // the present is open: from now on only one hole has fish
+        wasDone = true;
+        holes.forEach(ho => { ho.fish = false; });
+        pick(holes).fish = true;
+      }
       placeQueue(dt);
 
-      for (let i = fish.length - 1; i >= 0; i--) {
-        const f = fish[i], d = f.data;
-        d.t += dt;
-        const s = persp(d.homeY) * u();
-        if (!d.caught && d.vx && d.t > 0.45 && d.t < d.life) {
-          // skitter across the ice, bouncing off the shores
-          f.x += d.vx * dt;
-          if (f.x < 40 || f.x > api.W - 40) { d.vx = -d.vx; d.dir = -d.dir; f.x = clamp(f.x, 40, api.W - 40); }
-          // dip under the thin ice for a moment (from 4 stars)
-          const hidden = d.hide && (d.t % (d.hide + 0.9)) > d.hide;
-          f.opacity += ((hidden ? 0.08 : 1) - f.opacity) * Math.min(1, dt * 12);
-          if (hidden && Math.random() < dt * 2.5) api.ripple(f.x, f.y + 10);
-        } else if (!d.vx) d.hole.x = f.x;
-        // a moving fish leaves its hole behind and dives through a fresh one wherever it ends up
-        if (d.vx && !d.moved && !d.caught && d.t >= d.life) { d.moved = true; d.hole.x = f.x; d.hole.scale = 0; f.opacity = 1; }
-        if (!d.moved && d.vx && d.t > 0.45) d.hole.scale = Math.max(0, d.hole.scale - dt * 2);
-        else d.hole.scale = Math.min(s, d.hole.scale + dt * 4);
-        if (d.caught) continue;
-        if (d.t < 0.45) { // leap out of the hole
-          const k = d.t / 0.45;
-          f.y = d.homeY + 18 - Math.sin(k * Math.PI) * 60 * s - k * 18;
-          f.rot = d.dir * (k * 6.3);
-          f.scale = s * Math.min(1, k * 2);
-        } else if (d.t < d.life) { // flop about on the ice
-          f.y = d.homeY - Math.abs(Math.sin(d.t * 5)) * 10 * s;
-          f.rot = Math.sin(d.t * 9) * 0.5;
-          f.scale = s;
-        } else { // dive back home
-          const k = Math.min(1, (d.t - d.life) / 0.4);
-          f.y = d.homeY - Math.sin(k * Math.PI) * 40 * s + k * 18;
-          f.rot = d.dir * k * 3;
-          f.scale = s * (1 - k);
-          if (k >= 1) { d.gone = true; fish.splice(i, 1); f.remove(); api.sfx.soft(); fadeHole(d.hole); }
-        }
+      for (const gt of gates) {
+        gt.s.x = gt.x; gt.s.y = gt.y;
+        gt.wob = Math.max(0, gt.wob - dt * 3);
+        gt.s.scale = s * (0.82 + gt.wob * 0.12);
+        gt.s.rot = Math.sin(gt.wob * 18) * 0.12 * gt.wob;
+      }
+      for (const ho of holes) {
+        ho.s.x = ho.x; ho.s.y = ho.y; ho.s.scale = s;
+        if (ho.glow) { ho.glow.style.left = ho.x + 'px'; ho.glow.style.top = ho.y - 46 * s + 'px'; }
+        // fish leap in arcs out of a hole that has fish, and stay away from an empty one
+        const f = ho.f, fd = f.data;
+        fd.t += dt;
+        const on = ho.fish;
+        f.opacity += ((on ? 1 : 0) - f.opacity) * Math.min(1, dt * 6);
+        const k = (fd.t % 1.6) / 1.6;
+        f.x = ho.x + (k - 0.5) * 34 * s;
+        f.y = ho.y - 8 * s - Math.sin(k * Math.PI) * 46 * s;
+        f.rot = (k - 0.5) * 2.2;
+        f.scale = s * 0.9;
       }
 
       for (let i = sliders.length - 1; i >= 0; i--) {
         const p = sliders[i], d = p.data;
         if (d.phase === 'slide') {
-          d.t += dt;
-          const k = Math.min(1, d.t / d.dur);
-          const e = 1 - (1 - k) ** 3; // fast start, gentle glide to a stop
-          p.x = d.sx + (d.ex - d.sx) * e;
-          p.y = d.sy + (d.ey - d.sy) * e;
-          p.rot = d.angle + Math.PI / 2 + Math.sin(d.t * 30) * 0.05 * (1 - k);
-          p.scale = persp(p.y) * u();
-          trails.push({ x0: d.last.x, y0: d.last.y, x1: p.x, y1: p.y, life: 1, w: persp(p.y) * u() });
-          d.last = { x: p.x, y: p.y };
-          if (Math.random() < dt * 25 * (1 - k)) api.sparkle(p.x, p.y, 2, ['#ffffff', '#bfefff']);
-          for (const f of [...fish]) {
-            if (f.data.caught || f.data.gone) continue;
-            if (Math.hypot(f.x - p.x, f.y - p.y) < (api.goalDone ? chg.pick([52, 48, 44, 42, 40]) : 62) * persp(f.y) * u()) scoop(p, f);
+          const tx = d.to.x, ty = d.to.y;
+          const dx = tx - p.x, dy = ty - p.y, dist = Math.hypot(dx, dy);
+          const step = speed() * dt;
+          const lx = p.x, ly = p.y;
+          if (dist <= step) {
+            p.x = tx; p.y = ty;
+            if (d.to.gate) {
+              d.to.wob = Math.max(d.to.wob, 0.4);
+              d.to = d.to.kids[d.to.dir];
+            } else land(p, d.to);
+          } else {
+            p.x += dx / dist * step; p.y += dy / dist * step;
+            p.rot = Math.atan2(dy, dx) * 0.5 - Math.PI / 4 + Math.sin(api.time * 30) * 0.04;
           }
-          if (k >= 1) { d.phase = 'happy'; d.t = 0; api.sfx.giggle(); if (!d.caught) slip(); }
+          trails.push({ x0: lx, y0: ly, x1: p.x, y1: p.y, life: 1, w: s * 0.8 });
+          if (Math.random() < dt * 12) api.sparkle(p.x, p.y, 2, ['#ffffff', '#bfefff']);
         } else if (d.phase === 'happy') {
           d.t += dt;
           p.rot += (0 - p.rot) * Math.min(1, dt * 10);
-          p.y = d.ey - Math.abs(Math.sin(d.t * 10)) * 16 * persp(d.ey);
+          p.y = d.hole.y - 14 * s - Math.abs(Math.sin(d.t * 10)) * 16 * s;
           if (d.t > 0.6) { d.phase = 'waddle'; d.t = 0; d.wdir = p.x < api.W / 2 ? -1 : 1; }
         } else {
           d.t += dt;
-          p.x += d.wdir * 110 * u() * dt;
+          p.x += d.wdir * 110 * s * dt;
           p.rot = Math.sin(d.t * 14) * 0.18;
-          p.opacity = Math.max(0, 1 - d.t / 2.2);
-          if (d.t > 2.2 || p.x < -60 || p.x > api.W + 60) { p.remove(); sliders.splice(i, 1); }
-        }
-      }
-
-      // caught fish fly into the penguin's beak
-      for (let i = caughtFish.length - 1; i >= 0; i--) {
-        const f = caughtFish[i], d = f.data;
-        const p = d.by;
-        f.x += (p.x - f.x) * Math.min(1, dt * 14);
-        f.y += (p.y - f.y) * Math.min(1, dt * 14);
-        f.scale *= 1 - dt * 5;
-        if (f.scale < 0.12) {
-          d.gone = true; caughtFish.splice(i, 1); f.remove(); api.sfx.munch(); fadeHole(d.hole);
+          p.opacity = Math.max(0, 1 - d.t / 1.6);
+          if (d.t > 1.6 || p.x < -60 || p.x > api.W + 60) { p.remove(); sliders.splice(i, 1); }
         }
       }
 
@@ -435,7 +464,7 @@ export default {
         const a = popups[i];
         a.data.t += dt;
         a.y -= 50 * dt;
-        a.scale = Math.min(1, a.data.t * 5) * u();
+        a.scale = Math.min(1, a.data.t * 5) * s;
         a.opacity = Math.max(0, 1 - Math.max(0, a.data.t - 0.8) / 0.5);
         if (a.data.t > 1.3) { a.remove(); popups.splice(i, 1); }
       }
@@ -444,7 +473,7 @@ export default {
         k.t += dt;
         k.s.x += k.dir * 45 * dt;
         if (k.s.x < 30 || k.s.x > api.W - 30) k.dir *= -1;
-        k.s.y = horizon() + 26 + Math.sin(k.t * 2) * 3;
+        k.s.y = horizon() + 22 + Math.sin(k.t * 2) * 3;
         k.s.rot = Math.sin(k.t * 4) * 0.15;
         k.s.scale = 0.8;
       }
@@ -453,17 +482,6 @@ export default {
       sceneryDt += dt;
       if (sceneryDt >= 1 / 32) { draw(sceneryDt); sceneryDt = 0; }
     });
-
-    function fadeHole(hole) {
-      if (hole.data.fading) return;
-      hole.data.fading = true;
-      const step = () => {
-        if (!hole.alive) return;
-        hole.scale -= 0.08;
-        if (hole.scale <= 0.05) hole.remove(); else api.after(30, step);
-      };
-      api.after(200, step);
-    }
 
     draw(0);
   },
