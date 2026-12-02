@@ -178,11 +178,23 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .fam-member.online .avatar { opacity: 1; box-shadow: 0 0 0 3px var(--lamp), 0 0 18px 2px rgba(255, 210, 122, .45); }
 .fam-member.online::after {
   content: ""; position: absolute; top: 2px; right: 6px; width: 14px; height: 14px; border-radius: 50%;
-  background: #4fd18b; border: 3px solid var(--night);
+  z-index: 3; background: #4fd18b; border: 3px solid var(--night);
 }
 .fam-name { font-size: 13px; font-weight: 800; color: var(--cream); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fam-badge { position: absolute; top: 30px; left: 0; font-size: 22px; animation: pulse 1s infinite; }
-.fam-score { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 900; background: var(--gold); color: #3a2a00; padding: 1px 7px; border-radius: 10px; white-space: nowrap; }
+/* someone playing live: the game's icon sits on the top-left edge of the circle
+   (mirrors the online dot top-right) and their score is a small tag on the
+   bottom edge, so neither covers the face nor gets clipped by the strip */
+.fam-badge {
+  position: absolute; top: -2px; left: 2px; z-index: 3; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 14px; background: var(--night); border: 2px solid #ff4d6d;
+}
+.fam-score {
+  position: absolute; top: 40px; left: 50%; transform: translateX(-50%); z-index: 3;
+  display: flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 900; line-height: 1;
+  background: var(--gold); color: #3a2a00; padding: 2px 6px 1px; border-radius: 10px; white-space: nowrap;
+  box-shadow: 0 0 0 2px var(--night);
+}
+.fam-score .emoji { font-size: 11px; }
 .family-strip-wrap { display: flex; flex-direction: column; align-items: center; }
 .fam-invite { width: 54px; height: 54px; font-size: 32px; font-weight: 800; line-height: 1; color: #ffe7ad; background: #1c2c60; border: 2px solid rgba(242, 193, 78, .5); }
 .fam-join { display: flex; align-items: center; gap: 4px; padding: 8px 16px; border-radius: 30px; background: #1c2c60; border: 2px dashed var(--line); font-size: 30px; }
