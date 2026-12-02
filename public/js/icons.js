@@ -328,8 +328,6 @@ let observer = null;
 export function startIconizer(root = document.body) {
   if (observer || typeof MutationObserver === 'undefined') return;
   iconize(root);
-  // pictures CSS can use: a door where someone is playing right now
-  document.documentElement.style.setProperty('--ico-live', `url("${artURL('eyes')}")`);
   observer = new MutationObserver(list => {
     for (const r of list) {
       if (r.type === 'characterData') swapText(r.target);

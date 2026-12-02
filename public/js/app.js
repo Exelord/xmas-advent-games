@@ -172,7 +172,7 @@ function snowTrail(today) {
     const side = day === DAYS ? 'mid' : day % 2 ? 'left' : 'right';
     const stop = h('div', { class: `stop ${side}` + (open ? '' : ' later') + (day === here ? ' here' : '') });
     stop.dataset.day = day;
-    const spot = h('div', { class: 'door-spot' }, door(day, today));
+    const spot = h('div', { class: 'door-spot' }, door(day, today), doorLive(day));
     const chapter = open && ch
       ? storyCard(ch, [story.PIP, story.MOSS, story.SPARK, ch.prop], '', day)
       : h('div', { class: 'story frosted', 'aria-hidden': 'true' },
@@ -673,6 +673,23 @@ function picture(emoji, cls) {
   return h('span', { class: cls + ' drawn' }, h('img', { class: 'art-img', src: artURL(name), alt: '', draggable: 'false', decoding: 'async' }));
 }
 
+/** relatives playing (or waiting to play) this door right now, not me */
+function inDoor(day) {
+  const meId = store.player()?.id;
+  return net.onlineList().filter(o => (o.state === 'playing' || o.state === 'lobby') && o.day === day && o.id !== meId)
+    .map(o => net.member(o.id)).filter(Boolean);
+}
+
+/** their faces on the door's top corner, each with a red "live" ring, so it is
+ *  clear who is in there (sits on the door spot, outside the door's clip) */
+function doorLive(day) {
+  const inside = inDoor(day);
+  if (!inside.length) return null;
+  const faces = h('span', { class: 'door-live', 'aria-hidden': 'true' }, ...inside.slice(0, 2).map(m => avatar(m, 36)));
+  if (inside.length > 2) faces.append(h('span', { class: 'more' }, '+' + (inside.length - 2)));
+  return faces;
+}
+
 function door(day, today) {
   const game = gameFor(day);
   const unlocked = store.isUnlocked(day);
@@ -720,9 +737,7 @@ function door(day, today) {
     const next = store.nextDoor();
     if (next && next.day === day) doorClock(el, next);
   }
-  const meId = store.player()?.id;
-  // someone is playing this door right now
-  if (net.onlineList().some(o => (o.state === 'playing' || o.state === 'lobby') && o.day === day && o.id !== meId)) el.classList.add('live');
+  if (inDoor(day).length) el.classList.add('live');
 
   el.addEventListener('click', () => {
     unlock();
