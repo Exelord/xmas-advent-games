@@ -133,6 +133,9 @@ const TEXT = {
     // the family photo album
     photoTheme: "Today's photo:",
     photoNeeded: "Your photo comes first, then the game!",
+    photoWon: "You won the present! Now a photo of you for the family line.",
+    photoAdd: "Add your photo for today",
+    photoAddShort: "Add",
     photoBack: "Back",
     voteSub: "Photos from {date}. Tap the one you pick (not yourself).",
     voteGo: "Vote",
@@ -393,6 +396,9 @@ const TEXT = {
     // the family photo album
     photoTheme: "Dzisiejsze zdjęcie:",
     photoNeeded: "Najpierw zdjęcie, potem gra!",
+    photoWon: "Prezent wygrany! Teraz Twoje zdjęcie na rodzinny sznurek.",
+    photoAdd: "Dodaj swoje dzisiejsze zdjęcie",
+    photoAddShort: "Dodaj",
     photoBack: "Wróć",
     voteSub: "Zdjęcia z {date}. Stuknij to, które wybierasz (nie siebie).",
     voteGo: "Głosuję",
@@ -652,6 +658,9 @@ const TEXT = {
     // the family photo album
     photoTheme: "Poza de azi:",
     photoNeeded: "Întâi poza, apoi jocul!",
+    photoWon: "Ai câștigat cadoul! Acum o poză cu tine pentru sfoara familiei.",
+    photoAdd: "Adaugă poza ta de azi",
+    photoAddShort: "Adaugă",
     photoBack: "Înapoi",
     voteSub: "Pozele din {date}. Atinge-o pe cea aleasă (nu pe a ta).",
     voteGo: "Votez",
@@ -911,6 +920,9 @@ const TEXT = {
     // the family photo album
     photoTheme: "Dagens foto:",
     photoNeeded: "Först ditt foto, sedan spelet!",
+    photoWon: "Du vann paketet! Nu ett foto av dig till familjens snöre.",
+    photoAdd: "Lägg till ditt foto för idag",
+    photoAddShort: "Lägg till",
     photoBack: "Tillbaka",
     voteSub: "Foton från {date}. Tryck på den du väljer (inte dig själv).",
     voteGo: "Rösta",
@@ -1170,6 +1182,9 @@ const TEXT = {
     // the family photo album
     photoTheme: "La foto de hoy:",
     photoNeeded: "¡Primero tu foto, luego el juego!",
+    photoWon: "¡Ganaste el regalo! Ahora una foto tuya para la cuerda de la familia.",
+    photoAdd: "Añade tu foto de hoy",
+    photoAddShort: "Añadir",
     photoBack: "Volver",
     voteSub: "Fotos del {date}. Toca la que eliges (no la tuya).",
     voteGo: "Votar",

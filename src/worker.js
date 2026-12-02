@@ -710,6 +710,9 @@ async function photosApi(req, env, url, parts) {
   if (!who && (method === 'PUT' || method === 'DELETE') && !photoOpen(season, day, now)) return bad('photo time is over', 403);
 
   if (!who && method === 'PUT') {
+    // a photo is the reward for today's present: only after winning it in the game
+    const won = await env.DB.prepare('SELECT done FROM scores WHERE player_id = ? AND season = ? AND day = ?').bind(p.id, season, day).first();
+    if (!won?.done) return bad('win the present first', 403);
     const body = await readBody(req, 320 * 1024);
     if (!body) return bad('too big', 413);
     const img = cleanJpeg(fromB64(body.img, PHOTO_MAX));
@@ -725,6 +728,9 @@ async function photosApi(req, env, url, parts) {
   }
   const pid = cleanText(who, 40);
   if (pid && !act && method === 'GET') {
+    // the others' photos on a door show only once my own is there too
+    // (the line's winning photos are for everyone)
+    if (!(await r.canSeePhoto(season, day, p.id, pid))) return bad('add yours first', 403);
     const thumb = url.searchParams.get('s') === 'th';
     const buf = await r.getPhoto(season, day, pid, thumb);
     if (!buf) return bad('no photo', 404);
@@ -739,6 +745,7 @@ async function photosApi(req, env, url, parts) {
     const body = await readBody(req, 1024);
     const e = String(body?.e || '');
     if (!REACTIONS.includes(e)) return bad('bad reaction');
+    if (!(await r.canSeePhoto(season, day, p.id, pid))) return bad('add yours first', 403);
     const out = await r.reactPhoto(season, day, pid, p.id, e);
     if (!out) return bad('no photo', 404);
     return json({ ok: true, r: out });
@@ -1246,13 +1253,30 @@ export class FamilyRoom extends DurableObject {
       }
       votes[day] = out;
     }
-    return { photos, votes };
+    // the others' photos on a door are hidden until I hang mine there too;
+    // only each door's winners (once its vote is over) are for everyone
+    const mineOn = new Set(photos.filter(x => x.id === me).map(x => x.day));
+    const seen = photos.filter(x => x.id === me || mineOn.has(x.day) || votes[x.day]?.wins?.includes(x.id));
+    const hidden = {};
+    for (const x of photos) if (!seen.includes(x)) hidden[x.day] = (hidden[x.day] || 0) + 1;
+    return { photos: seen, votes, hidden };
   }
 
-  /** My vote on a door's photos (I can change it until the vote ends). */
+  /** May `me` see `owner`'s photo on a door: my own, any on a door where mine
+   *  hangs too, or a door's winner once its vote is over. */
+  async canSeePhoto(season, day, me, owner) {
+    if (me === owner) return true;
+    if (await this.ctx.storage.get(`pm:${season}:${day}:${me}`)) return true;
+    if (!voteDone(season, day, Date.now())) return false;
+    const { votes } = await this.listPhotos(season, me);
+    return !!votes[day]?.wins?.includes(owner);
+  }
+
+  /** My vote on a door's photos (I can change it until the vote ends). Only
+   *  the ones with a photo there see the others, so only they vote. */
   async votePhoto(season, day, voter, owner) {
     const photos = await this.ctx.storage.list({ prefix: `pm:${season}:${day}:` });
-    if (photos.size < 2 || !photos.has(`pm:${season}:${day}:${owner}`)) return false;
+    if (photos.size < 2 || !photos.has(`pm:${season}:${day}:${owner}`) || !photos.has(`pm:${season}:${day}:${voter}`)) return false;
     const key = `pv:${season}:${day}`;
     const v = (await this.ctx.storage.get(key)) || {};
     v[voter] = owner;
