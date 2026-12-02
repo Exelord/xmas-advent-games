@@ -159,31 +159,31 @@ toddler bot (random taps) must reach the goal, the skilled bot should reach ★�
 
 ## Every day has its own mechanic
 
-No two days play the same way. Keep it like this when changing a game:
+No two days play the same way (days 1 and 2 are the one known pair, kept by M's choice). Keep it like this when changing a game, and check a new mechanic against this whole table:
 
 | Day | Game | Core mechanic |
 |---|---|---|
 | 1 | Snow Globe | shake the globe and catch drifting stars |
-| 2 | Bauble Pop | pop floating baubles (the one "tap what floats" day) |
+| 2 | Bauble Pop | pop floating baubles (shares its core with day 1; kept as it is on purpose, Dec 2) |
 | 3 | Light the Tree | copy the twinkle: repeat the bulbs' sequence (memory, Simon) |
 | 4 | Build a Snowman | hold to roll a snowball, release at the right size |
 | 5 | Feed the Reindeer | pull the carrot: rapid tapping tug |
 | 6 | Present Peek | follow the present: shell game tracking |
 | 7 | Cookie Decorator | copy the card: choose a topping and place it |
 | 8 | Jingle Band | rhythm: tap on the beat |
-| 9 | Elf Peekaboo | whack-a-mole reaction |
+| 9 | Elf Peekaboo | hide and seek in the dark: sweep a lantern, follow clues |
 | 10 | Gingerbread House | trace the icing path |
 | 11 | Star Map | connect the dots in order |
 | 12 | Bird Feeder | balance the swinging feeder |
 | 13 | Aurora Painter | free painting sweeps |
 | 14 | Snowflake Catch | move a catcher |
 | 15 | Sleigh Hop | jump runner |
-| 16 | Penguin Slide | launch timing to intercept |
+| 16 | Penguin Slide | switch the ice tracks: route penguins to the fish |
 | 17 | Matching Mittens | memory pairs |
 | 18 | Cocoa Tower | drop and stack |
 | 19 | Ornament Sort | sort by colour |
 | 20 | Snowball Toss | aim and lead moving targets |
-| 21 | Ice Skater | timing on a path |
+| 21 | Ice Skater | slalom: steer a gliding skater through gates |
 | 22 | Toy Workshop | pick the right piece (shape puzzle) |
 | 23 | Chimney Drop | hold to fly: altitude control |
 | 24 | Christmas Eve Flight | finale: light the village, family tree |
@@ -265,19 +265,19 @@ Before opening a PR, check that:
 | 6 | present-peek.js | Present Peek | A toy hides in a present, they shuffle; tap the one with the toy | 10 |
 | 7 | cookie-decorator.js | Cookie Decorator | Pick a topping and stamp it where the order card shows | 5 cookies |
 | 8 | jingle-band.js | Jingle Band | Tap the instrument that lights up on the beat; you play Jingle Bells | 15 beats ✅ built |
-| 9 | elf-peekaboo.js | Elf Peekaboo | Elves peek out from behind presents, trees and chimneys; tap them and they giggle | 10 elves |
+| 9 | elf-peekaboo.js | Elf Peekaboo | Elves hide in a dark garden; shine the lantern on the hiding place that rustles to find them | 10 elves |
 | 10 | gingerbread-house.js | Gingerbread House | Pipe icing along the dotted line (drag, or tap near the line) | 8 lines |
 | 11 | star-map.js | Star Map | The next star pulses; tap stars in order to draw a tree or bell in the sky | 3 shapes |
 | 12 | bird-feeder.js | Bird Feeder | Tap a side to scatter seeds there; keep the swinging feeder level so the birds sing | 18 birds |
 | 13 | aurora-painter.js | Aurora Painter | Tap or drag to paint northern-light ribbons through floating sparkles | 35 sparkles |
 | 14 | snowflake-catch.js | Snowflake Catch | Tap where the mitten should go; missed flakes land softly | 15 flakes |
 | 15 | sleigh-hop.js | Sleigh Hop | Tap to hop the sleigh over soft hills; grab presents mid-air | 10 presents |
-| 16 | penguin-slide.js | Penguin Slide | Tap to send a penguin belly-sliding down the ice to scoop fish | 10 fish |
+| 16 | penguin-slide.js | Penguin Slide | Send penguins down a branching ice chute; switch the signposts so they land in the hole with fish | 10 fish |
 | 17 | matching-mittens.js | Matching Mittens | Memory match, 4 to 8 cards, then a new board; no penalty | 6 pairs |
 | 18 | cocoa-tower.js | Cocoa Tower | Tap to drop marshmallows into a swaying mug | 10 marshmallows |
 | 19 | ornament-sort.js | Ornament Sort | Tap an ornament; it flies to its colour branch or bounces back gently | 12 ornaments |
 | 20 | snowball-toss.js | Snowball Toss | Tap to throw; wobbly snowmen plop over with a puff | 10 snowmen |
-| 21 | ice-skater.js | Ice Skater | Tap as the skater glides over glowing marks to twirl | 12 twirls |
+| 21 | ice-skater.js | Ice Skater | Steer the always-gliding skater through candy-cane gates | 10 gates |
 | 22 | toy-workshop.js | Toy Workshop | Pick the missing piece from the elf's tray (tapping the toy gets help) | 10 toys |
 | 23 | chimney-drop.js | Chimney Drop | Hold to climb, let go to glide; skim low over chimneys (a tap drops a gift too) | 10 gifts |
 | 24 | christmas-eve-flight.js | Christmas Eve Flight | Santa's flight over the sleeping village: light windows, drop gifts. Ends with the season's family tree | 24 windows |

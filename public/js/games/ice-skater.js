@@ -1,27 +1,25 @@
-// Day 21: Ice Skater. Timing on a path. You glide a figure-eight across a
-// frozen pond at dusk. Glowing marks wait on the ice; tap when your blades are
-// over one to twirl and draw a frost flower. A tap right on the mark is a
-// "perfect" twirl (a bell, a star) and builds the combo; an early or late tap
-// inside the ring still twirls and counts for the goal, but starts the combo
-// again. Your family skates on the pond with you, twirls when you do, and
-// spins with joy when they cheer you live.
-// Rising challenge (after the present is open): you skate faster, the rings
-// and the perfect spot shrink, marks come closer together, double marks (two
-// rings) need two quick taps, and the figure changes: a trefoil (3 stars), a
-// four-leaf clover (4 stars) and a pretzel loop (5 stars).
+// Day 21: Ice Skater, SLALOM. You skate on a frozen pond at dusk and never
+// stop gliding: tap the ice (or hold and drag) and your skater curves toward
+// that spot, carving a line in the ice. Candy-cane gates stand on the pond;
+// glide between the two canes and a frost flower blooms. The skill is
+// STEERING: you set a heading, not a place, and the skater needs room to turn,
+// so you plan a smooth line through the gates. Your family skates on the pond
+// with you and twirls when you pass a gate.
+// Before the present opens the gates are wide and face you, and a tap
+// anywhere near a gate sends the skater straight through it, so little ones
+// just tap. Rising challenge (after the present is open): you skate faster,
+// the gates get narrower and turn every which way (so you must come round
+// to them), the next gate after this one shows faintly so you can plan a
+// line, and from 3 stars a gate melts if you take too long (the combo ends,
+// nothing is lost). Golden gates are worth more.
+// A relative's turn or a live cheer leaves a golden star with their face on
+// the ice: skate over it to collect it.
 import { h, rand, pick, clamp } from '../fx.js';
 import { challenge } from '../challenge.js';
 import * as sc from '../scenes.js';
 import { avatar, randomCharacter } from '../character.js';
 import { artURL } from '../art.js';
 
-// The figures the skater carves, as functions of u in [0, 2π] giving x, y in [-1, 1].
-const SHAPES = [
-  u => [Math.sin(u), Math.sin(2 * u)],                                        // figure-eight
-  u => { const r = Math.cos(1.5 * u); return [r * Math.sin(u / 2), -r * Math.cos(u / 2)]; }, // trefoil
-  u => { const r = Math.cos(2 * u); return [r * Math.cos(u), r * Math.sin(u)]; },            // four-leaf clover
-  u => [Math.sin(3 * u), Math.sin(2 * u)],                                    // pretzel loop
-];
 
 /** Who skates with you: relatives playing this door right now first, then the rest of the family. */
 function skatingFriends(api, n) {
@@ -33,11 +31,11 @@ export default {
   title: 'Ice Skater',
   icon: '⛸️',
   stars: [14, 35, 60],
-  goal: { n: 12, icon: '⛸️' },
+  goal: { n: 10, icon: '⛸️' },
   music: 'holly',
   setup(api) {
     const stage = api.stage;
-    const ch = challenge(api, { per: 5, onLevel: lv => changeShape(ch.pick([0, 0, 1, 2, 3])) });
+    const ch = challenge(api, { per: 5 });
     const dpr = Math.min(1.25, window.devicePixelRatio || 1); // soft scenery: no need for full retina
     const layer = (style, ...kids) => { const el = h('div', { style: { position: 'absolute', pointerEvents: 'none', ...style } }, ...kids); stage.append(el); return el; };
 
@@ -87,47 +85,26 @@ export default {
       flakes.push({ el, x: rand(0, 1), y: rand(0, 1), v: rand(18, 40), sway: rand(0, 6) });
     }
 
-    // ---------------------------------------------------------------- the path
-    // A figure-eight around the pond, sampled so the skater moves at an even pace.
-    let path = [], total = 1, cx = 0, cy = 0, rx = 0, ry = 0, portrait = false, shape = 0;
-    function pointAt(u) {
-      const [X, Y] = SHAPES[shape](u);
-      return portrait ? { x: cx + rx * Y, y: cy + ry * X } : { x: cx + rx * X, y: cy + ry * Y };
-    }
-    function buildPath() {
-      path = [];
-      let L = 0, prev = pointAt(0);
-      const N = 720;
-      for (let i = 0; i <= N; i++) {
-        const p = pointAt((i / N) * Math.PI * 2);
-        L += Math.hypot(p.x - prev.x, p.y - prev.y);
-        path.push({ x: p.x, y: p.y, L });
-        prev = p;
-      }
-      total = L;
-    }
-    function at(L) {
-      L = ((L % total) + total) % total;
-      let lo = 0, hi = path.length - 1;
-      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (path[m].L < L) lo = m; else hi = m; }
-      const a = path[lo], b = path[hi];
-      const t = (L - a.L) / Math.max(0.001, b.L - a.L);
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dx: b.x - a.x };
-    }
 
+    // ---------------------------------------------------------------- the pond
+    // The skater stays inside an ellipse a little smaller than the pond.
+    let cx = 0, cy = 0, rx = 0, ry = 0, portrait = false;
+    const unitS = () => clamp(Math.min(api.W, api.H) / 560, 0.75, 1.15);
     let hz = 0; // horizon y in px
     function layout() {
       const W = api.W, H = api.H;
-      const oldTotal = total;
+      const ox = cx, oy = cy, orx = rx, ory = ry;
       portrait = H > W * 1.1;
       cx = W / 2;
-      if (portrait) { rx = W * 0.3; ry = Math.min(H * 0.27, W * 0.62); cy = H * 0.6; }
-      else { rx = Math.min(W * 0.34, H * 0.75); ry = Math.min(H * 0.21, rx * 0.5); cy = H * 0.6; }
-      buildPath();
-      // keep everyone at the same place along the eight after a resize
-      const k = oldTotal > 1 ? total / oldTotal : 1;
-      pos *= k; lastMarkL *= k;
-      for (const m of marks) { m.L *= k; const p = at(m.L); m.s.x = p.x; m.s.y = p.y; }
+      if (portrait) { rx = W * 0.32; ry = Math.min(H * 0.27, W * 0.62); cy = H * 0.6; }
+      else { rx = Math.min(W * 0.36, H * 0.8); ry = Math.min(H * 0.24, rx * 0.55); cy = H * 0.6; }
+      // keep everyone at the same place on the pond after a resize
+      if (orx) {
+        const map = p => { p.x = cx + (p.x - ox) / orx * rx; p.y = cy + (p.y - oy) / ory * ry; };
+        map(P); map(prev); if (T) map(T);
+        for (const gt of gates) { map(gt); placeGate(gt); }
+        for (const st of stars) map(st.s);
+      }
       const pw = rx * 2 + 120, ph = ry * 2 + 110;
       Object.assign(pond.style, { left: cx - pw / 2 + 'px', top: cy - ph / 2 + 'px', width: pw + 'px', height: ph + 'px' });
       hz = Math.max(H * 0.16, cy - ph / 2 - 34);
@@ -144,121 +121,142 @@ export default {
       canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
+    // how far out on the pond a point is: 0 centre, 1 the skating edge
+    const norm = (x, y) => Math.hypot((x - cx) / (rx + 30), (y - cy) / (ry + 26));
 
     // ---------------------------------------------------------------- skaters
     const me = api.family?.me || randomCharacter();
     const faceOf = (m, size) => (api.family ? api.family.avatar(m, size) : avatar(m, size));
-    function skaterSprite(ch, size, z) {
+    function skaterSprite(who, size, z) {
       const s = api.sprite({ html: '', size, z });
       const body = h('div', { style: { position: 'relative', width: size + 'px', height: size + 'px', transition: 'transform .15s' } });
-      const av = faceOf(ch, size * 0.8);
+      const av = faceOf(who, size * 0.8);
       Object.assign(av.style, { position: 'absolute', left: size * 0.1 + 'px', top: 0 });
       body.append(av, h('img', { src: artURL('skate'), alt: '', draggable: 'false', style: { position: 'absolute', left: '50%', bottom: -size * 0.14 + 'px', width: size * 0.4 + 'px', height: size * 0.4 + 'px', transform: 'translateX(-50%)' } }));
       s.el.append(body);
-      s.data = { body, spin: 0 };
+      s.data = { body, spin: 0, face: 0 };
       return s;
     }
     function shadowSprite(size) {
-      const s = api.sprite({ html: `<div style="width:${size}px;height:${size * 0.28}px;border-radius:50%;background:radial-gradient(ellipse, rgba(20,40,90,.35), transparent 70%)"></div>`, size, z: 1 });
-      return s;
+      return api.sprite({ html: `<div style="width:${size}px;height:${size * 0.28}px;border-radius:50%;background:radial-gradient(ellipse, rgba(20,40,90,.35), transparent 70%)"></div>`, size, z: 1 });
     }
-
-    const SIZE = () => clamp(Math.min(api.W, api.H) * 0.15, 56, 84);
+    const SIZE = () => clamp(Math.min(api.W, api.H) * 0.14, 52, 78);
     const skater = skaterSprite(me, SIZE(), 6);
     const skaterShadow = shadowSprite(SIZE());
-
-    const friends = skatingFriends(api, 3).map((ch, i) => {
-      const s = skaterSprite(ch, 40, 3);
+    const friends = skatingFriends(api, 3).map((who, i) => {
+      const s = skaterSprite(who, 40, 3);
       s.opacity = 0.95;
-      const sh = shadowSprite(40);
-      return { s, sh, id: ch.id, a: (i / 3) * Math.PI * 2 + 0.6, w: rand(0.35, 0.5) * (i % 2 ? -1 : 1), k: rand(0.55, 0.8) };
+      return { s, sh: shadowSprite(40), id: who.id, a: (i / 3) * Math.PI * 2 + 0.6, w: rand(0.35, 0.5) * (i % 2 ? -1 : 1), k: rand(0.55, 0.8) };
     });
-
     function twirlSprite(s, big = false) {
       s.data.spin = big ? 1 : 0.7;
       s.data.spinLen = s.data.spin;
       s.scale = big ? 1.35 : 1.2;
     }
-    function bubble(s, emoji) {
-      api.float(s.x, s.y - s.size * 0.7, emoji);
-    }
-
-    // a live cheer from a relative: they twirl for you, and a bonus mark with
-    // their face appears just ahead of you on the ice
-    const familyMark = (m, emoji) => {
-      const f = friends.find(q => q.id === m.id);
-      if (f) { twirlSprite(f.s, true); bubble(f.s, emoji || '❤️'); api.sparkle(f.s.x, f.s.y, 10); }
-      if (!api.running) return;
-      let L = pos + speed() * 1.5;
-      while (marks.some(k => Math.abs(k.L - L) < 90)) L += 90;
-      const mk = addMark(L, true, m);
-      lastMarkL = Math.max(lastMarkL, L);
-      mk.s.scale = 0.2;
-    };
-    api.family?.onCheer(familyMark);
-    // a relative's turn: they twirl beside you and leave a glowing mark with their face ahead on the ice
-    api.family?.onTurn(m => familyMark(m, '⛸️'));
-    // a relative playing along: frost sparkles where they twirled
-    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#e0f4ff', '#ffffff']));
-
-    // ---------------------------------------------------------------- marks
-    let pos = 0;           // skater's distance along the path (px)
-    const marks = [];
-    let lastMarkL = 0;
-    let twirls = 0;
-    // level 1 (until the present is open) stays gentle: no speeding up with the clock
-    const speed = () => 150 * ch.speed * (api.goalDone ? 1 + 0.12 * api.progress : 1) * clamp(Math.min(api.W, api.H) / 560, 0.75, 1.15);
-    // px between the skater's blades and a mark that still counts, and the perfect spot
-    const HIT = () => clamp(SIZE() * 0.95, 58, 78) * ch.pick([1, 0.9, 0.8, 0.7, 0.62]);
-    const PERFECT = () => ch.pick([24, 20, 17, 14, 12]);
-
-    function addMark(L, gold = false, from = null, need = 1) {
-      const size = 74;
-      const s = api.sprite({ html: '', size, z: 4 });
-      const glow = h('div', { style: { position: 'absolute', inset: '14%', borderRadius: '50%', background: gold ? 'radial-gradient(circle, #fff7c2, #ffd23f 45%, rgba(255, 190, 40, 0) 72%)' : 'radial-gradient(circle, #ffffff, #bfe8ff 40%, rgba(120, 200, 255, 0) 72%)', animation: 'flicker 1.2s ease-in-out infinite' } });
-      const ring = h('div', { style: { position: 'absolute', inset: 0, borderRadius: '50%', border: `3px solid ${gold ? '#ffe27a' : '#ffffff'}`, boxShadow: `0 0 12px ${gold ? '#ffd23f' : '#9fd8ff'}` } });
-      const icon = h('div', { class: 'emoji', style: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: '30px' } }, from ? faceOf(from, 40) : gold ? '❄️' : '✨');
-      s.el.append(glow, ring, icon);
-      // a double mark: a second ring inside, two quick taps
-      let ring2 = null;
-      if (need > 1) {
-        ring2 = h('div', { style: { position: 'absolute', inset: '16%', borderRadius: '50%', border: '3px solid #ffb3e6', boxShadow: '0 0 10px #ff9ad5' } });
-        s.el.append(ring2);
+    function spinStep(s, dt) {
+      if (s.data.spin > 0) {
+        s.data.spin = Math.max(0, s.data.spin - dt);
+        const t = 1 - s.data.spin / s.data.spinLen;
+        s.rot = t * Math.PI * 4 * (s.data.spinLen >= 1 ? 1.5 : 1);
+        if (s.data.spin === 0) s.rot = 0;
       }
-      const p = at(L);
-      s.x = p.x; s.y = p.y; s.scale = 0;
-      s.data = { ring, gold };
-      const m = { s, L, gold, age: 0, need, taps: 0, best: Infinity, ring2 };
-      marks.push(m);
-      marks.sort((a, b) => a.L - b.L);
-      if (!from) lastMarkL = L;
-      return m;
+      s.scale += (1 - s.scale) * Math.min(1, dt * 5);
     }
 
-    function nextGap() {
-      const secs = api.goalDone ? ch.pick([2.2, 1.9, 1.65, 1.45, 1.3]) + rand(-0.2, 0.25) : rand(1.8, 2.3);
-      return speed() * secs;
-    }
-    function fillMarks() {
-      while (marks.length < 3) {
-        let L = lastMarkL + nextGap();
-        // keep marks apart on screen (the eight crosses itself in the middle)
-        for (let tries = 0; tries < 6; tries++) {
-          const p = at(L);
-          if (!marks.some(m => Math.hypot(m.s.x - p.x, m.s.y - p.y) < 110)) break;
-          L += 60;
-        }
-        const dbl = ch.level >= 2 && Math.random() < ch.pick([0, 0.25, 0.3, 0.35, 0.4]);
-        addMark(L, !dbl && api.time > 4 && Math.random() < 0.12, null, dbl ? 2 : 1);
+    // ---------------------------------------------------------------- steering
+    const P = { x: 0, y: 0 }, prev = { x: 0, y: 0 };
+    let heading = -Math.PI / 2, T = null;
+    const speed = () => 140 * unitS() * (api.goalDone ? ch.speed : 1);
+    const turnRate = () => (api.goalDone ? ch.pick([2.7, 2.6, 2.5, 2.45, 2.4]) : 3.4);
+    function aim(x, y, snap) {
+      T = { x, y };
+      // little fingers: before the present a tap anywhere near the gate goes right through it
+      const gt = gates[0];
+      if (snap && gt && Math.hypot(gt.x - x, gt.y - y) < Math.min(api.W, api.H) * 0.45) {
+        // aim past the gate's middle on the far side, so the line goes straight through
+        const side = Math.sign((P.x - gt.x) * gt.nx + (P.y - gt.y) * gt.ny) || 1;
+        T = { x: gt.x - gt.nx * side * 50, y: gt.y - gt.ny * side * 50, gate: gt };
       }
     }
+    let dragging = false;
+    api.onTap((x, y) => {
+      dragging = true;
+      aim(x, y, !api.goalDone);
+      api.sfx.tap();
+      api.sparkle(x, y, 4, ['#ffffff', '#cfeaff']);
+      return true;
+    });
+    function move(e) {
+      if (!dragging || !api.running) return;
+      const r = stage.getBoundingClientRect();
+      aim(e.clientX - r.left, e.clientY - r.top, false);
+    }
+    function up() { dragging = false; }
+    stage.addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    api.onEnd(() => {
+      stage.removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+    });
 
-    function removeMark(m, hit) {
-      marks.splice(marks.indexOf(m), 1);
-      if (!hit) { m.s.data.fade = 1; fading.push(m.s); return; }
-      m.s.remove();
+    // ---------------------------------------------------------------- gates
+    const gates = []; // gates[0] is the one to skate through, gates[1] (after the present) shows faintly
+    const gapPx = () => (api.goalDone ? ch.pick([128, 112, 98, 86, 76]) : 170) * unitS();
+    const caneHtml = gold => `<img src="${artURL('candyCane')}" alt="" draggable="false" style="width:100%;height:100%;display:block;${gold ? 'filter:sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.15) drop-shadow(0 0 8px #ffd23f)' : 'filter:drop-shadow(0 0 6px rgba(255,255,255,.8))'}">`;
+    function addGate() {
+      const from = gates.length ? gates[gates.length - 1] : P;
+      let x = 0, y = 0, tries = 0;
+      do {
+        const a = rand(0, Math.PI * 2), d = Math.sqrt(rand(0.05, 1)) * 0.62;
+        x = cx + Math.cos(a) * rx * d; y = cy + Math.sin(a) * ry * d;
+        tries++;
+      } while (tries < 40 && (Math.hypot(x - from.x, y - from.y) < 150 * unitS() || Math.hypot(x - P.x, y - P.y) < 120 * unitS()));
+      // before the present the gate faces the skater; after it, any way at all (from 2 stars)
+      const toward = Math.atan2(y - from.y, x - from.x);
+      const ang = api.goalDone && ch.level >= 2 ? rand(0, Math.PI) : toward;
+      const gold = api.time > 4 && Math.random() < 0.12;
+      const size = 54 * unitS();
+      const gt = { x, y, nx: Math.cos(ang), ny: Math.sin(ang), gap: gapPx(), gold, age: 0, life: api.goalDone ? ch.pick([0, 0, 8, 6.5, 5.5]) : 0,
+        a: api.sprite({ html: caneHtml(gold), size, z: 5 }), b: api.sprite({ html: caneHtml(gold), size, z: 5 }),
+        rib: h('div', { 'aria-hidden': 'true', style: { position: 'absolute', left: 0, top: 0, height: '9px', marginTop: '-4px', zIndex: 4, pointerEvents: 'none', transformOrigin: '0 50%', borderRadius: '5px', boxShadow: '0 0 10px rgba(255, 255, 255, .8)',
+          background: gold ? 'repeating-linear-gradient(90deg, #ffd23f 0 12px, #fff6c8 12px 24px)' : 'repeating-linear-gradient(90deg, #ff5d73 0 12px, #ffffff 12px 24px)' } }) };
+      gt.b.el.style.transform = 'scaleX(-1)';
+      stage.append(gt.rib);
+      gt.a.scale = gt.b.scale = 0;
+      gates.push(gt);
+      placeGate(gt);
+      return gt;
+    }
+    function placeGate(gt) {
+      // the posts stand across the way through: along the gate line, perpendicular to its normal
+      const px = -gt.ny, py = gt.nx, half = gt.gap / 2;
+      gt.ax = gt.x + px * half; gt.ay = gt.y + py * half;
+      gt.bx = gt.x - px * half; gt.by = gt.y - py * half;
+      gt.a.x = gt.ax; gt.a.y = gt.ay - gt.a.size * 0.35;
+      gt.b.x = gt.bx; gt.b.y = gt.by - gt.b.size * 0.35;
+      Object.assign(gt.rib.style, { left: gt.ax + 'px', top: gt.ay + 'px', width: gt.gap + 'px', transform: `rotate(${Math.atan2(gt.by - gt.ay, gt.bx - gt.ax)}rad)` });
+    }
+    function dropGate(gt, passed) {
+      gates.splice(gates.indexOf(gt), 1);
+      gt.rib.remove();
+      if (!passed) { gt.a.remove(); gt.b.remove(); return; }
+      // the canes hop and fade
+      for (const s of [gt.a, gt.b]) { s.data = { fade: 1 }; fading.push(s); }
     }
     const fading = [];
+    function fillGates() {
+      const want = api.goalDone ? 2 : 1;
+      while (gates.length < want) addGate();
+    }
+    // did the blades cross the line between the canes this frame?
+    function crossed(gt, x0, y0, x1, y1) {
+      const d = (ax, ay, bx, by, cx2, cy2) => (bx - ax) * (cy2 - ay) - (by - ay) * (cx2 - ax);
+      const s1 = d(gt.ax, gt.ay, gt.bx, gt.by, x0, y0), s2 = d(gt.ax, gt.ay, gt.bx, gt.by, x1, y1);
+      const s3 = d(x0, y0, x1, y1, gt.ax, gt.ay), s4 = d(x0, y0, x1, y1, gt.bx, gt.by);
+      return s1 * s2 < 0 && s3 * s4 < 0;
+    }
 
     function frostFlower(x, y, gold) {
       g.save();
@@ -276,126 +274,80 @@ export default {
         g.moveTo(r * 0.55, 0); g.lineTo(r * 0.8, 7);
         g.stroke();
       }
-      // the curl the blades carve as you spin
-      g.beginPath();
-      for (let a = 0; a < Math.PI * 4; a += 0.2) { const rr = 6 + a * 3; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.55); }
-      g.globalAlpha = 0.5;
-      g.stroke();
       g.restore();
     }
 
-    // perfect: points × level × combo, and the combo grows; early or late: a
-    // twirl all the same (it counts for the goal) but the combo starts again
-    function twirl(m, dist) {
-      removeMark(m, true);
-      twirls++;
-      const perfect = dist < PERFECT();
-      const dbl = m.need > 1;
-      const base = m.gold ? 5 : dbl ? 4 : 3;
-      if (perfect) ch.hit(base, m.s.x, m.s.y - 30, m.gold ? '#ffd23f' : '#bfe8ff');
-      else { ch.miss(); api.addPoints(m.gold || dbl ? 2 : 1, m.s.x, m.s.y - 30); }
-      const combo = perfect ? ch.combo : 0;
-      twirlSprite(skater, dbl || (combo && combo % 5 === 0));
-      api.sfx.whoosh();
-      if (m.gold) api.sfx.bonus(); else if (perfect) api.sfx.bell(); else api.sfx.chime();
-      if (perfect && !m.gold) api.float(m.s.x, m.s.y - 70, '🌟');
-      api.sparkle(skater.x, skater.y, 14, m.gold ? ['#ffd23f', '#fff6c8', '#ffffff'] : ['#ffffff', '#bfe8ff', '#9fd8ff', '#ffd6f0']);
-      frostFlower(m.s.x, m.s.y, m.gold);
+    function pass(gt) {
+      dropGate(gt, true);
+      const base = gt.gold ? 5 : 3;
+      ch.hit(base, gt.x, gt.y - 30, gt.gold ? '#ffd23f' : '#bfe8ff');
       api.goalStep();
-      // a friend nearby twirls along with you
+      twirlSprite(skater, ch.combo > 0 && ch.combo % 5 === 0);
+      api.sfx.whoosh();
+      if (gt.gold) api.sfx.bonus(); else api.sfx.bell();
+      api.sparkle(gt.x, gt.y, 14, gt.gold ? ['#ffd23f', '#fff6c8', '#ffffff'] : ['#ffffff', '#bfe8ff', '#ff9aa8', '#ffd6f0']);
+      frostFlower(gt.x, gt.y, gt.gold);
+      if (T && T.gate === gt) T = null;
+      // a friend twirls along with you
       if (friends.length) {
         const f = pick(friends);
         twirlSprite(f.s);
-        if (Math.random() < 0.5) bubble(f.s, pick(['❤️', '😄', '✨', '👏']));
+        if (Math.random() < 0.5) api.float(f.s.x, f.s.y - f.s.size * 0.7, pick(['❤️', '✨', '👏']));
       }
-      // five perfect in a row: everyone on the pond spins together
-      if (combo && combo % 5 === 0) {
-        api.after(250, () => {
-          api.sfx.win();
-          api.addPoints(5, skater.x, skater.y - 60, '#ff9ad5');
-          friends.forEach((f, i) => api.after(i * 90, () => { twirlSprite(f.s, true); api.sparkle(f.s.x, f.s.y, 8); }));
-        });
-      }
+      fillGates();
     }
 
-    // every tap: twirl if you are over a mark, otherwise a little swish on the ice
-    api.onTap((x, y) => {
-      // measure from the skater's blades on the ice (the sprite floats above them)
-      const feet = at(pos);
-      let best = null, bd = Infinity;
-      for (const m of marks) {
-        const d = Math.hypot(m.s.x - feet.x, m.s.y - feet.y);
-        if (d < bd) { bd = d; best = m; }
-      }
-      if (best && bd <= HIT()) {
-        best.best = Math.min(best.best, bd);
-        if (++best.taps < best.need) {
-          // first ring of a double mark: a quick hop, tap again!
-          api.sfx.chime();
-          best.ring2?.remove();
-          best.ring2 = null;
-          skater.scale = 1.15;
-          api.sparkle(best.s.x, best.s.y, 6, ['#ffb3e6', '#ffffff']);
-        } else twirl(best, best.best);
-      } else {
-        ch.miss();
-        api.sfx.tap();
-        api.sparkle(x, y, 5, ['#ffffff', '#cfeaff']);
-        skater.scale = Math.max(skater.scale, 1.08);
-      }
-      return true;
-    });
+    // ---------------------------------------------------------------- the family
+    // a relative's turn or a live cheer: a golden star with their face lies on the ice (3 points)
+    const stars = [];
+    const familyStar = (m, emoji) => {
+      const f = friends.find(q => q.id === m.id);
+      if (f) { twirlSprite(f.s, true); api.float(f.s.x, f.s.y - f.s.size * 0.7, emoji || '❤️'); }
+      if (!api.running || stars.length >= 2) return;
+      // just ahead of the skater, so it's easy to reach
+      let x = P.x + Math.cos(heading) * 140 * unitS(), y = P.y + Math.sin(heading) * 140 * unitS();
+      if (norm(x, y) > 0.8) { x = cx + (x - cx) * 0.5; y = cy + (y - cy) * 0.5; }
+      const s = api.sprite({ html: '', size: 56, z: 4 });
+      s.el.style.filter = 'drop-shadow(0 0 10px #ffd23f)';
+      const fc = faceOf(m, 44);
+      Object.assign(fc.style, { position: 'absolute', left: '6px', top: '6px' });
+      s.el.append(h('div', { style: { position: 'absolute', inset: 0, borderRadius: '50%', background: 'radial-gradient(circle, #fff7c2, #ffd23f 50%, rgba(255,190,40,0) 72%)', animation: 'flicker 1.2s ease-in-out infinite' } }), fc);
+      s.x = x; s.y = y; s.scale = 0;
+      stars.push({ s, m });
+    };
+    api.family?.onCheer(familyStar);
+    api.family?.onTurn(m => familyStar(m, '⛸️'));
+    // a relative playing along: frost sparkles where they skated
+    api.family?.onTap((m, x, y) => api.sparkle(x, y, 7, [m.color, '#e0f4ff', '#ffffff']));
 
-    // a new figure for the next level: the skater carries on from where they are
-    function changeShape(next) {
-      if (next === shape) return;
-      const here = at(pos);
-      shape = next;
-      buildPath();
-      let bi = 0, bd = Infinity;
-      for (let i = 0; i < path.length; i++) {
-        const d = Math.hypot(path[i].x - here.x, path[i].y - here.y);
-        if (d < bd) { bd = d; bi = i; }
-      }
-      pos = path[bi].L;
-      prev = at(pos);
-      while (marks.length) removeMark(marks[0], false);
-      lastMarkL = pos + speed() * 0.6;
-      g.clearRect(0, 0, api.W, api.H);
-      api.sfx.whoosh();
-      twirlSprite(skater, true);
-      api.sparkle(skater.x, skater.y, 16, ['#ffffff', '#bfe8ff', '#ffd6f0']);
-      friends.forEach((f, i) => api.after(i * 120, () => twirlSprite(f.s, true)));
-    }
-
-    // play-test bot: tap when the blades are right over the next mark
+    // play-test bot: aim beyond the middle of the gate, on the far side from the skater
     api.bot = () => {
-      const sp = speed();
-      const m = marks.find(k => k.L - pos > -HIT() * 0.5);
-      if (!m) return null;
-      const ahead = m.L - pos - sp * 0.02;
-      const P = PERFECT();
-      if (m.need > 1 && m.taps === 0) return ahead < P * 0.9 && ahead > -P * 0.2 ? { x: skater.x, y: skater.y, hold: 20, wait: 0 } : null;
-      return Math.abs(ahead) < P * 0.45 ? { x: skater.x, y: skater.y, hold: 30, wait: 120 } : null;
+      const gt = gates[0];
+      if (!gt) return null;
+      const side = Math.sign((P.x - gt.x) * gt.nx + (P.y - gt.y) * gt.ny) || 1;
+      return { x: gt.x - gt.nx * side * 70, y: gt.y - gt.ny * side * 70, hold: 30, wait: 180 };
     };
 
     // ---------------------------------------------------------------- start
     layout();
     addEventListener('resize', layout);
     api.onEnd(() => removeEventListener('resize', layout));
-    pos = total * 0.02;
-    const first = addMark(pos + speed() * 1.8);
-    first.s.scale = 1;
-    lastMarkL = first.L;
-    fillMarks();
-    for (const m of marks) m.s.scale = 1;
-    api.hint(first.s);
+    P.x = cx; P.y = cy + ry * 0.7; prev.x = P.x; prev.y = P.y;
+    heading = -Math.PI / 2;
+    // the first gate stands straight ahead, under the hint hand
+    {
+      const gt = addGate();
+      gt.x = cx; gt.y = cy - ry * 0.05; gt.nx = 0; gt.ny = -1;
+      placeGate(gt);
+      gt.a.scale = gt.b.scale = 1;
+      api.hint({ x: gt.x, y: gt.y });
+    }
 
     function placeSkaters(dt) {
-      const p = at(pos);
-      skater.x = p.x; skater.y = p.y - SIZE() * 0.35;
-      skaterShadow.x = p.x; skaterShadow.y = p.y + SIZE() * 0.18;
-      if (Math.abs(p.dx) > 0.05) skater.data.body.style.transform = p.dx > 0 ? 'scaleX(-1)' : 'scaleX(1)';
+      skater.x = P.x; skater.y = P.y - SIZE() * 0.35;
+      skaterShadow.x = P.x; skaterShadow.y = P.y + SIZE() * 0.18;
+      const fx = Math.cos(heading) > 0.1 ? -1 : Math.cos(heading) < -0.1 ? 1 : skater.data.face || 1;
+      if (fx !== skater.data.face) { skater.data.face = fx; skater.data.body.style.transform = `scaleX(${fx})`; }
       for (const f of friends) {
         f.a += f.w * dt;
         const x = cx + Math.cos(f.a) * rx * f.k * (portrait ? 0.9 : 1.15);
@@ -403,26 +355,38 @@ export default {
         const dx = -Math.sin(f.a) * f.w;
         f.s.x = x; f.s.y = y - 16;
         f.sh.x = x; f.sh.y = y + 8;
-        f.s.data.body.style.transform = dx > 0 ? 'scaleX(-1)' : 'scaleX(1)';
+        const ff = dx > 0 ? -1 : 1;
+        if (ff !== f.s.data.face) { f.s.data.face = ff; f.s.data.body.style.transform = `scaleX(${ff})`; }
       }
     }
     placeSkaters(0);
 
-    function spinStep(s, dt) {
-      if (s.data.spin > 0) {
-        s.data.spin = Math.max(0, s.data.spin - dt);
-        const t = 1 - s.data.spin / s.data.spinLen;
-        s.rot = t * Math.PI * 4 * (s.data.spinLen >= 1 ? 1.5 : 1);
-        if (s.data.spin === 0) s.rot = 0;
-      }
-      s.scale += (1 - s.scale) * Math.min(1, dt * 5);
-    }
-
-    let prev = at(pos);
     let fadeT = 0;
     api.loop(dt => {
+      // turn toward where you aimed (or, with nowhere to go, curve round along the edge)
+      let want = heading;
+      if (T) {
+        want = Math.atan2(T.y - P.y, T.x - P.x);
+        if (Math.hypot(T.x - P.x, T.y - P.y) < 22 && !T.gate) T = null;
+      }
+      const out = norm(P.x, P.y);
+      if (out > 0.82) {
+        // near the bank: lean back toward the middle of the pond
+        const inward = Math.atan2(cy - P.y, cx - P.x);
+        const k = clamp((out - 0.82) / 0.18, 0, 1);
+        let d = Math.atan2(Math.sin(inward - want), Math.cos(inward - want));
+        if (Math.abs(d) > Math.PI / 2) want += d * k * 0.9;
+      }
+      let diff = Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
+      const maxTurn = turnRate() * (out > 0.95 ? 2 : 1) * dt;
+      heading += clamp(diff, -maxTurn, maxTurn);
       const sp = speed();
-      pos += sp * dt;
+      prev.x = P.x; prev.y = P.y;
+      P.x += Math.cos(heading) * sp * dt;
+      P.y += Math.sin(heading) * sp * dt;
+      // never off the ice
+      const n2 = norm(P.x, P.y);
+      if (n2 > 1) { P.x = cx + (P.x - cx) / n2; P.y = cy + (P.y - cy) / n2; }
       placeSkaters(dt);
       spinStep(skater, dt);
       for (const f of friends) spinStep(f.s, dt);
@@ -436,37 +400,55 @@ export default {
         g.fillRect(0, 0, api.W, api.H);
         g.globalCompositeOperation = 'source-over';
       }
-      const p = at(pos);
-      if (Math.hypot(p.x - prev.x, p.y - prev.y) < 40) {
-        g.strokeStyle = 'rgba(255,255,255,.55)';
-        g.lineWidth = 2;
-        g.beginPath(); g.moveTo(prev.x, prev.y); g.lineTo(p.x, p.y); g.stroke();
-      }
-      prev = p;
+      g.strokeStyle = 'rgba(255,255,255,.6)';
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(prev.x, prev.y); g.lineTo(P.x, P.y); g.stroke();
 
-      // marks grow in, their ring tightens as you glide closer, then melt if passed
-      for (let i = marks.length - 1; i >= 0; i--) {
-        const m = marks[i];
-        m.age += dt;
-        m.s.scale = Math.min(1, m.s.scale + dt * 3);
-        const ahead = m.L - pos;
-        const ring = clamp(ahead / (sp * 1.2), 0, 1);
-        m.s.data.ring.style.transform = `scale(${1 + ring * 0.9})`;
-        m.s.data.ring.style.opacity = 0.4 + (1 - ring) * 0.6;
-        if (ahead < -HIT()) {
-          // a double mark with one tap still twirls (late), a missed mark just melts
-          if (m.taps > 0) twirl(m, Infinity);
-          else { ch.miss(); removeMark(m, false); }
+      // gates: the first one glows, the next one waits faintly
+      for (let i = gates.length - 1; i >= 0; i--) {
+        const gt = gates[i];
+        const live = i === 0;
+        gt.age += dt;
+        const target = live ? 1 : 0.7;
+        gt.a.scale = gt.b.scale = Math.min(target, gt.a.scale + dt * 3);
+        gt.a.opacity = gt.b.opacity = live ? 1 : 0.45;
+        gt.rib.style.opacity = live ? 0.75 + Math.sin(api.time * 5) * 0.2 : 0.2;
+        if (!live) continue;
+        // before the present, gliding right by the middle counts too
+        const near = !api.goalDone && Math.hypot(P.x - gt.x, P.y - gt.y) < gt.gap * 0.4;
+        if (crossed(gt, prev.x, prev.y, P.x, P.y) || near) { pass(gt); continue; }
+        if (gt.life && gt.age > gt.life) {
+          // too slow: the gate melts away, a new one comes
+          api.sfx.soft();
+          api.sparkle(gt.x, gt.y, 6, ['#ffffff', '#cfeaff']);
+          ch.miss();
+          dropGate(gt, false);
+          if (T && T.gate === gt) T = null;
+          fillGates();
         }
       }
       for (let i = fading.length - 1; i >= 0; i--) {
         const s = fading[i];
-        s.data.fade -= dt * 2;
+        s.data.fade -= dt * 2.5;
         s.opacity = Math.max(0, s.data.fade);
-        s.scale = 0.6 + 0.4 * s.data.fade;
+        s.y -= 40 * dt;
         if (s.data.fade <= 0) { fading.splice(i, 1); s.remove(); }
       }
-      fillMarks();
+      // relatives' golden stars on the ice
+      for (let i = stars.length - 1; i >= 0; i--) {
+        const st = stars[i];
+        st.s.scale = Math.min(1, st.s.scale + dt * 3);
+        st.s.rot = Math.sin(api.time * 3) * 0.15;
+        if (Math.hypot(st.s.x - P.x, st.s.y - P.y) < 44 * unitS() + 10) {
+          stars.splice(i, 1);
+          ch.hit(3, st.s.x, st.s.y - 30, '#ffd23f');
+          api.goalStep();
+          api.sfx.bonus();
+          api.float(st.s.x, st.s.y - 60, '💛');
+          api.sparkle(st.s.x, st.s.y, 12, ['#ffd23f', '#ffffff']);
+          st.s.remove();
+        }
+      }
 
       for (const f of flakes) {
         f.y += (f.v * dt) / api.H;

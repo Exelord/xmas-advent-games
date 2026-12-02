@@ -47,10 +47,13 @@ const [VW, VH] = (process.env.VIEW || '390x800').split('x').map(Number);
         };
         const sleep = ms => new Promise(r => setTimeout(r, ms));
         const tap = async (x, y, hold = 60) => { fire('pointerdown', x, y); await sleep(hold); fire('pointerup', x, y); };
-        let goalAt = null;
+        let goalAt = null, topLevel = 0;
         const t0 = performance.now();
         while (api.running || api.time < 1) {
           if (api.goalDone && goalAt == null) goalAt = api.time;
+          // the ★ pill draws its stars as pictures: filled stars share the first one's picture
+          const pill = stage.querySelector('.ch-pill .ch-stars');
+          if (pill) { const im = [...pill.querySelectorAll('img')]; topLevel = Math.max(topLevel, im.filter(i => i.src === im[0]?.src).length); }
           if (mode === 'idle') { await sleep(200); continue; }
           if (mode === 'toddler') {
             const burst = Math.random() < 0.15 ? 4 : 1;
@@ -67,8 +70,7 @@ const [VW, VH] = (process.env.VIEW || '390x800').split('x').map(Number);
           }
           if (performance.now() - t0 > 70000) break;
         }
-        const pill = stage.querySelector('.ch-pill .ch-stars');
-        return { goal: api.goalDone, goalAt: goalAt && +goalAt.toFixed(1), count: api.goalCount, score: api.score, level: pill ? (pill.textContent.match(/★/g) || []).length : 1 };
+        return { goal: api.goalDone, goalAt: goalAt && +goalAt.toFixed(1), count: api.goalCount, score: api.score, level: topLevel || 1 };
       }, mode).catch(e => ({ crash: e.message }));
       const ok = mode !== 'toddler' || res.goal;
       if (!ok || errors.length || res.crash) bad++;
