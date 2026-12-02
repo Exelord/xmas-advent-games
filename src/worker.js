@@ -16,7 +16,6 @@
 //   GET  /api/live/:code               WebSocket into the family's live room (Durable Object)
 //   GET  /api/photos                   this season's family photos (list, no pictures)
 //   PUT  /api/photos/:day              my photo for a door (small JPEG + thumbnail, made on the phone)
-//   DELETE /api/photos/:day            take my photo off a door
 //   GET  /api/photos/:day/:player      one photo (?s=th for the thumbnail)
 //   POST /api/photos/:day/:player/react  toggle a reaction on a photo
 //   POST /api/photos/:day/vote         my vote on a door's photos (the next day)
@@ -722,10 +721,6 @@ async function photosApi(req, env, url, parts) {
     if (!res) return bad('slow down', 429);
     return json({ ok: true, at: res });
   }
-  if (!who && method === 'DELETE') {
-    await r.deletePhoto(season, day, p.id);
-    return json({ ok: true });
-  }
   const pid = cleanText(who, 40);
   if (pid && !act && method === 'GET') {
     // the others' photos on a door show only to those whose photo hangs there
@@ -1302,12 +1297,6 @@ export class FamilyRoom extends DurableObject {
     await this.ctx.storage.put({ ['ph:' + key]: img, ['pt:' + key]: th, ['pm:' + key]: { at: now, r: {} } });
     this.broadcast(JSON.stringify({ type: 'photos', day, from: id }));
     return now;
-  }
-
-  async deletePhoto(season, day, id) {
-    const key = `${season}:${day}:${id}`;
-    await this.ctx.storage.delete(['ph:' + key, 'pt:' + key, 'pm:' + key]);
-    this.broadcast(JSON.stringify({ type: 'photos', day, from: id }));
   }
 
   async getPhoto(season, day, id, thumb) {
