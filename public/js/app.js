@@ -1,4 +1,4 @@
-import { h, celebrate, startBackgroundSnow } from './fx.js';
+import { h, celebrate, startBackgroundSnow, pauseSnow } from './fx.js';
 import * as store from './store.js';
 import { unlock, sfx, cycleLevel, level, startMusic, stopMusic } from './audio.js';
 import { runGame } from './engine.js';
@@ -57,6 +57,7 @@ function closeOverlays() {
 function renderCalendar({ toToday = true } = {}) {
   view = 'calendar';
   crowd = null;
+  pauseSnow(false);
   const me = store.player();
   if (!me && isPreview()) {
     // preview mode tests on a stand-in profile kept apart from the real family

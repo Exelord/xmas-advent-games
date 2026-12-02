@@ -5,7 +5,11 @@
 // Fails (exit 1) when idle work or animations go over budget.
 const { chromium } = require('playwright');
 const U = process.env.U || 'http://localhost:8787';
-const BUDGET = { idleBusy: 0.08, anims: 12, scrollFps: 40, paintsPerSecIdle: 40, gameFps: 40, gameLoops: 40 };
+// idleBusy is the page's own thread only. The background snow is stepped from
+// there ~20 times a second (about 0.06 of it here), which lets the screen
+// redraw 3-6x less often than an endless CSS animation did; the whole-browser
+// idle cost (what drains a phone) is checked by tests/idle-cpu.cjs.
+const BUDGET = { idleBusy: 0.16, anims: 12, scrollFps: 40, paintsPerSecIdle: 40, gameFps: 40, gameLoops: 40 };
 // GAMES=all checks every game (default: a sample of the heaviest ones).
 (async () => {
   // every API call carries the device's token (x-token)
@@ -46,7 +50,7 @@ const BUDGET = { idleBusy: 0.08, anims: 12, scrollFps: 40, paintsPerSecIdle: 40,
   if (res.scrollFps < BUDGET.scrollFps) fails.push(`scroll ${res.scrollFps} fps < ${BUDGET.scrollFps}`);
   console.log(JSON.stringify(res), process.env.V ? JSON.stringify(anims) : '');
   // games: each runs in the game lab on the same slowed phone, without taps
-  const days = process.env.GAMES === 'all' ? Array.from({ length: 24 }, (_, i) => i + 1) : (process.env.GAMES || '1,5,11,13,15,16,21,23,24').split(',').map(Number);
+  const days = process.env.GAMES === 'all' ? Array.from({ length: 24 }, (_, i) => i + 1) : (process.env.GAMES || '1,5,11,13,15,16,21,23,24').split(',').map(Number).filter(Boolean);
   for (const d of days) {
     const gc = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const gp = await gc.newPage();

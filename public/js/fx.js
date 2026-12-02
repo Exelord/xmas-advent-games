@@ -1,6 +1,7 @@
 // Small DOM and visual-effect helpers shared by the app and the games.
 
 import { startIconizer } from './icons.js';
+import { isCalm } from './calm.js';
 
 // no emoji on screen: every emoji that reaches the page is swapped for its drawing
 if (typeof document !== 'undefined' && document.body) startIconizer();
@@ -118,11 +119,44 @@ export function celebrate(kind = 'confetti', ms = 3500) {
   return () => { cancelAnimationFrame(raf); c.remove(); };
 }
 
-/** Gentle background snowfall made of DOM dots. */
-/** Gentle falling snow behind everything: one dotted layer drifting down
- *  (cheap on phone batteries). `count` is kept for older callers. */
+/** Gentle falling snow behind everything: one dotted layer (see #snow in
+ *  style.css) that drifts down and zigzags a little.
+ *
+ *  Battery: the layer used to slide with an endless CSS animation, which made
+ *  the phone redraw the whole screen 60-120 times a second (half of what the
+ *  main page cost just sitting there). Snow falls slowly, so here it steps
+ *  only ~20 times a second (~9 when the page is calm, see calm.js). Each step
+ *  just moves the ready-made layer (no repainting), and nothing runs while the
+ *  tab is hidden or the page asks it to rest (pauseSnow). `count` is kept for
+ *  older callers. */
+let snowCtl = null;
 export function startBackgroundSnow(el, count = 0) { // eslint-disable-line no-unused-vars
   if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  // one layer only (see #snow in style.css): several layers made phones lag
-  el.replaceChildren(h('div', { class: 'snow-fall' }));
+  snowCtl?.stop();
+  const layer = h('div', { class: 'snow-fall' });
+  el.replaceChildren(layer);
+  // 12.5 px a second down; the tiles repeat every 300 px, so the fall loops
+  // seamlessly every 600 px; a 14 px zigzag sideways like the old keyframes
+  const T0 = performance.now();
+  let raf = 0, wait = 0, rest = false;
+  const step = t => {
+    raf = 0;
+    const y = ((t - T0) / 1000 * 12.5) % 600;
+    const x = 14 * Math.sin(y / 300 * 2 * Math.PI);
+    layer.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+    schedule();
+  };
+  const schedule = () => {
+    if (raf || wait || rest || document.hidden) return;
+    wait = setTimeout(() => { wait = 0; if (!rest && !document.hidden) raf = requestAnimationFrame(step); }, isCalm() ? 110 : 50);
+  };
+  const onVis = () => { if (!document.hidden) schedule(); };
+  document.addEventListener('visibilitychange', onVis);
+  raf = requestAnimationFrame(step);
+  snowCtl = {
+    rest(on) { rest = on; if (!on) schedule(); },
+    stop() { clearTimeout(wait); cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); layer.remove(); },
+  };
 }
+/** Let the background snow hold still (true) while a game covers most of it. */
+export function pauseSnow(on) { snowCtl?.rest(on); }
