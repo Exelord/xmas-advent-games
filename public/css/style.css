@@ -1174,6 +1174,14 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .lobby-card.counting .seat.ready .seat-face { animation: seathop 1s ease-in-out infinite; }
 @keyframes seathop { 0%, 100% { transform: translateY(0); } 15% { transform: translateY(-8px); } 30% { transform: translateY(0); } }
 .lobby-elsewhere:empty { display: none; }
+/* relatives already mid-round in this door: faces with a red live ring and their score; tap one to watch */
+.lobby-playing:empty { display: none; }
+.lobby-playing { margin: 2px 0 12px; }
+.lobby-playing .lobby-away { gap: 16px; }
+.away-face.live { width: 64px; height: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.away-face.live .avatar { opacity: 1; box-shadow: 0 0 0 2px var(--night), 0 0 0 4px #ff4d6d, 0 0 14px rgba(255, 77, 109, .55); }
+.away-face.live .live-score { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 900; line-height: 1; background: var(--gold); color: #3a2a00; padding: 2px 6px 1px; border-radius: 10px; box-shadow: 0 0 0 2px var(--night); }
+.away-face.live .seat-name { margin-top: 6px; font-size: 13px; }
 .lobby-elsewhere { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
 .lobby-elsewhere-label { display: block; font-size: 14px; font-weight: 800; color: var(--ink-soft); margin-bottom: 6px; }
 .lobby-away { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
