@@ -397,6 +397,14 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     };
   }
 
+  // picked up again after a reload: it waits paused (the ▶️ button carries
+  // on, no 3-2-1), right where it stopped
+  if (resumeFrom) {
+    running = true;
+    pause();
+    return { quit, state, get time() { return clock / 1000; } };
+  }
+
   // started from a game lobby: after the family's countdown (autostart true)
   // the round goes at once; 'count' (playing alone) still counts 3, 2, 1
   if (autostart === true) {

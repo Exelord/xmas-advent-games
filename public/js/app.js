@@ -1232,7 +1232,7 @@ function enterLobby(day, { checked = false } = {}) {
 // second: the door, the server's round, the time played, the points, the goal
 // and the level. When the page reloads in the middle of it (a refresh, or a
 // phone that ran short of memory and reloaded the page by itself) the player
-// lands straight back in that round where it stopped (3-2-1, then on), in
+// lands straight back in that round where it stopped (paused, ▶️ carries on), in
 // every game. Points are never lost: a checkpoint too old to pick up again,
 // or a round left with 🏠, is still saved as a played round.
 const ROUND_KEY = 'xmas-advent:round';
@@ -1264,7 +1264,7 @@ async function resumeRound() {
     bankRound(r.day, r.score || 0, false, r.round || null);
     return;
   }
-playDay(r.day, { autostart: 'count', resume: r });
+  playDay(r.day, { resume: r });
 }
 
 function playDay(day, { autostart = false, together = false, group = [], resume = null } = {}) {
@@ -1392,7 +1392,7 @@ function showResult(day, game, points, done, together = false, group = []) {
 
   // played together: only the ones in this round, with how their round goes
   // (a present once they reach the goal, dots while they still play);
-  // alone: how the family did on this door
+  // alone: no faces at all
   const famRow = h('div', { class: 'result-family' });
   const goalN = game.goal?.n || 10;
   const paintRow = () => {
@@ -1404,12 +1404,8 @@ function showResult(day, game, points, done, together = false, group = []) {
       }));
       return;
     }
+    // played alone: nobody else on the card (M: only the ones I played with)
     famRow.replaceChildren();
-    for (const m of net.playedDay(day)) {
-      if (m.id === store.player().id) continue;
-      const r = net.dayOf(m.id, day);
-      famRow.append(h('div', { class: 'rf' }, avatar(m, 40), h('span', { class: 'emoji' }, r.d ? '🎁' : '…')));
-    }
   };
   paintRow();
   const offRow = together ? net.on('presence', paintRow) : () => {};
