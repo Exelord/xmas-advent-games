@@ -42,6 +42,22 @@ const CHEER_EMOJI = ['👏', '❤️', '🎉', '🤗', '⭐', '😘'];
 let view = 'calendar'; // calendar | lobby | game | watch
 let crowd = null;      // crowd of the running game
 let gameFamily = null; // api.family of the running game
+let lobbyNow = null;   // the open lobby (closed whenever another screen takes over)
+let enterSeq = 0;      // the newest tap on a game: older, slower taps never pull you away
+
+/** A new screen takes over (trail, lobby, game, watching): the old lobby stops
+ *  listening (a lobby left open could still start its countdown round or turn
+ *  into "watching" and pull me out of the game I am playing), and toasts from
+ *  the trail go away so a stray tap in a game can't open another door. */
+function leaveLobby() {
+  lobbyNow?.close();
+  lobbyNow = null;
+}
+function enteringScreen() {
+  leaveLobby();
+  enterSeq++;
+  document.querySelectorAll('.toasts .toast').forEach(t => t.remove());
+}
 let topTotal = null;
 let mailBtn = null; // the mailbox in the top bar, only while there are hugs to look at
 
@@ -60,6 +76,7 @@ function closeOverlays() {
 // ---------------------------------------------------------------- calendar
 
 function renderCalendar({ toToday = true } = {}) {
+  if (view !== 'calendar') leaveLobby();
   view = 'calendar';
   crowd = null;
   pauseSnow(false);
@@ -1166,29 +1183,38 @@ function inviteCard(code, fresh = false) {
 /** The lobby in front of a door's game (lobby.js): see who is here, wait for
  *  the family and start together, or play alone right away. */
 /** Today's tree "play" straight into the game: the vote and the day's photo come first. */
-function gatedPlay(day) { beforePlay(day, () => playDay(day)); }
+function gatedPlay(day) {
+  const n = ++enterSeq;
+  beforePlay(day, () => { if (n === enterSeq) playDay(day); });
+}
 
 function enterLobby(day, { checked = false } = {}) {
   const game = gameFor(day);
   if (!game) return;
   // first yesterday's vote and today's photo (they can't be skipped)
-  if (!checked) { beforePlay(day, () => enterLobby(day, { checked: true })); return; }
+  // (the vote check can take a moment: if another door was tapped or a game
+  // started meanwhile, this older tap is dropped)
+  if (!checked) { const n = ++enterSeq; beforePlay(day, () => { if (n === enterSeq) enterLobby(day, { checked: true }); }); return; }
+  enteringScreen();
   view = 'lobby';
   closeOverlays();
   document.querySelector('.devbar')?.remove();
   stopMusic();
   if (game.music && level() >= 2) startMusic(game.music, { quiet: true });
-  openLobby(day, app, {
+  const mine = enterSeq;   // this lobby is still the screen I'm on
+  const here = () => enterSeq === mine && view === 'lobby';
+  lobbyNow = openLobby(day, app, {
     game,
     title: gameTitle(day, game),
-    onPlay: (together, group) => playDay(day, { autostart: together ? true : 'count', together, group }),
-    onWatch: m => startWatch(m),
+    onPlay: (together, group) => { if (here()) playDay(day, { autostart: together ? true : 'count', together, group }); },
+    onWatch: m => { if (here()) startWatch(m); },
     onHome: () => renderCalendar(),
   });
 }
 
 function playDay(day, { autostart = false, together = false, group = [] } = {}) {
   const game = gameFor(day);
+  enteringScreen();
   view = 'game';
   stopMusic();
   if (game.music && level() >= 2) startMusic(game.music, { quiet: true });
@@ -1264,6 +1290,7 @@ function playDay(day, { autostart = false, together = false, group = [] } = {}) 
 function startWatch(m) {
   sfx.tap();
   closeOverlays();
+  enteringScreen();
   view = 'watch';
   crowd = null;
   document.querySelector('.devbar')?.remove();
