@@ -19,7 +19,7 @@ const SLOP = 28; // extra px around every target: near misses count
 // with handle.replayTap(nx, ny), and the score and goal meter show their real
 // numbers via handle.setHud(score, goal). It never finishes by itself.
 
-export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, title, watch = null, autostart = false }) {
+export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, onStep, footer, badge, family, title, watch = null, autostart = false, resumeFrom = null }) {
   const duration = (game.duration ?? 45) * 1000;
   const goal = game.goal || { n: 10, icon: '⭐' };
   let goalCount = 0;
@@ -348,9 +348,27 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     onQuit();
   }
 
+  // Picking a round up again after the page reloaded (see app.js): the clock,
+  // the points, the goal and the level carry on from where they stopped, in
+  // every game, before the scene is built (so its timers count from there).
+  if (resumeFrom && !watch) {
+    clock = Math.max(0, Math.min(duration - 3000, (resumeFrom.t || 0) * 1000));
+    api.resumed = { level: resumeFrom.level || 1 };
+  }
   // Build the scene, then show the start button and countdown.
   family?._bind?.(api, { watch: !!watch, goal: goal.n });
   game.setup(api);
+  if (resumeFrom && !watch) {
+    score = Math.max(0, resumeFrom.score || 0);
+    scoreNum.textContent = score;
+    goalCount = Math.min(goal.n, Math.max(0, resumeFrom.goal || 0));
+    goalNum.textContent = goalCount + '/' + goal.n;
+    goalFill.style.transform = `scaleX(${goalCount / goal.n})`;
+    if (goalCount >= goal.n) { done = true; goalPill.classList.add('done'); }
+    timerFill.style.transform = `scaleX(${1 - api.progress})`;
+  }
+  // where the round stands, for the checkpoint (app.js keeps it in the tab)
+  const state = () => ({ t: Math.round(clock / 100) / 10, score, goal: goalCount, level: api._level || 1, running: running && !finished });
   // the game covers the page snow: it holds still until the round is over
   pauseSnow(true);
   calmDecor(stage);
@@ -382,7 +400,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   if (autostart === true) {
     sfx.go();
     running = true;
-    return { quit, get time() { return clock / 1000; } };
+    return { quit, state, get time() { return clock / 1000; } };
   }
 
   const go = h('div', { class: 'countdown-big' },
@@ -415,7 +433,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   }
 
   if (autostart === 'count') start();
-  return { quit, get time() { return clock / 1000; } };
+  return { quit, state, get time() { return clock / 1000; } };
 }
 
 /**
