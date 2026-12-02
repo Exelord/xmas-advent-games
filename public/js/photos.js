@@ -410,10 +410,12 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   const againBtn = h('button', { class: 'big-btn blue', onclick: () => retake() }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('photoAgain')));
   const saveBtn = h('button', { class: 'big-btn pulse', onclick: () => save() }, h('span', { class: 'emoji' }, '✅'), h('span', { class: 'btn-word' }, t('photoSave')));
   const controls = h('div', { class: 'btn-row cam-controls' });
+  // no skipping: the photo is owed once the present is won, so the card has
+  // no close button; the gallery is always there in case the camera won't do
+  const galleryBtn = h('button', { class: 'text-btn cam-gallery', onclick: () => { sfx.tap(); file.click(); } }, t('photoChoose'));
 
   const theme = photoDay(day).theme;
   const card = h('div', { class: 'card cam-card' },
-    h('button', { class: 'round-btn cam-close', 'aria-label': t('photoLater'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')),
     // no title: the day's theme is the headline (funny, scary, Santa...)
     h('p', { class: 'cam-theme' }, h('small', {}, t('photoTheme')), h('b', {}, theme)),
     h('p', { class: 'cam-sub' }, hello || t('photoAsk', { date: dateOf(day) })),
@@ -444,7 +446,10 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
     if (stream) for (const tr of stream.getTracks()) tr.stop();
     stream = null;
   }
+  // the door's photo time can run out while the card is open: then it goes
+  const gone = setInterval(() => { if (!photoTime(day)) close(); }, 30000);
   function close(saved = false) {
+    clearInterval(gone);
     stop();
     overlay.remove();
     openCam = null;
@@ -456,7 +461,7 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
     shot = null;
     view.classList.remove('taken');
     shutter.replaceChildren(stream ? snapBtn : '');
-    controls.replaceChildren(stream ? '' : pickBtn);
+    controls.replaceChildren(stream ? galleryBtn : pickBtn);
     if (stream && !raf) raf = requestAnimationFrame(paint);
   }
   function showShot(s) {

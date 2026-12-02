@@ -1369,7 +1369,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .cam-shutter { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; z-index: 2; }
 .cam-shutter:empty { display: none; }
 .cam-shutter .cam-snap { width: 68px; height: 68px; border-width: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
-.cam-close { position: absolute; top: 12px; right: 12px; z-index: 3; }
+.cam-gallery { font-size: 14px; opacity: .85; }
 .cam-card .cam-theme { padding: 0 44px; }
 .cam-still { display: none; }
 .cam-view.taken .cam-still { display: block; }
