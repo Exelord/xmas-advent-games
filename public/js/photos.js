@@ -10,8 +10,8 @@
 // The next day everyone votes on yesterday's photos (when there are 2 or
 // more, never for themselves) with a funny question; the winner gets an
 // extra present. Each day's best photo is pegged on a line at the top of the
-// trail once its vote is over. A button by each door plays that day's
-// photos, with reactions. On Christmas Eve the big tree offers all the
+// trail once its vote is over. Each door's story page has its own string of that day's
+// photos (tap one to swipe through them, with reactions). On Christmas Eve the big tree offers all the
 // memories, one by one or as a collage (a few photos on each slide), and a
 // picture of them all to keep. Days without photos are simply left out.
 //
@@ -23,7 +23,6 @@
 //   beforePlay(day, go)     the vote on yesterday's photos, before a game
 //   canAddPhoto(day)        I won today's present and my photo isn't there yet
 //   dayLine(day)            the door's own string of photos (and my "+"), on its story page
-//   slideshowButton(day)    the button by the door (null without photos)
 //   askPhoto(day, opts)     the camera card
 //   playSlideshow(days, o)  the slideshow (one day or many; o.collage)
 //   memoriesBlock()         Christmas Eve: all the memories + collage
@@ -354,12 +353,6 @@ export function askVote(day, onDone) {
   document.body.append(overlay);
 }
 
-/** The little "play the photos" button by a door, or null when there are none yet. */
-export function slideshowButton(day) {
-  if (!photosOf(day).length) return null;
-  return h('button', { class: 'show-btn', 'aria-label': t('showPlay', { n: day }), onclick: e => { e.stopPropagation(); unlock(); sfx.tap(); playSlideshow([day]); } },
-    h('span', { class: 'emoji' }, '🎞️'));
-}
 
 // ---------------------------------------------------------------- the camera
 
