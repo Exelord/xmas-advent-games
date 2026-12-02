@@ -1597,3 +1597,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ss-arrow.next { right: 0; }
 .ss-arrow.off { opacity: 0; pointer-events: none; }
 .ss-arrow:active { transform: scale(.9); }
+/* "3 new photos": a small pill at the bottom, fades by itself, tap to go to the photos */
+.photo-news { position: fixed; z-index: 40; left: 50%; bottom: calc(22px + var(--safe-bottom, 0px)); transform: translateX(-50%); animation: news-in .6s ease-out both; transition: opacity .5s, transform .5s;
+  display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 14px; border: 1px solid rgba(255, 226, 138, .6); border-radius: 18px;
+  background: rgba(20, 32, 80, .7); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #ffe9a8; font: 800 15px var(--sans); box-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
+.photo-news .emoji { font-size: 20px; }
+.photo-news:active { transform: translateX(-50%) scale(.95); }
+.photo-news.gone { opacity: 0; transform: translate(-50%, 12px); }
+@keyframes news-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+.photo-news .news-faces { display: flex; }
+.photo-news .news-faces > * + * { margin-left: -9px; }

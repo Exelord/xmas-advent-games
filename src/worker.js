@@ -1259,7 +1259,7 @@ export class FamilyRoom extends DurableObject {
     const mineOn = new Set(photos.filter(x => x.id === me).map(x => x.day));
     const all = now >= doorOpens(season, DAYS);
     const open = x => all || x.id === me || mineOn.has(x.day) || !!votes[x.day]?.wins?.includes(x.id);
-    return { photos: photos.filter(open), backs: photos.filter(x => !open(x)).map(x => ({ day: x.day, id: x.id })), votes };
+    return { photos: photos.filter(open), backs: photos.filter(x => !open(x)).map(x => ({ day: x.day, id: x.id, at: x.at })), votes };
   }
 
   /** May `me` see `owner`'s photo on a door: my own, any on a door where mine
