@@ -1262,7 +1262,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------------------------------------------------------------- golden ticket */
 .ticket-overlay { justify-content: center; background: radial-gradient(ellipse at 50% 45%, rgba(48, 40, 22, .94), rgba(6, 10, 30, .96) 65%); }
-.ticket-view { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; max-width: 640px; margin: auto 0; }
+.ticket-view { perspective: 1000px; overflow-x: clip; display: flex; flex-direction: column; align-items: center; gap: 6px; width: calc(100% + 32px); max-width: 672px; margin: auto -16px; padding: 0 16px; box-sizing: border-box; }
 .ticket-title { font-family: var(--serif); color: var(--gold-ink); font-size: clamp(22px, 6vw, 32px); margin: 0 0 4px; text-align: center; }
 .ticket-hint { color: var(--ink-soft); text-align: center; max-width: 420px; margin: 8px 12px 0; font-size: 15px; line-height: 1.4; min-height: 1em; }
 .ticket-stage { position: relative; width: min(100%, 600px); perspective: 900px; touch-action: none; padding: 14px 0; cursor: grab; }
@@ -1283,6 +1283,10 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ticket-overlay:not(.flying) .ticket-burst { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .ticket-overlay.flying .ticket-hint, .ticket-overlay.flying .btn-row, .ticket-overlay.flying .ticket-title { opacity: 0; }
 .ticket-overlay .ticket-hint, .ticket-overlay .btn-row, .ticket-overlay .ticket-title { transition: opacity .5s .1s; }
+.ticket-overlay { animation: none; overflow-x: hidden; overscroll-behavior-x: none; }
+.ticket-overlay.leaving { pointer-events: none; }
+.ticket-overlay.leaving .ticket-burst { opacity: 0; transform: translate(-50%, -50%) scale(.7); transition-duration: .35s; }
+@media (prefers-reduced-motion: reduce) { .ticket-burst { transition: opacity .2s; } }
 .topbar .ticket-btn { font-size: 24px; }
 .their-ticket { display: block; margin: 8px auto 0; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--paper-gold);
   background: var(--paper-lift); font-size: 30px; line-height: 1; cursor: pointer; }
