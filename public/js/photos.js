@@ -237,7 +237,9 @@ export function winnersLine() {
  *  photo is still missing. Null when there is nothing to hang. */
 export function dayLine(day) {
   if (!net.photosEnabled()) return null;
-  const ps = photosOf(day);
+  // the day's winner (once its vote is over) hangs first, with its crown
+  const wins = winnersOf(day);
+  const ps = photosOf(day).sort((a, b) => wins.includes(b.id) - wins.includes(a.id));
   const turned = backs.filter(p => p.day === day).sort((a, b) => order(a.id) - order(b.id));
   const add = canAddPhoto(day);
   if (!ps.length && !turned.length && !add) return null;
