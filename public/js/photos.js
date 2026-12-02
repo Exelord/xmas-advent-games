@@ -262,7 +262,8 @@ export function dayLine(day) {
     back.style.setProperty('--tilt', ((i % 2 ? -1 : 1) * (2 + i % 3)) + 'deg');
     strip.append(back);
   });
-  return line;
+  // and, in fine print under it, the day's photo theme
+  return h('div', { class: 'day-photos' }, line, h('p', { class: 'day-photos-q' }, photoDay(day).theme));
 }
 
 /** Prints pegged on a string of Christmas lights, scrolling sideways. */
