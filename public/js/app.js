@@ -18,7 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { photosStrip, loadPhotos, onPhotos, winnersLine, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, othersPhotos, photosReady, winnersLine, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -26,6 +26,10 @@ import { watchPlayer } from './watch.js';
 import { openLobby } from './lobby.js';
 import { todayTree, familyCard, faceTree, giftGrid, NUDGE } from './today.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
+
+// "new photos" news (see photoNews)
+const PHOTOS_SEEN = 'xmas-advent:photos-seen:';
+let photoNewsShown = false;
 
 const app = document.getElementById('app');
 const DAYS = store.DAYS;
@@ -1772,6 +1776,40 @@ function afterBoot(fetched) {
   // the family's photos: yesterday's vote can't wait (it can't be skipped)
   loadPhotos().then(() => { const v = pendingVote(); if (v && view === 'calendar' && !document.querySelector('.overlay')) askVote(v); });
 }
+// New photos from relatives: their faces float by with a camera (like hugs,
+// never in the way), and the first time this visit a small "3 new photos"
+// sign in the trail head leads to the newest door's string.
+function photoNews() {
+  const code = net.familyCode();
+  if (!code || !photosReady()) return;
+  const key = PHOTOS_SEEN + code;
+  let seen = null;
+  try { seen = localStorage.getItem(key); } catch { /* no storage: no news */ return; }
+  const ps = othersPhotos();
+  const newest = Math.max(0, ...ps.map(p => p.at || 0));
+  // the first visit: everything so far counts as seen
+  if (seen === null) { writeNum(key, newest); return; }
+  const fresh = ps.filter(p => (p.at || 0) > Number(seen));
+  if (!fresh.length) return;
+  writeNum(key, newest);
+  const who = [...new Set(fresh.map(p => p.id))];
+  who.slice(0, 5).forEach((id, i) => { const m = net.member(id); if (m) floatHug(m, '📷', 400 + i * 1200); });
+  if (photoNewsShown || view !== 'calendar') return;
+  photoNewsShown = true;
+  const day = Math.max(...fresh.map(p => p.day));
+  // a small pill floats up at the bottom: never blocks, fades by itself
+  const bye = () => { sign.classList.add('gone'); setTimeout(() => sign.remove(), 600); };
+  const sign = h('button', { class: 'photo-news', onclick: () => {
+    sfx.tap();
+    bye();
+    const target = document.querySelector(`.stop[data-day="${day}"] .day-photos`) || document.querySelector(`.stop[data-day="${day}"]`);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } }, h('span', { class: 'news-faces' }, ...who.slice(0, 3).map(id => net.member(id)).filter(Boolean).map(m => avatar(m, 28))),
+    h('span', { class: 'emoji' }, '📷'), ' ', t(fresh.length === 1 ? 'newPhoto' : 'newPhotos', { n: fresh.length }));
+  document.body.append(sign);
+  setTimeout(bye, 15000);
+}
+
 // photos come and go live: patch the strings of photos in place (a full
 // redraw waits while a card is open, so the strings are kept fresh anyway)
 onPhotos(() => {
@@ -1784,6 +1822,7 @@ onPhotos(() => {
     const line = dayLine(day);
     if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) page.append(line);
   }
+  photoNews();
   const top = document.querySelector('.trail-head .winners-line');
   const fresh = winnersLine();
   if (top && fresh) top.replaceWith(fresh); else if (top) top.remove(); else if (fresh) document.querySelector('.trail-head')?.append(fresh);

@@ -43,7 +43,7 @@ const PHOTO_MAX = 150 * 1024, THUMB_MAX = 22 * 1024;
 const SLIDE_MS = 3600;
 
 let list = [];              // [{ day, id, at, r }]
-let backs = [];             // [{ day, id }]: others' photos on a door where mine isn't (seen from the back)
+let backs = [];             // [{ day, id, at }]: others' photos on a door where mine isn't (seen from the back)
 let votes = {};             // { [day]: { mine, n, tally?, wins? } } (tally and wins once the vote is over)
 let reactions = ['❤️', '😄', '👏', '🥰', '🤗', '⭐'];
 let loaded = false;
@@ -62,7 +62,7 @@ export function loadPhotos() {
   loading ||= net.listPhotos().then(res => {
     loading = null;
     if (!res) return list;
-    const before = sig();
+    const before = loaded ? sig() : null;   // the first load always tells ("new photos" needs a start)
     list = (res.photos || []).filter(p => net.member(p.id) || p.id === store.player()?.id);
     backs = (res.backs || []).filter(p => net.member(p.id));
     votes = res.votes || {};
@@ -74,7 +74,7 @@ export function loadPhotos() {
   });
   return loading;
 }
-const sig = () => backs.map(p => p.day + ':' + p.id).join() + '|' + list.map(p => `${p.day}:${p.id}:${p.at}:${Object.entries(p.r || {}).map(([e, ids]) => e + ids.length).join()}`).sort().join('|')
+const sig = () => backs.map(p => p.day + ':' + p.id + ':' + p.at).join() + '|' + list.map(p => `${p.day}:${p.id}:${p.at}:${Object.entries(p.r || {}).map(([e, ids]) => e + ids.length).join()}`).sort().join('|')
   + JSON.stringify(Object.entries(votes).map(([d, v]) => [d, v.mine, v.wins]));
 
 // ---------------------------------------------------------------- the daily theme and vote
@@ -150,6 +150,11 @@ const order = id => {
 /** The photos on one door, in the family's join order. */
 export function photosOf(day) {
   return list.filter(p => p.day === day).sort((a, b) => order(a.id) - order(b.id));
+}
+/** Everyone else's photos I know of (seen or still turned around), for "new photos" news. */
+export function othersPhotos() {
+  const me = store.player()?.id;
+  return [...list, ...backs].filter(p => p.id !== me);
 }
 export function myPhoto(day) {
   const me = store.player()?.id;
