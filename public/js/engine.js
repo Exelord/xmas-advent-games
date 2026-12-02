@@ -28,7 +28,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   const timerFill = h('i');
   const scoreNum = h('span', {}, '0');
   const scorePill = h('div', { class: 'pill score-pill' }, h('span', { class: 'emoji' }, '⭐'), scoreNum);
-  const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => (running && !watch && !paused ? pause() : quit()) }, '🏠');
+  const homeBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => (paused ? null : running && !watch ? pause() : quit()) }, '🏠');
   const goalFill = h('i');
   const goalNum = h('span', { class: 'goal-num' }, '0/' + goal.n);
   const goalPill = h('div', { class: 'goal-pill', 'aria-label': t('goal') },
@@ -266,13 +266,17 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   const onVisibility = () => { if (document.hidden) pause(); };
   document.addEventListener('visibilitychange', onVisibility);
 
+  // (a quick double tap on 🏠, a toddler mashing, must not throw anyone out of
+  // the round: the top 🏠 only pauses, and the pause card's 🏠 needs a moment
+  // before it works)
   function pause() {
     if (!running || paused || finished || watch) return;
     paused = true;
     hideHand();
+    const pausedAt = performance.now();
     pauseCard = h('div', { class: 'pause-card' },
       h('button', { class: 'big-btn pulse emoji', 'aria-label': t('start'), onclick: resume }, '▶️'),
-      h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: e => { e.stopPropagation(); quit(); } }, '🏠'));
+      h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: e => { e.stopPropagation(); if (performance.now() - pausedAt > 800) quit(); } }, '🏠'));
     stage.append(pauseCard);
     stage.classList.add('paused');
   }
