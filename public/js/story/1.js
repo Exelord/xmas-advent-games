@@ -1,6 +1,7 @@
 // Door 1: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Snow Globe",
   "pl": "Śnieżna kula",
   "ro": "Globul cu zăpadă",
   "sv": "Snöglob",

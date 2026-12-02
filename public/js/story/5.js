@@ -1,6 +1,7 @@
 // Door 5: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Feed the Reindeer",
   "pl": "Nakarm renifery",
   "ro": "Hrănește renii",
   "sv": "Mata renarna",

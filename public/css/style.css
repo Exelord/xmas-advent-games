@@ -1001,6 +1001,11 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* the story is a little rhyme: one verse line per row, set centred like a
    poem in a storybook, with air between the lines and between each couplet */
 .stop .story { padding: 16px 18px 18px; }
+.story .story-title { margin: 2px 0 8px; text-align: center; font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1.15;
+  color: var(--gold-ink); font-variation-settings: "SOFT" 100; text-wrap: balance; letter-spacing: .005em; }
+.story .story-kicker { display: block; margin-bottom: 3px; font-family: var(--sans, inherit); font-size: 11px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--ink-soft); }
+.story .story-title::after { content: ""; display: block; width: 46px; height: 2px; margin: 7px auto 0; border-radius: 2px; background: var(--paper-gold, rgba(255, 214, 120, .5)); opacity: .8; }
 .story p.verse { font-size: 15.5px; line-height: 1.55; text-align: center; text-wrap: balance; }
 .story p.verse span { display: block; }
 .story p.verse span:nth-child(2n) { margin-bottom: .7em; }

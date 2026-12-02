@@ -1,6 +1,7 @@
 // Door 18: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Cocoa Tower",
   "pl": "Wieża z kakao",
   "ro": "Turnul de cacao",
   "sv": "Kakaotornet",

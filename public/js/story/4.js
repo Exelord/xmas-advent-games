@@ -1,6 +1,7 @@
 // Door 4: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Build a Snowman",
   "pl": "Ulep bałwana",
   "ro": "Fă un om de zăpadă",
   "sv": "Bygg en snögubbe",

@@ -1,6 +1,7 @@
 // Door 7: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Cookie Decorator",
   "pl": "Lukrowane pierniczki",
   "ro": "Fursecuri glazurate",
   "sv": "Glasera pepparkakor",

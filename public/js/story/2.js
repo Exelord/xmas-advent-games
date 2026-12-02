@@ -1,6 +1,7 @@
 // Door 2: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Bauble Pop",
   "pl": "Pękające bombki",
   "ro": "Globulețe pocnitoare",
   "sv": "Poppa kulorna",

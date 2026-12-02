@@ -1,6 +1,7 @@
 // Door 13: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Aurora Painter",
   "pl": "Malowanie zorzy",
   "ro": "Pictăm aurora",
   "sv": "Måla norrsken",

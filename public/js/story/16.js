@@ -1,6 +1,7 @@
 // Door 16: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Penguin Slide",
   "pl": "Pingwinia ślizgawka",
   "ro": "Pinguinii pe gheață",
   "sv": "Pingvinrutschen",

@@ -1,6 +1,7 @@
 // Door 20: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Snowball Toss",
   "pl": "Rzut śnieżką",
   "ro": "Bulgăreala",
   "sv": "Snöbollskast",

@@ -1,6 +1,7 @@
 // Door 6: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Present Peek",
   "pl": "Zajrzyj do prezentu",
   "ro": "Ce e în cadou?",
   "sv": "Tjuvkika i paketet",

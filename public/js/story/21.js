@@ -1,6 +1,7 @@
 // Door 21: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Ice Skater",
   "pl": "Na łyżwach",
   "ro": "Pe patine",
   "sv": "På skridskor",

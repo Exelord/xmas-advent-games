@@ -1,6 +1,7 @@
 // Door 11: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Star Map",
   "pl": "Gwiezdna mapa",
   "ro": "Harta stelelor",
   "sv": "Stjärnkartan",

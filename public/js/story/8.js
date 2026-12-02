@@ -1,6 +1,7 @@
 // Door 8: its story chapter and its game's name. Served only once the door opens.
 export default {
  "title": {
+  "en": "Jingle Band",
   "pl": "Dzwoneczkowa orkiestra",
   "ro": "Orchestra de clopoței",
   "sv": "Bjällerorkestern",
