@@ -390,7 +390,7 @@ let openCam = null;
 
 /** The camera card: look, 3-2-1, snap, then "take another" or save.
  *  opts.onDone() after saving (or closing), opts.hello: a line above the camera. */
-export function askPhoto(day, { onDone, onSaved, hello, required = false } = {}) {
+export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   if (!net.photosEnabled() || openCam) return;
   let stream = null, shot = null, busy = false;
   const video = h('video', { class: 'cam-video', playsinline: true, 'webkit-playsinline': true, muted: true, autoplay: true });
@@ -410,23 +410,15 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
   const againBtn = h('button', { class: 'big-btn blue', onclick: () => retake() }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('photoAgain')));
   const saveBtn = h('button', { class: 'big-btn pulse', onclick: () => save() }, h('span', { class: 'emoji' }, '✅'), h('span', { class: 'btn-word' }, t('photoSave')));
   const controls = h('div', { class: 'btn-row cam-controls' });
-  const mine = myPhoto(day);
-  const removeBtn = mine ? h('button', { class: 'text-btn', onclick: async () => {
-    if (busy) return;
-    busy = true;
-    try { await net.deletePhoto(day); await loadPhotos(); } catch { /* offline: stays */ }
-    close();
-  } }, t('photoRemove')) : null;
 
   const theme = photoDay(day).theme;
   const card = h('div', { class: 'card cam-card' },
-    h('button', { class: 'round-btn cam-close', 'aria-label': t(required ? 'photoBack' : 'photoLater'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')),
+    h('button', { class: 'round-btn cam-close', 'aria-label': t('photoLater'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')),
     // no title: the day's theme is the headline (funny, scary, Santa...)
     h('p', { class: 'cam-theme' }, h('small', {}, t('photoTheme')), h('b', {}, theme)),
-    h('p', { class: 'cam-sub' }, hello || (required ? t('photoNeeded') : t('photoAsk', { date: dateOf(day) }))),
+    h('p', { class: 'cam-sub' }, hello || t('photoAsk', { date: dateOf(day) })),
     view, note, controls,
-    h('p', { class: 'cam-private' }, h('span', { class: 'emoji' }, '🔒'), ' ', t('photoPrivate')),
-    required ? null : removeBtn);
+    h('p', { class: 'cam-private' }, h('span', { class: 'emoji' }, '🔒'), ' ', t('photoPrivate')));
   const overlay = h('div', { class: 'overlay cam-overlay' }, card);
   openCam = overlay;
   document.body.append(overlay);

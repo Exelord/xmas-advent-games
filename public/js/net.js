@@ -408,10 +408,6 @@ export function uploadPhoto(day, img, th) {
   return api('/photos/' + day, { method: 'PUT', body: { img, th } });
 }
 
-export function deletePhoto(day) {
-  return api('/photos/' + day, { method: 'DELETE' });
-}
-
 export function votePhoto(day, owner) {
   return api(`/photos/${day}/vote`, { method: 'POST', body: { for: owner } });
 }
