@@ -613,8 +613,12 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     swiping = false;
     if (!swiped) return;
     const sl = stage.firstChild;
-    if (Math.abs(dx) > 50) { hold = true; unlock(); sfx.tap(); go(i + (dx < 0 ? 1 : -1)); }
-    else if (sl) { sl.style.transition = 'transform .2s'; sl.style.transform = ''; }
+    const k = i + (dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 50 && k >= 0 && k < slides.length) { hold = true; unlock(); sfx.tap(); go(k); return; }
+    // too short, or past the first or the last photo: it springs back (and past
+    // the last one the end buttons show)
+    if (sl) { sl.style.transition = 'transform .25s ease-out'; sl.style.transform = ''; }
+    if (Math.abs(dx) > 50 && k >= slides.length && !single) finish();
   };
   stage.addEventListener('pointerup', endSwipe);
   stage.addEventListener('pointercancel', endSwipe);
