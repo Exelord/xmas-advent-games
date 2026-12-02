@@ -69,10 +69,12 @@ const lock = open => (open
   + `<rect x="16" y="42" width="68" height="50" rx="10" ${st('#ffc93c')}/>` + shine(28, 52, 5)
   + `<circle cx="50" cy="62" r="7" fill="${INK}"/><path d="M50 64 V78" ${line(6)}/>`;
 
-// a speaker with 0, 1 or 2 sound waves (0 = muted)
-const speaker = n => `<path d="M12 38 H30 L56 16 V84 L30 62 H12 Z" ${st('#ffc93c')}/>`
-  + (n === 0 ? chunky('M68 36 L90 60 M90 36 L68 60', '#ff5d73', 6)
-    : `<path d="M66 36 Q76 50 66 64" ${line(6)}/>` + (n > 1 ? `<path d="M76 24 Q94 50 76 76" ${line(6)}/>` : ''));
+// a speaker with 0, 1 or 2 sound waves (0 = muted: a grey speaker with a big red cross).
+// The waves are cream with an ink outline, so they show on the night-blue
+// buttons (plain ink waves vanished there and every state looked muted).
+const speaker = n => `<path d="M10 38 H28 L54 16 V84 L28 62 H10 Z" ${st(n ? '#ffc93c' : '#a9b2c8')}/>` + shine(20, 46, 4)
+  + (n === 0 ? chunky('M66 36 L90 64 M90 36 L66 64', '#ff5d73', 9)
+    : chunky('M64 37 Q73 50 64 63', '#fff4dc', 7) + (n > 1 ? chunky('M76 24 Q92 50 76 76', '#fff4dc', 7) : ''));
 
 const envelope = (seal) => `<rect x="8" y="22" width="84" height="60" rx="8" ${st('#fff4dc')}/>`
   + `<path d="M10 26 L50 56 L90 26" ${line()}/><path d="M10 80 L38 50 M90 80 L62 50" ${line(2.6)}/>`

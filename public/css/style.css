@@ -159,6 +159,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .topbar .title { font-size: clamp(15px, 4vw, 22px); line-height: 1.1; }
 .topbar .title .flake { margin: 0 .35em; }
 .topbar .round-btn { width: 42px; height: 42px; font-size: 20px; }
+/* the sound drawing is a touch bigger so waves / cross read at a glance */
+.topbar .sound-btn { font-size: 23px; }
 .topbar .me-btn .avatar { width: 40px !important; height: 40px !important; box-shadow: 0 0 0 2px #ffe7ad, 0 2px 0 2px rgba(0,0,0,.25); }
 .topbar .pill { height: 42px; padding: 0 12px 0 9px; border-radius: 21px; gap: 6px; font-size: 19px; }
 .topbar .pill .emoji { font-size: 21px; }

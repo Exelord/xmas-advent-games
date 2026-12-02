@@ -74,7 +74,7 @@ function renderCalendar({ toToday = true } = {}) {
   if (level() >= 2) startMusic();
   net.setStatus('calendar');
 
-  const soundBtn = h('button', { class: 'round-btn emoji', 'aria-label': t('sound'), onclick: () => { unlock(); const l = cycleLevel(); soundBtn.textContent = SOUND_ICONS[l]; l >= 2 ? startMusic() : stopMusic(); } }, SOUND_ICONS[level()]);
+  const soundBtn = h('button', { class: 'round-btn sound-btn emoji', 'aria-label': t('sound'), onclick: () => { unlock(); const l = cycleLevel(); soundBtn.textContent = SOUND_ICONS[l]; l >= 2 ? startMusic() : stopMusic(); } }, SOUND_ICONS[level()]);
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
