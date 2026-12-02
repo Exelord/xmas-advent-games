@@ -70,9 +70,19 @@ export function loadPhotos() {
     loaded = true;
     shareBonus();
     if (sig() !== before) changed();
+    endTimer();
     return list;
   });
   return loading;
+}
+// when a vote's 24 hours run out, fetch its winners (an early end, when all
+// have voted, arrives live with the last vote)
+let endT = 0;
+function endTimer() {
+  clearTimeout(endT);
+  const now = store.now().getTime();
+  const ends = Array.from({ length: DAYS }, (_, i) => opens(i + 1) + 2 * DAY_MS).filter(t => t > now);
+  if (ends.length) endT = setTimeout(loadPhotos, Math.min(Math.min(...ends) - now + 3000, 2 ** 31 - 1));
 }
 const sig = () => backs.map(p => p.day + ':' + p.id + ':' + p.at).join() + '|' + list.map(p => `${p.day}:${p.id}:${p.at}:${Object.entries(p.r || {}).map(([e, ids]) => e + ids.length).join()}`).sort().join('|')
   + JSON.stringify(Object.entries(votes).map(([d, v]) => [d, v.mine, v.wins]));
@@ -87,10 +97,11 @@ const DAY_MS = 86400000, GRACE = 2 * 60 * 1000;
 const opens = day => store.releaseDate(day).getTime();
 export const photoTime = (day, now = store.now().getTime()) => now >= opens(day) && now < opens(day) + DAY_MS + GRACE;
 const voteTime = (day, now = store.now().getTime()) => now >= opens(day) + DAY_MS + GRACE && now < opens(day) + 2 * DAY_MS;
-const voteOver = (day, now = store.now().getTime()) => now >= opens(day) + 2 * DAY_MS;
 
-/** Who won door `day`'s vote ([] while it runs or if nobody voted). */
-export function winnersOf(day) { return voteOver(day) ? (votes[day]?.wins || []) : []; }
+/** Who won door `day`'s vote ([] while it runs or if nobody voted). The vote
+ *  ends after its 24 hours, or sooner once everyone who may vote has voted:
+ *  the server says when (it only gives the winners then). */
+export function winnersOf(day) { return votes[day]?.wins || []; }
 
 /** Extra presents: one for every vote won. Shared with the family totals. */
 function shareBonus() {
@@ -105,7 +116,7 @@ export function pendingVote() {
   if (!net.photosEnabled() || !loaded) return 0;
   const me = store.player()?.id;
   for (let d = 1; d <= DAYS; d++) {
-    if (!voteTime(d) || votes[d]?.mine) continue;
+    if (!voteTime(d) || votes[d]?.mine || votes[d]?.wins) continue;
     const ps = photosOf(d);
     if (ps.length >= 2 && ps.some(p => p.id !== me)) return d;
   }
