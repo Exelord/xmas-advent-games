@@ -1462,9 +1462,10 @@ function showResult(day, game, points, done, together = false, group = []) {
         photoBtn,
         finale
           ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
-          : playBtn(() => { close(); sfx.tap(); enterLobby(day); }, !done),
+          // after a round the big green button goes back to the calendar (M); playing again is the small one
+          : h('button', { class: 'big-btn play-btn', onclick: () => { close(); sfx.tap(); renderCalendar(); } }, h('span', { class: 'btn-word' }, t('home'))),
       ),
-      h('button', { class: 'text-btn', onclick: () => { close(); sfx.tap(); renderCalendar(); } }, t('home')),
+      finale ? null : h('button', { class: 'text-btn', onclick: () => { close(); sfx.tap(); enterLobby(day); } }, t('playAgain')),
     ),
   );
   document.body.append(overlay);
