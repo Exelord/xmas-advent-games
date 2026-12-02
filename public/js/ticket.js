@@ -417,12 +417,33 @@ function drawTicket(player, doneDays, layout, { fly = false, punch = null, title
   const caption = h('h2', { class: 'ticket-title' }, title || t('ticketTitle'));
   const note = h('p', { class: 'ticket-hint' }, hint ? t('ticketHint') : '');
   let stopTilt = () => {};
-  const close = () => { stopTilt(); overlay.remove(); onClose?.(); };
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let closing = false;
+  // out: the ticket sinks back into the night and the screen fades, then it is gone
+  const close = () => {
+    if (closing) return;
+    closing = true;
+    overlay.classList.add('leaving');
+    stopTilt();
+    const done = () => { overlay.remove(); onClose?.(); };
+    const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: still ? 160 : 380, easing: 'ease-in', fill: 'forwards' });
+    if (!still) stage.animate([
+      { transform: 'none' },
+      { transform: 'translate3d(0, 6vh, 0) rotateX(28deg) scale(.82)' },
+    ], { duration: 380, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' });
+    fade.onfinish = done;
+    setTimeout(() => { if (overlay.isConnected) done(); }, 700);
+  };
   const okBtn = h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: () => { sfx.tap(); close(); } }, '👍');
   const overlay = h('div', { class: 'overlay ticket-overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
     h('div', { class: 'ticket-view' }, caption, stage, note, h('div', { class: 'btn-row' }, okBtn)));
   document.body.append(overlay);
   stopTilt = tiltControl(stage, tk);
+  // in: the screen fades up, the words float in after the ticket
+  overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 160 : 320, easing: 'ease-out' });
+  if (!still) [caption, note, okBtn.parentNode].forEach((el, i) => el.animate([
+    { opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' },
+  ], { duration: 420, delay: (fly ? 1500 : 160) + i * 90, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
 
   const afterLanding = () => {
     if (!punch || !punch.size) return;
@@ -433,7 +454,10 @@ function drawTicket(player, doneDays, layout, { fly = false, punch = null, title
     }), 350);
   };
 
-  if (fly) {
+  if (fly && still) {
+    sfx.win();
+    afterLanding();
+  } else if (fly) {
     overlay.classList.add('flying');
     sfx.whoosh();
     const a = tk.el.animate([
@@ -451,6 +475,12 @@ function drawTicket(player, doneDays, layout, { fly = false, punch = null, title
     };
   } else {
     sfx.bell();
+    // the ticket swings up out of the dark and settles
+    if (!still) stage.animate([
+      { transform: 'translate3d(0, 8vh, 0) rotateX(-32deg) scale(.86)', opacity: 0 },
+      { transform: 'translate3d(0, -1vh, 0) rotateX(6deg) scale(1.02)', opacity: 1, offset: .7 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
     afterLanding();
   }
   return { close };
