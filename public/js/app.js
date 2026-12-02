@@ -1780,7 +1780,7 @@ onPhotos(() => {
     const day = Number(stop.dataset.day);
     const page = stop.querySelector(':scope > .story');
     if (!page || !store.isUnlocked(day)) continue;
-    const old = page.querySelector('.day-line');
+    const old = page.querySelector('.day-photos');
     const line = dayLine(day);
     if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) page.append(line);
   }
