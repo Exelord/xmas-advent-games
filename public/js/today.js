@@ -42,7 +42,7 @@ export function todayTree({ onPlay }) {
 
   // the very same tree as in the family tree card, just smaller
   const fam = familyList(day).sort(byRank);
-  const tree = h('div', { class: 'tt-tree' }, faceTree(fam, { gifts: fam.reduce((n, x) => n + x.presents, 0) }));
+  const tree = h('div', { class: 'tt-tree' }, faceTree(fam, { gifts: todaysPresents(fam) }));
 
   const el = h('button', { class: 'today-tree', 'aria-label': t('treeTitle'), onclick: () => { sfx.tap(); familyCard({ onPlay }); } },
     tree,
@@ -74,6 +74,10 @@ function nudgeText(m, day) {
 
 /** Everyone in the family, with today's door and their presents so far:
  *  [{ m, played, opened, me, presents, points }]. played is null without a door today. */
+/** How many of us won today's present (in its own window, gold ones too): the
+ *  pile under the tree. Older presents live on the leaderboard, not under it. */
+const todaysPresents = list => list.filter(x => x.played).length;
+
 /** leaderboard order: presents, then points */
 const byRank = (a, b) => b.presents - a.presents || b.points - a.points;
 
@@ -178,7 +182,8 @@ export function familyCard({ onPlay }) {
   const close = () => overlay.remove();
   const goal = day && list.length > 1;
   const played = list.filter(x => x.played).length;
-  const sum = list.reduce((a, x) => a + x.presents, 0);
+  // the pile under the tree is today's goal: only presents won for today's door
+  const sum = todaysPresents(list);
   const g = day ? gameFor(day) : null;
 
   const ranked = [...list].sort(byRank);
