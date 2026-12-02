@@ -1392,7 +1392,7 @@ function showResult(day, game, points, done, together = false, group = []) {
 
   // played together: only the ones in this round, with how their round goes
   // (a present once they reach the goal, dots while they still play);
-  // alone: how the family did on this door
+  // alone: no faces at all
   const famRow = h('div', { class: 'result-family' });
   const goalN = game.goal?.n || 10;
   const paintRow = () => {
@@ -1404,12 +1404,8 @@ function showResult(day, game, points, done, together = false, group = []) {
       }));
       return;
     }
+    // played alone: nobody else on the card (M: only the ones I played with)
     famRow.replaceChildren();
-    for (const m of net.playedDay(day)) {
-      if (m.id === store.player().id) continue;
-      const r = net.dayOf(m.id, day);
-      famRow.append(h('div', { class: 'rf' }, avatar(m, 40), h('span', { class: 'emoji' }, r.d ? '🎁' : '…')));
-    }
   };
   paintRow();
   const offRow = together ? net.on('presence', paintRow) : () => {};
