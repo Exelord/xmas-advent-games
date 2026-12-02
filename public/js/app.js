@@ -10,7 +10,7 @@ import { createFamily } from './family.js';
 import * as net from './net.js';
 import { bringToLife } from './life.js';
 import { askSetPin, thatsMe, confirmLeave } from './pin.js';
-import { t, gameTitle, langPicker, onLangChange, daysToChristmas } from './i18n.js';
+import { t, gameTitle, langPicker, onLangChange } from './i18n.js';
 import * as story from './story.js';
 import { vignette } from './vignettes.js';
 import { showWelcome, whenLine } from './welcome.js';
@@ -83,7 +83,7 @@ function renderCalendar({ toToday = true } = {}) {
   topTotal = h('span', {}, String(store.presents()));
   const top = h('div', { class: 'topbar' },
     h('button', { class: 'round-btn me-btn', 'aria-label': t('myCharacter'), onclick: () => { sfx.tap(); showProfile(); } }, avatar(me, 40)),
-    h('div', { class: 'title' }, h('span', { class: 'flake' }, '❄'), daysToChristmas(sleepsToChristmas()), h('span', { class: 'flake' }, '❄')),
+    h('div', { class: 'spacer' }),
     mailBtn = h('button', { class: 'round-btn mail-btn', hidden: true, 'aria-label': t('hugInbox'), onclick: () => showHugs() },
       h('span', { class: 'emoji' }, '📮'), h('b', { class: 'mail-count' })),
     h('button', { class: 'round-btn ticket-btn emoji', 'aria-label': t('ticketTitle'), onclick: () => { sfx.tap(); showMyTicket(); } }, '🎫'),
@@ -122,13 +122,6 @@ function renderCalendar({ toToday = true } = {}) {
   if (toToday) requestAnimationFrame(() => scrollToToday(wrap));
   // the golden ticket: flies in the first time, punches holes after a new present
   setTimeout(() => { if (view === 'calendar') maybeShowTicket(); }, 900);
-}
-
-/** Days left until Christmas Day by the calendar: 24 on Dec 1, 1 on Dec 24, 0 from Christmas on. */
-function sleepsToChristmas() {
-  const d = store.now();
-  const today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  return Math.max(0, Math.round((Date.UTC(store.seasonYear(d), 11, 25) - today) / 86400000));
 }
 
 /** The countdown sign is also the way to today's door: tap it and the trail
