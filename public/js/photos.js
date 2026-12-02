@@ -1,7 +1,8 @@
 // The family photo album: real photos, for the family only.
 //
-// Before a door's game each player takes a photo on that day's theme (no
-// skipping, retakes welcome). The photo is made small on the phone (540 x 720
+// After winning a door's present each player takes a photo on that day's
+// theme (retakes welcome); the others' photos on that door show only once
+// mine hangs there too. The photo is made small on the phone (540 x 720
 // JPEG plus a thumbnail) and only then sent; the server strips anything but
 // the picture and keeps it in the family's own room.
 //
@@ -18,7 +19,8 @@
 //   loadPhotos()            fetch the list (on boot, and when someone adds one)
 //   photosOf(day)           [{ day, id, at, r }] in family order
 //   winnersLine()           the line of each day's best photo, on the trail
-//   beforePlay(day, go)     the vote and the day's photo, before a game
+//   beforePlay(day, go)     the vote on yesterday's photos, before a game
+//   canAddPhoto(day)        I won today's present and my photo isn't there yet
 //   slideshowButton(day)    the button by the door (null without photos)
 //   askPhoto(day, opts)     the camera card
 //   playSlideshow(days, o)  the slideshow (one day or many; o.collage)
@@ -107,16 +109,22 @@ export function pendingVote() {
   return 0;
 }
 
-/** Before a game: the vote on yesterday's photos (if there is one), then my
- *  photo for this door (while it is the door's own day). Neither can be
- *  skipped; closing the card goes back to the trail without playing. */
+/** Before a game: the vote on yesterday's photos (if there is one). It can't
+ *  be skipped; closing the card goes back to the trail without playing.
+ *  (My own photo comes after the game, once I have won the present.) */
 export async function beforePlay(day, go) {
   if (!net.photosEnabled()) { go(); return; }
   if (!loaded) await Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 2500))]);
   const v = pendingVote();
   if (v) { askVote(v, () => beforePlay(day, go)); return; }
-  if (photoTime(day) && !myPhoto(day)) { askPhoto(day, { required: true, onSaved: go }); return; }
   go();
+}
+
+/** I won this door's present in its own day and my photo isn't there yet:
+ *  the line shows a "+" for it, and the result card asks for it. */
+export function canAddPhoto(day) {
+  if (!net.photosEnabled() || !photoTime(day) || myPhoto(day)) return false;
+  return !!(store.dayRecord(day).done || net.dayOf(store.player()?.id, day)?.d);
 }
 
 // someone in the family added, retook or took down a photo, or reacted to one
@@ -210,8 +218,18 @@ export function winnersLine() {
     const p = list.find(x => x.day === d && x.id === id);
     if (p) pegs.push(p);
   }
-  if (!pegs.length) return null;
-  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
+  // today's door, won and still without my photo: a "+" at the front
+  let add = 0;
+  for (let d = DAYS; d >= 1 && !add; d--) if (canAddPhoto(d)) add = d;
+  if (!pegs.length && !add) return null;
+  const line = lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
+  if (add) line.firstChild.prepend(h('button', {
+    class: 'pl-photo wl-photo wl-add', 'aria-label': t('photoAdd'),
+    onclick: () => { unlock(); sfx.tap(); askPhoto(add); },
+  }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
+    h('span', { class: 'ix ix-snow' }, h('span', { class: 'ix-pic wl-add-pic' }, h('span', { class: 'emoji' }, '📷'), h('b', {}, '+')),
+      h('span', { class: 'ix-cap' }, t('photoAddShort')))));
+  return line;
 }
 
 /** Prints pegged on a string of Christmas lights, scrolling sideways. */

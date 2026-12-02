@@ -18,7 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, photoTime } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -1327,6 +1327,8 @@ function showResult(day, game, points, done, together = false, group = []) {
   });
 
   const finale = res.opened && day === DAYS;
+  const snap = () => askPhoto(day, { hello: t('photoWon'), onSaved: () => photoBtn?.remove() });
+  const photoBtn = canAddPhoto(day) ? h('button', { class: 'big-btn blue', onclick: () => { sfx.tap(); snap(); } }, h('span', { class: 'emoji' }, '📷'), h('span', { class: 'btn-word' }, t('photoResult'))) : null;
   const close = () => { offGold(); offRow(); overlay.remove(); };
   const overlay = h('div', { class: 'overlay' },
     h('div', { class: 'card' },
@@ -1335,8 +1337,8 @@ function showResult(day, game, points, done, together = false, group = []) {
       note,
       famRow.childElementCount ? famRow : null,
       h('div', { class: 'btn-row' },
-        // a photo of me for this door's line in the family album
-        res.counted && net.photosEnabled() && photoTime(day) ? h('button', { class: 'big-btn blue', onclick: () => { sfx.tap(); askPhoto(day); } }, h('span', { class: 'emoji' }, '📷'), h('span', { class: 'btn-word' }, t('photoResult'))) : null,
+        // won the present: now my photo for this door's line in the family album
+        photoBtn,
         finale
           ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
           : playBtn(() => { close(); sfx.tap(); enterLobby(day); }, !done),
@@ -1346,6 +1348,11 @@ function showResult(day, game, points, done, together = false, group = []) {
   );
   document.body.append(overlay);
   if (res.opened) celebrate('confetti', 3000);
+  // the present is won: the camera comes up by itself (once), for the family line
+  if (res.opened && canAddPhoto(day)) setTimeout(() => {
+    if (!overlay.isConnected || !canAddPhoto(day)) return;
+    snap();
+  }, 1800);
 }
 
 // ---------------------------------------------------------------- letting newcomers in

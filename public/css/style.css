@@ -1572,3 +1572,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .member-name-row .watch-btn { padding: 4px 12px; min-height: 40px; font-size: 22px; }
 .member-total-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 6px; }
 .member-total-row .their-ticket { display: inline-flex; align-items: center; justify-content: center; margin: 0; width: 44px; height: 44px; }
+
+/* the "+" on the line: add my photo for today (once today's present is won) */
+.wl-add .wl-add-pic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: #1d2c63; border: 2px dashed rgba(255,255,255,.55); border-radius: 3px; color: #fff; }
+.wl-add .wl-add-pic .emoji { font-size: 20px; }
+.wl-add .wl-add-pic b { font-size: 18px; line-height: 1; }
