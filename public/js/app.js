@@ -1258,7 +1258,8 @@ async function resumeRound() {
   if (!r || !r.day || r.code !== net.familyCode() || !store.player() || !store.isUnlocked(r.day)) { forgetRound(); return; }
   await loadGames([r.day]).catch(() => {});
   const fresh = Date.now() - r.at <= RESUME_MS;
-  if (!fresh || !gameFor(r.day) || view !== 'calendar' || document.querySelector('.overlay, .welcome')) {
+  // (a card that popped up on the trail meanwhile doesn't stop it: the round comes first)
+  if (!fresh || !gameFor(r.day) || view !== 'calendar' || document.querySelector('.welcome')) {
     forgetRound();
     bankRound(r.day, r.score || 0, false, r.round || null);
     return;
