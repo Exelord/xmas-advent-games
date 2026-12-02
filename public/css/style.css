@@ -106,19 +106,15 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- falling background snow ---------- */
 #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-/* PERFORMANCE: the snow is ONE layer (a dotted tile with three flake sizes)
-   moving with ONE transform-only animation. The keyframes zigzag a little
-   on the way down, so it drifts like snow, not straight like rain. Keep it a
-   single small layer: several full-screen layers made phones lag and heat.
+/* PERFORMANCE: the snow is ONE layer (a dotted tile with three flake sizes),
+   painted once. fx.js startBackgroundSnow moves it ~20 times a second (no
+   endless CSS animation: that redrew the screen 60-120 times a second). Keep
+   it a single small layer: several full-screen layers made phones lag and heat.
    The tile height (300px) divides the fall (600px), so it loops seamlessly. */
 #snow .snow-fall { position: absolute; left: -24px; right: -24px; top: -600px; height: calc(100% + 600px); will-change: transform;
   background-image: radial-gradient(circle, rgba(255,255,255,.95) 0 2px, rgba(255,255,255,.45) 3px, transparent 4.2px), radial-gradient(circle, rgba(255,255,255,.8) 0 1.3px, rgba(255,255,255,.35) 2.1px, transparent 3px), radial-gradient(circle, rgba(255,255,255,.6) 0 .8px, transparent 1.6px);
   background-size: 241px 300px, 157px 150px, 89px 100px; background-position: 61px 40px, 17px 97px, 44px 13px;
-  opacity: .8; animation: snow-fall 48s linear infinite; }
-@keyframes snow-fall {
-  0% { transform: translate3d(0, 0, 0); } 12.5% { transform: translate3d(14px, 75px, 0); } 25% { transform: translate3d(0, 150px, 0); }
-  37.5% { transform: translate3d(-14px, 225px, 0); } 50% { transform: translate3d(0, 300px, 0); } 62.5% { transform: translate3d(14px, 375px, 0); }
-  75% { transform: translate3d(0, 450px, 0); } 87.5% { transform: translate3d(-14px, 525px, 0); } 100% { transform: translate3d(0, 600px, 0); } }
+  opacity: .8; }
 
 #app { position: relative; z-index: 1; height: 100%; height: 100dvh; display: flex; flex-direction: column; }   /* dvh: stop above Safari's toolbar so nothing hides under it */
 
@@ -1231,6 +1227,10 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 /* before the round: everything in the stage but the big button is softly blurred
    (a still filter while waiting, removed the moment the round starts) */
 .stage.pre-start > :not(.countdown-big), .stage.paused > :not(.pause-card) { filter: blur(7px) saturate(.9); }
+/* Battery: a blur over something that moves is redrawn every frame (that cost
+   more than a whole running game). Everything behind the blur holds still. */
+.stage.pre-start > :not(.countdown-big), .stage.pre-start > :not(.countdown-big) *,
+.stage.paused > :not(.pause-card), .stage.paused > :not(.pause-card) * { animation-play-state: paused !important; }
 .stage.pre-start::after { content: ""; position: absolute; inset: 0; z-index: 39; background: rgba(8, 12, 34, .25); pointer-events: none; }
 /* the lobby countdown: a big gold number over the softly blurred lobby */
 .lobby-countdown { position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 16px; text-align: center; }

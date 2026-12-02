@@ -7,7 +7,7 @@
 // on the game clock, which only ticks during the round (not during the
 // countdown), so setup can safely schedule things.
 
-import { h, sparkle, ripple, floatText } from './fx.js';
+import { h, sparkle, ripple, floatText, pauseSnow } from './fx.js';
 import { sfx } from './audio.js';
 import { t } from './i18n.js';
 import { artFor, artHTML } from './art.js';
@@ -284,7 +284,12 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     pauseCard = null;
     stage.classList.remove('paused');
     last = performance.now();
+    kick();
   }
+  // Battery: while the round waits (before the start, or paused) nothing in
+  // the stage moves, so the frame loop sleeps instead of redrawing a still,
+  // blurred picture 60 times a second. kick() wakes it.
+  function kick() { if (!raf && !finished) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
@@ -303,11 +308,13 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     }
     for (const s of sprites) s.render();
     placeHand();
-    if (!finished) raf = requestAnimationFrame(frame);
+    raf = 0;
+    if (!finished && (running && !paused || watch)) raf = requestAnimationFrame(frame);
   }
 
   function cleanup() {
     cancelAnimationFrame(raf);
+    pauseSnow(false);
     stage.removeEventListener('pointerdown', pointerDown);
     removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', onVisibility);
@@ -336,6 +343,8 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   // Build the scene, then show the start button and countdown.
   family?._bind?.(api, { watch: !!watch, goal: goal.n });
   game.setup(api);
+  // the game covers the page snow: it holds still until the round is over
+  pauseSnow(true);
   calmDecor(stage);
   const calmTimer = setInterval(() => calmDecor(stage), 4000);
   endHandlers.push(() => clearInterval(calmTimer));
@@ -386,6 +395,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
         stage.classList.remove('pre-start');
         sfx.go();
         running = true;
+        kick();
         return;
       }
       sfx.count();

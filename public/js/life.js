@@ -8,6 +8,8 @@
 // is still again. Faces off screen (IntersectionObserver), a hidden tab and
 // prefers-reduced-motion get no animation at all.
 
+import { isCalm, onCalm } from './calm.js';
+
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ok = typeof document !== 'undefined' && typeof IntersectionObserver === 'function' && !!Element.prototype.animate && !calm;
 
@@ -40,6 +42,8 @@ function start() {
     wake();
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? sleep() : wake()));
+  // waking from calm: everyone back on the quick pace at once
+  onCalm(c => { if (!c) for (const el of all) dueAt.delete(el); });
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
   // tap a face: it giggles (a little squish)
   addEventListener('pointerdown', ev => {
@@ -115,7 +119,7 @@ function blinkSome() {
     const el = pick(faces);
     if (free(el)) blink(el, Math.random() < 0.2);
   }
-  blinkTimer = setTimeout(blinkSome, rnd(1200, 3000) / Math.min(1.5, Math.sqrt(Math.max(1, faces.length / 3))));
+  blinkTimer = setTimeout(blinkSome, rnd(1200, 3000) * (isCalm() ? 2 : 1) / Math.min(1.5, Math.sqrt(Math.max(1, faces.length / 3))));
 }
 
 function blink(el, twice = false, delay = 0) {
@@ -468,14 +472,16 @@ const due = el => {
   if (!dueAt.has(el)) dueAt.set(el, now() + rnd(150, 3000));
   return dueAt.get(el) <= now();
 };
-const later = (el, a = 2500, b = 3500) => dueAt.set(el, now() + rnd(a, b));
+// calm (nobody touched the page for a while, see calm.js): about every 9 s
+// instead, to save the battery; the first touch brings the 3 s pace back
+const later = (el, a = 2500, b = 3500) => dueAt.set(el, now() + rnd(a, b) * (isCalm() ? 3 : 1));
 
 function act() {
   timer = 0;
   const faces = alive();
   if (!faces.length || document.hidden) return;
   let ready = faces.filter(free);
-  let budget = 3;    // at most a few starts per beat, so it stays a gentle ripple
+  let budget = isCalm() ? 1 : 3;    // at most a few starts per beat, so it stays a gentle ripple
   for (const el of ready.filter(due).sort(() => Math.random() - 0.5)) {
     if (!budget || !free(el)) continue;
     budget--;
@@ -485,7 +491,7 @@ function act() {
     if (partner) later(partner);
     ready = ready.filter(free);
   }
-  timer = setTimeout(act, rnd(300, 450));
+  timer = setTimeout(act, isCalm() ? rnd(900, 1300) : rnd(300, 450));
 }
 
 /** One move for this face; returns the friend it played with, if any. */
