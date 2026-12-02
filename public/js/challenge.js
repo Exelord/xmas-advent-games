@@ -44,6 +44,7 @@ export function challenge(api, { per = 6, max = 5, comboEvery = 4, comboMax = 3,
     if (level >= max) return;
     level++;
     hits = 0;
+    api._level = level;
     api.sfx.bonus();
     const b = h('div', { class: 'ch-banner' }, '★'.repeat(level));
     api.stage.append(b);
@@ -85,7 +86,18 @@ export function challenge(api, { per = 6, max = 5, comboEvery = 4, comboMax = 3,
     levelUp,
     onLevel(fn) { handlers.push(fn); },
   };
+  // a round picked up again after a reload (engine.js resume): climb back to
+  // its level quietly (no fanfare or bonus points, they were already counted),
+  // letting the game make itself as hard as it was
+  let restored = !(api.resumed?.level > 1);
   // the pill appears the moment the present opens
-  api.loop(() => { if (pill.style.display === 'none' && api.goalDone) show(); });
+  api.loop(() => {
+    if (!restored) {
+      restored = true;
+      while (level < Math.min(max, api.resumed.level)) { level++; api._level = level; handlers.forEach(fn => fn(level)); }
+      show();
+    }
+    if (pill.style.display === 'none' && api.goalDone) show();
+  });
   return ch;
 }

@@ -1228,32 +1228,46 @@ function enterLobby(day, { checked = false } = {}) {
   });
 }
 
-// A round in progress is noted in this tab (sessionStorage), so when the page
-// reloads in the middle of it (a refresh, or a phone that ran short of memory
-// and reloaded the page by itself) the player lands straight back in the same
-// door's game instead of on the trail. The round starts afresh (3-2-1).
+// A round in progress is checkpointed in this tab (sessionStorage) every
+// second: the door, the server's round, the time played, the points, the goal
+// and the level. When the page reloads in the middle of it (a refresh, or a
+// phone that ran short of memory and reloaded the page by itself) the player
+// lands straight back in that round where it stopped (3-2-1, then on), in
+// every game. Points are never lost: a checkpoint too old to pick up again,
+// or a round left with 🏠, is still saved as a played round.
 const ROUND_KEY = 'xmas-advent:round';
 const RESUME_MS = 3 * 60e3;
-function noteRound(day) {
-  try { sessionStorage.setItem(ROUND_KEY, JSON.stringify({ day, at: Date.now(), code: net.familyCode() })); } catch { /* private mode */ }
+function noteRound(r) {
+  try { sessionStorage.setItem(ROUND_KEY, JSON.stringify({ ...r, at: Date.now(), code: net.familyCode() })); } catch { /* private mode */ }
 }
 function forgetRound() {
   try { sessionStorage.removeItem(ROUND_KEY); } catch { /* private mode */ }
 }
+/** Keep the points of a round that didn't reach its end (left, or too old to pick up). */
+function bankRound(day, points, done, roundId) {
+  if (!(points > 0) && !done) return;
+  store.recordRound(day, points, done);
+  if (roundId !== undefined) net.continueRound(day, roundId);
+  net.submitScore(day, points, done).catch?.(() => {});
+}
 async function resumeRound() {
   let r = null;
   try { r = JSON.parse(sessionStorage.getItem(ROUND_KEY) || 'null'); } catch { /* ignore */ }
-  forgetRound();
-  if (!r || !r.day || Date.now() - r.at > RESUME_MS || r.code !== net.familyCode() || !store.player()) return;
-  if (!store.isUnlocked(r.day)) return;
+  // (the note stays until the picked-up round has its own: a second reload
+  // during the 3-2-1 still finds it)
+  if (!r || !r.day || r.code !== net.familyCode() || !store.player() || !store.isUnlocked(r.day)) { forgetRound(); return; }
   await loadGames([r.day]).catch(() => {});
-  if (!gameFor(r.day) || view !== 'calendar' || document.querySelector('.overlay, .welcome')) return;
-  playDay(r.day, { autostart: 'count' });
+  const fresh = Date.now() - r.at <= RESUME_MS;
+  if (!fresh || !gameFor(r.day) || view !== 'calendar' || document.querySelector('.overlay, .welcome')) {
+    forgetRound();
+    bankRound(r.day, r.score || 0, false, r.round || null);
+    return;
+  }
+playDay(r.day, { autostart: 'count', resume: r });
 }
 
-function playDay(day, { autostart = false, together = false, group = [] } = {}) {
+function playDay(day, { autostart = false, together = false, group = [], resume = null } = {}) {
   const game = gameFor(day);
-  noteRound(day);
   enteringScreen();
   view = 'game';
   stopMusic();
@@ -1289,11 +1303,24 @@ function playDay(day, { autostart = false, together = false, group = [] } = {}) 
   });
 
   let lastStatus = 0;
-  let score = 0;
+  let score = resume?.score || 0;
   let goalNow = 0;
   const status = (state = 'playing', pts = score) => net.setStatus(state, day, pts, { goal: goalNow, t: Math.round(handle?.time || 0) });
   net.setStatus('playing', day, 0);
-  net.startRound(day);   // the server notes the start: a score needs a round it saw begin
+  // the server notes the start: a score needs a round it saw begin (a round
+  // picked up again after a reload carries on the one it already saw)
+  if (resume) net.continueRound(day, resume.round || null); else net.startRound(day);
+  let roundId = resume?.round || null;
+  net.roundNow()?.then(r => { if (r) roundId = r.id; });
+  // the checkpoint, every second while the round runs and when the page goes away
+  const checkpoint = () => {
+    const st = handle?.state?.();
+    if (st?.running && view === 'game' && app.contains(screen)) noteRound({ day, round: roundId, t: st.t, score: st.score, goal: st.goal, level: st.level });
+  };
+  const cpTimer = setInterval(checkpoint, 1000);
+  addEventListener('pagehide', checkpoint);
+  document.addEventListener('visibilitychange', checkpoint);
+  const stopCheckpoint = () => { clearInterval(cpTimer); removeEventListener('pagehide', checkpoint); document.removeEventListener('visibilitychange', checkpoint); forgetRound(); };
   gameFamily?._destroy();
   const fam2 = gameFamily = createFamily(day);
   fam2._useCrowd(crowd);
@@ -1301,6 +1328,7 @@ function playDay(day, { autostart = false, together = false, group = [] } = {}) 
   handle = runGame(game, screen, {
     family: fam2,
     autostart,
+    resumeFrom: resume,
     title: gameTitle(day, game),
     footer: crowd.el,
     badge: h('div', { class: 'game-me' }, avatar(store.player(), 50)),
@@ -1311,10 +1339,16 @@ function playDay(day, { autostart = false, together = false, group = [] } = {}) 
       if (t - lastStatus > 600) { lastStatus = t; status(); }
     },
     onStep: g => { goalNow = g; lastStatus = performance.now(); status(); },
-    onQuit: () => { forgetRound(); offPresence(); fam2._destroy(); crowd.destroy(); sfx.tap(); renderCalendar(); },
+    onQuit: () => {
+      // left with 🏠: the points so far are kept all the same
+      const st = handle?.state?.();
+      stopCheckpoint();
+      if (st) bankRound(day, st.score, st.goal >= (game.goal?.n || 10));
+      offPresence(); fam2._destroy(); crowd.destroy(); sfx.tap(); renderCalendar();
+    },
     onGoal: () => { crowd.cheer(true); status(); },
     onFinish: (points, done) => {
-      forgetRound();
+      stopCheckpoint();
       offPresence();
       fam2._destroy();
       crowd.cheer(true);

@@ -349,6 +349,14 @@ export function startRound(day) {
   })();
 }
 
+/** The round in play, once the server has noted it: { day, id } (for the checkpoint). */
+export function roundNow() { return roundP; }
+/** Carry on a round the server already saw begin (the page reloaded mid-round). */
+export function continueRound(day, id) {
+  roundP = id ? Promise.resolve({ day, id }) : null;
+  if (!roundP) startRound(day);
+}
+
 export async function submitScore(day, points, done) {
   if (!fam.code || isPreview()) return null;
   try {
