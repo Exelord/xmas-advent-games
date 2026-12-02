@@ -1628,3 +1628,9 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @keyframes news-in { from { opacity: 0; transform: translate(-50%, 16px); } }
 .photo-news .news-faces { display: flex; }
 .photo-news .news-faces > * + * { margin-left: -9px; }
+/* the day's winner: what it won (the day's vote question) */
+.story .day-photos-won { margin: 4px 4px 0; font: 700 12.5px/1.35 var(--sans); color: var(--ink); text-align: center; }
+.story .day-photos-won b { font-weight: 800; }
+.ss-titles { flex: 1; min-width: 0; }
+.ss-won { margin: 2px 0 0; font: 800 13.5px/1.3 var(--sans); color: #ffe9a8; text-align: left; }
+.ss-won:empty { display: none; }

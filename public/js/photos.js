@@ -281,7 +281,10 @@ export function dayLine(day) {
     strip.append(back);
   });
   // and, in fine print under it, the day's photo theme
-  return h('div', { class: 'day-photos' }, line, h('p', { class: 'day-photos-q' }, photoDay(day).theme));
+  // and once the vote is over, who won it and in what
+  const names = wins.map(id => memberOf(id)).filter(Boolean).map(m => displayName(m)).join(', ');
+  return h('div', { class: 'day-photos' }, line, h('p', { class: 'day-photos-q' }, photoDay(day).theme),
+    names ? h('p', { class: 'day-photos-won' }, h('span', { class: 'emoji' }, '👑'), ' ', t('wonFor', { q: photoDay(day).question }), ' ', h('b', {}, names)) : null);
 }
 
 /** Prints pegged on a string of Christmas lights, scrolling sideways. */
@@ -599,8 +602,10 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
   const dots = many ? h('div', { class: 'ss-progress' }, h('i')) : h('div', { class: 'ss-dots' }, ...slides.map(() => h('i')));
   const bar = h('div', { class: 'ss-react' });
   const heading = h('h2', {}, title || dateOf(days[0]));
+  // under the date, on the day's winning photo: what it won
+  const wonLine = h('p', { class: 'ss-won' });
   const head = h('div', { class: 'ss-head' },
-    heading,
+    h('div', { class: 'ss-titles' }, heading, wonLine),
     h('button', { class: 'round-btn ss-close', 'aria-label': t('close'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')));
   const endRow = h('div', { class: 'ss-end' });
   // arrows on both sides show there is more to swipe to
@@ -725,6 +730,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
         fillImg(img, p, false);
       });
       if (s.parts > 1) grid.append(h('span', { class: 'ss-part' }, `${s.part} / ${s.parts}`));
+      wonLine.replaceChildren();
       stage.replaceChildren(grid);
       // the next slide's photos are fetched while this one shows
       for (const p of slides[i + 1]?.ps || []) photoURL(p, false).catch(() => {});
@@ -733,6 +739,9 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     }
     const m = memberOf(s.p.id);
     const img = h('img', { class: 'ix-img ss-img', alt: m ? displayName(m) : '', draggable: 'false' });
+    // the day's winner says what it won: the day's vote question
+    wonLine.replaceChildren(...(winnersOf(s.p.day).includes(s.p.id)
+      ? [h('span', { class: 'emoji' }, '👑'), ' ', t('wonFor', { q: photoDay(s.p.day).question })] : []));
     stage.replaceChildren(h('div', { class: 'ss-slide' + (i % 2 ? ' kb2' : '') }, instax(img, s.p, { cap: caption(s.p, 40), cls: 'ss-ix' })));
     fillImg(img, s.p, false);
     paintReactions();
