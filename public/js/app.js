@@ -1457,7 +1457,7 @@ function makeCharacter() {
 /** Names are required: a profile made before that (or without one) is asked for it once it is on screen. */
 function checkMyName() {
   const me = store.player();
-  if (!me || (me.name || '').trim() || document.querySelector('.overlay, .welcome')) return;
+  if (!me || (me.name || '').trim() || view !== 'calendar' || document.querySelector('.overlay, .welcome')) return;
   askName(me, name => {
     store.savePlayer({ ...store.player(), name });
     if (view === 'calendar') renderCalendar({ toToday: false });
@@ -1469,7 +1469,8 @@ function checkMyName() {
 let faceChecked = false;
 function checkMyFace() {
   const me = store.player();
-  if (faceChecked || !me || isPreview() || document.querySelector('.overlay')) return;
+  // (only on the trail: the character maker would take over a game being played)
+  if (faceChecked || !me || isPreview() || view !== 'calendar' || document.querySelector('.overlay')) return;
   const members = net.familyData()?.members;
   const mine = members?.find(m => m.id === me.id);
   if (!mine || typeof characters.faceTakenBy !== 'function') return;
