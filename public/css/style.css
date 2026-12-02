@@ -120,14 +120,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 
 /* ---------- top bar ---------- */
 .topbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top)) 14px 6px; flex: 0 0 auto; }
-.topbar .title {
-  flex: 1; text-align: center; font-family: var(--serif); font-weight: 700;
-  font-size: clamp(16px, 4.4vw, 26px); line-height: 1.15; letter-spacing: .01em; padding: 0 4px; overflow: hidden;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  color: #ffe7ad; text-shadow: 0 2px 0 rgba(0,0,0,.35);
-  font-variation-settings: "SOFT" 100, "opsz" 72;
-}
-.topbar .title .flake { font-size: .5em; color: var(--gold); margin: 0 .5em; vertical-align: .3em; letter-spacing: 0; }
+.topbar .spacer { flex: 1; }
 .round-btn {
   width: 56px; height: 56px; flex: 0 0 auto; border-radius: 50%;
   background: #1c2c60; border: 2px solid rgba(246, 236, 214, .16);
@@ -143,7 +136,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 900; color: #ffe7ad;
 }
 .pill .emoji { font-size: 28px; }
-/* the top bar is kept slim so the trail gets the screen: smaller face, buttons and title */
+/* the top bar is kept slim so the trail gets the screen: smaller face and buttons */
 .topbar { gap: 8px; padding: calc(6px + var(--safe-top)) 10px 4px; }
 /* see-through bar floating over the trail: the trail scrolls under it and is
    softly blurred, with the blur and tint fading out toward the bottom edge.
@@ -156,16 +149,13 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   -webkit-mask-image: linear-gradient(180deg, #000 50%, transparent); mask-image: linear-gradient(180deg, #000 50%, transparent);
 }
 .topbar + .calendar-wrap { padding-top: calc(60px + var(--safe-top)); }
-.topbar .title { font-size: clamp(15px, 4vw, 22px); line-height: 1.1; }
-.topbar .title .flake { margin: 0 .35em; }
 .topbar .round-btn { width: 42px; height: 42px; font-size: 20px; }
 /* the sound drawing is a touch bigger so waves / cross read at a glance */
 .topbar .sound-btn { font-size: 23px; }
 .topbar .me-btn .avatar { width: 40px !important; height: 40px !important; box-shadow: 0 0 0 2px #ffe7ad, 0 2px 0 2px rgba(0,0,0,.25); }
 .topbar .pill { height: 42px; padding: 0 12px 0 9px; border-radius: 21px; gap: 6px; font-size: 19px; }
 .topbar .pill .emoji { font-size: 21px; }
-@media (max-width: 400px) { .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; } .topbar .title { padding: 0; } .topbar .title .flake { display: none; } .topbar .pill { padding: 0 10px 0 8px; } }
-@media (max-width: 340px) { .topbar .title { font-size: 13.5px; } }
+@media (max-width: 400px) { .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; } .topbar .pill { padding: 0 10px 0 8px; } }
 
 /* ---------- family strip ---------- */
 /* one line that scrolls sideways; centred while everyone fits (auto margins on
