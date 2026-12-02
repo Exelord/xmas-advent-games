@@ -509,7 +509,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .top-mid { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .timer { height: 12px; border-radius: 6px; background: rgba(0,0,0,.3); overflow: hidden; box-shadow: inset 0 0 0 1.5px rgba(246, 236, 214, .25); }
 .timer > i {
-  display: block; height: 100%; width: 100%; border-radius: 5px; transform-origin: left center;
+  display: block; height: 100%; width: 100%; border-radius: 5px; transform-origin: left center; will-change: transform;
   /* a candy cane that gets shorter */
   background: repeating-linear-gradient(-45deg, #d2473f 0 7px, #fff6ea 7px 14px);
 }
@@ -676,7 +676,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .crowd { flex: 0 0 auto; display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding: 18px 10px calc(4px + var(--safe-bottom)); height: calc(84px + var(--safe-bottom)); pointer-events: none; }
 /* dim = not here right now. Opacity only: a CSS filter on these (with the
    faces' own little animations inside) made Safari draw them in broken strips */
-.crowd-member { position: relative; animation: bob 1.4s ease-in-out infinite; transition: opacity .3s; }
+/* no endless bob here (battery): the faces' own little moves (life.js) keep them alive */
+.crowd-member { position: relative; transition: opacity .3s; }
 .crowd-member.dim { opacity: .45; animation: none; }
 .crowd-member.dim * { animation: none !important; }
 .crowd-member.jump > .avatar { animation: jump .5s cubic-bezier(.3,1.6,.5,1); }

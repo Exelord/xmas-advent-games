@@ -77,6 +77,7 @@ function closeOverlays() {
 
 function renderCalendar({ toToday = true } = {}) {
   if (view !== 'calendar') leaveLobby();
+  if (view === 'game') forgetRound();   // left the game: a reload no longer brings it back
   view = 'calendar';
   crowd = null;
   pauseSnow(false);
@@ -1227,8 +1228,32 @@ function enterLobby(day, { checked = false } = {}) {
   });
 }
 
+// A round in progress is noted in this tab (sessionStorage), so when the page
+// reloads in the middle of it (a refresh, or a phone that ran short of memory
+// and reloaded the page by itself) the player lands straight back in the same
+// door's game instead of on the trail. The round starts afresh (3-2-1).
+const ROUND_KEY = 'xmas-advent:round';
+const RESUME_MS = 3 * 60e3;
+function noteRound(day) {
+  try { sessionStorage.setItem(ROUND_KEY, JSON.stringify({ day, at: Date.now(), code: net.familyCode() })); } catch { /* private mode */ }
+}
+function forgetRound() {
+  try { sessionStorage.removeItem(ROUND_KEY); } catch { /* private mode */ }
+}
+async function resumeRound() {
+  let r = null;
+  try { r = JSON.parse(sessionStorage.getItem(ROUND_KEY) || 'null'); } catch { /* ignore */ }
+  forgetRound();
+  if (!r || !r.day || Date.now() - r.at > RESUME_MS || r.code !== net.familyCode() || !store.player()) return;
+  if (!store.isUnlocked(r.day)) return;
+  await loadGames([r.day]).catch(() => {});
+  if (!gameFor(r.day) || view !== 'calendar' || document.querySelector('.overlay, .welcome')) return;
+  playDay(r.day, { autostart: 'count' });
+}
+
 function playDay(day, { autostart = false, together = false, group = [] } = {}) {
   const game = gameFor(day);
+  noteRound(day);
   enteringScreen();
   view = 'game';
   stopMusic();
@@ -1286,9 +1311,10 @@ function playDay(day, { autostart = false, together = false, group = [] } = {}) 
       if (t - lastStatus > 600) { lastStatus = t; status(); }
     },
     onStep: g => { goalNow = g; lastStatus = performance.now(); status(); },
-    onQuit: () => { offPresence(); fam2._destroy(); crowd.destroy(); sfx.tap(); renderCalendar(); },
+    onQuit: () => { forgetRound(); offPresence(); fam2._destroy(); crowd.destroy(); sfx.tap(); renderCalendar(); },
     onGoal: () => { crowd.cheer(true); status(); },
     onFinish: (points, done) => {
+      forgetRound();
       offPresence();
       fam2._destroy();
       crowd.cheer(true);
@@ -1803,6 +1829,7 @@ async function boot() {
     view = 'calendar';
   }
   renderCalendar({ toToday: false });
+  resumeRound();
   const el = document.getElementById('boot');
   if (el) { el.classList.add('gone'); setTimeout(() => el.remove(), 400); }
   afterBoot(member);

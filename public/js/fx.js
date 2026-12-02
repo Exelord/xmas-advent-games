@@ -154,7 +154,9 @@ export function startBackgroundSnow(el, count = 0) { // eslint-disable-line no-u
   document.addEventListener('visibilitychange', onVis);
   raf = requestAnimationFrame(step);
   snowCtl = {
-    rest(on) { rest = on; if (!on) schedule(); },
+    // resting (a game covers the screen) also takes the layer away: even
+    // standing still, the big dotted sheet was blended under every game frame
+    rest(on) { rest = on; layer.style.display = on ? 'none' : ''; if (!on) schedule(); },
     stop() { clearTimeout(wait); cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); layer.remove(); },
   };
 }

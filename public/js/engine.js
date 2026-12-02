@@ -295,6 +295,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   // blurred picture 60 times a second. kick() wakes it.
   function kick() { if (!raf && !finished) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
+  let timerTf = '';
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t;
@@ -305,7 +306,10 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
         if (timers[i].at <= clock) { const tm = timers.splice(i, 1)[0]; tm.fn(); }
       }
       for (const fn of loops) fn(dt);
-      timerFill.style.transform = `scaleX(${1 - api.progress})`;
+      // the candy cane shortens in small steps (a few a second, not every frame:
+      // each change repaints the top bar, which keeps phones warm)
+      const tf = `scaleX(${Math.round((1 - api.progress) * 240) / 240})`;
+      if (tf !== timerTf) { timerTf = tf; timerFill.style.transform = tf; }
       if (hand && clock > hintUntil) hideHand();
       if (watch) clock = Math.min(clock, duration - 1);
       else if (clock >= duration) finish();
@@ -420,7 +424,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
  * MAX_LOOPS of them running in a game and freeze the rest where they stand.
  * Game pieces (sprites) and the tap hint are never touched.
  */
-const MAX_LOOPS = 14;
+const MAX_LOOPS = 8;
 function calmDecor(stage) {
   if (!stage.getAnimations) return;
   let n = 0;
