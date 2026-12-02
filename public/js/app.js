@@ -53,8 +53,17 @@ function leaveLobby() {
   lobbyNow?.close();
   lobbyNow = null;
 }
+/** Stop watching a relative (when anything else takes the screen). Left
+ *  running, the watch would draw their next round over my own game. */
+let watchNow = null;
+function leaveWatch() {
+  const w = watchNow;
+  watchNow = null;
+  w?.close();
+}
 function enteringScreen() {
   leaveLobby();
+  leaveWatch();
   enterSeq++;
   document.querySelectorAll('.toasts .toast').forEach(t => t.remove());
 }
@@ -76,7 +85,7 @@ function closeOverlays() {
 // ---------------------------------------------------------------- calendar
 
 function renderCalendar({ toToday = true } = {}) {
-  if (view !== 'calendar') leaveLobby();
+  if (view !== 'calendar') { leaveLobby(); leaveWatch(); }
   if (view === 'game') forgetRound();   // left the game: a reload no longer brings it back
   view = 'calendar';
   crowd = null;
@@ -1364,6 +1373,8 @@ function playDay(day, { autostart = false, together = false, group = [], resume 
 
 /** Watch a relative's round live (see watch.js). */
 function startWatch(m) {
+  // never while playing my own round: that round stays mine until it ends
+  if (view === 'game' && !document.querySelector('.overlay .result-points')) return;
   sfx.tap();
   closeOverlays();
   enteringScreen();
@@ -1371,7 +1382,16 @@ function startWatch(m) {
   crowd = null;
   document.querySelector('.devbar')?.remove();
   let switching = false;
-  watchPlayer(m, app, { flyEmoji, onSwitch: o => { switching = true; startWatch(o); }, onClose: () => { if (view === 'watch' && !switching) renderCalendar(); } });
+  let leaving = false;
+  const handle = { close: () => { leaving = true; w.close(); } };
+  const w = watchPlayer(m, app, {
+    flyEmoji,
+    onSwitch: o => { switching = true; startWatch(o); },
+    // the watched relative stopped (or I left): back to the trail, unless
+    // another screen already took over
+    onClose: () => { if (watchNow === handle) watchNow = null; if (view === 'watch' && !switching && !leaving) renderCalendar(); },
+  });
+  watchNow = handle;
 }
 
 function showResult(day, game, points, done, together = false, group = []) {
@@ -1642,7 +1662,8 @@ net.on('presence', list => {
   // someone is waiting in a door's lobby: offer to join them
   for (const o of list) {
     const inLobby = o.state === 'lobby' && o.day;
-    if (inLobby && !wasInLobby.has(o.id) && o.id !== me && view === 'calendar') lobbyToast(o, true);
+    // (while only watching someone too: tapping it leaves the watch for the lobby)
+    if (inLobby && !wasInLobby.has(o.id) && o.id !== me && (view === 'calendar' || view === 'watch')) lobbyToast(o, true);
   }
   wasInLobby.clear();
   for (const o of list) if (o.state === 'lobby' && o.day) wasInLobby.add(o.id);
@@ -1692,7 +1713,7 @@ net.on('cheer', msg => {
     } else {
       // a wave from a relative waiting in a lobby: come and play together
       const st = net.statusOf(from.id);
-      if (msg.emoji === '👋' && st?.state === 'lobby' && st.day && view === 'calendar') { lobbyToast(st); return; }
+      if (msg.emoji === '👋' && st?.state === 'lobby' && st.day && (view === 'calendar' || view === 'watch')) { lobbyToast(st); return; }
       // a relative's face floats by with the hug; it waits in the mailbox too
       floatHug(from, msg.emoji);
       if (msg.emoji !== NUDGE) {
