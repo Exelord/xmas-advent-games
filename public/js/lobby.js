@@ -71,13 +71,16 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     h('span', { class: 'lobby-door' }, String(day)));
   const seats = h('div', { class: 'lobby-seats' });
   const watchers = h('div', { class: 'lobby-watchers' });
+  // relatives already playing this door (a round started before I came): tap to watch them live
+  const playingNow = h('div', { class: 'lobby-playing' });
+  let playSig = '';
   const line = h('p', { class: 'lobby-line' });
   const elsewhere = h('div', { class: 'lobby-elsewhere' });
   const buttons = h('div', { class: 'btn-row lobby-btns' });
   const card = h('div', { class: 'card lobby-card' },
     gamePic,
     h('h2', {}, title || ''),
-    seats, line, watchers, elsewhere, buttons);
+    playingNow, seats, line, watchers, elsewhere, buttons);
   // the countdown sits on top of the softly blurred lobby
   const count = h('div', { class: 'lobby-countdown', 'aria-live': 'polite' });
   const screen = h('div', { class: 'screen lobby' },
@@ -106,10 +109,11 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     const others = withM(here.filter(o => o.id !== me.id && !o.watcher));
     const lookers = withM(here.filter(o => o.id !== me.id && o.watcher));
     const alone = others.length === 0;
+    const busy = withM(net.onlineList().filter(o => o.id !== me.id && o.state === 'playing' && o.day === day));
 
     // I only watch: when one of the players I sat with starts, watch their round
     if (watcher) {
-      const started = net.onlineList().find(o => players.has(o.id) && o.state === 'playing' && o.day === day);
+      const started = net.onlineList().find(o => o.id !== me.id && o.state === 'playing' && o.day === day && (players.has(o.id) || alone));
       const m = started && net.member(started.id);
       if (m) { close(); onWatch?.(m); return; }
     }
@@ -135,7 +139,7 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     if (!alone && !others.some(x => !x.o.ready) && push) { push = false; status(); }
 
     // the seats: the players, me first (unless I only watch); two empty chairs while alone
-    const sig = [ready, watcher, ...others.map(({ o }) => o.id + o.ready)].join();
+    const sig = [ready, watcher, busy.length > 0, ...others.map(({ o }) => o.id + o.ready)].join();
     if (sig !== seatSig) {
       seatSig = sig;
       const n = others.length + (watcher ? 0 : 1);
@@ -145,7 +149,20 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
       seats.replaceChildren(...[
         watcher ? null : seat(me, { isMe: true, isReady: ready }),
         ...others.map(({ o, m }) => seat(m, { isReady: o.ready })),
-        ...(alone && !watcher ? [emptySeat(), emptySeat()] : [])].filter(Boolean));
+        ...(alone && !watcher && !busy.length ? [emptySeat(), emptySeat()] : [])].filter(Boolean));
+    }
+
+    // who is already playing this door: their faces with a live ring and score; tap one to watch
+    const pSig = busy.map(({ o }) => o.id + ':' + (o.score ?? 0)).join();
+    if (pSig !== playSig) {
+      playSig = pSig;
+      playingNow.replaceChildren(...(busy.length ? [
+        h('span', { class: 'lobby-elsewhere-label' }, t('lobbyPlayingNow')),
+        h('div', { class: 'lobby-away' }, ...busy.map(({ o, m }) => h('button', {
+          class: 'away-face live', 'aria-label': t('lobbyWatchBtn') + ': ' + displayName(m),
+          onclick: () => { sfx.tap(); close(); onWatch?.(m); },
+        }, avatar(m, 56), h('span', { class: 'live-score' }, String(o.score ?? 0)), h('b', { class: 'seat-name' }, displayName(m))))),
+      ] : []));
     }
 
     // those who only watch: small faces with an eye
@@ -183,6 +200,10 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     }
     if (left == null) {
       if (watcher) line.textContent = alone ? t('lobbyWatchAlone') : t('lobbyWatchWait');
+      else if (alone && busy.length) {
+        const who = busy.length === 1 ? displayName(busy[0].m) : null;
+        line.textContent = waiting ? (who ? t('lobbyWaitingNext', { who }) : t('lobbyWaitingNextMany')) : (who ? t('lobbyPlayingLine', { who }) : t('lobbyPlayingLineMany'));
+      }
       else if (alone) line.textContent = lookers.length ? t('lobbyAudience') : waiting ? t('lobbyWaiting') : t('lobbyAlone');
       else {
         const n = others.filter(x => x.o.ready).length + Number(ready);
@@ -191,7 +212,7 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     }
 
     // relatives on the site but not here: tap a face to wave them over
-    const away = net.onlineList().filter(o => o.id !== me.id && !(o.state === 'lobby' && o.day === day))
+    const away = net.onlineList().filter(o => o.id !== me.id && !((o.state === 'lobby' || o.state === 'playing') && o.day === day))
       .map(o => net.member(o.id)).filter(Boolean);
     const aSig = away.map(m => m.id + waved.has(m.id)).join();
     if (aSig !== awaySig) awaySig = aSig, elsewhere.replaceChildren(...(away.length ? [
@@ -206,19 +227,31 @@ export function openLobby(day, host, { game, title, onPlay, onWatch, onHome }) {
     // I'm ready, someone else isn't, and it's been a while: offer to start without them
     const slow = others.filter(x => !x.o.ready).length;
     const canPush1 = ready && !watcher && !push && slow > 0 && others.length > slow && Date.now() - readyAt >= PUSH_AFTER;
-    const bSig = [alone, waiting, ready, watcher, canPush1].join();
-    if (bSig !== btnSig) { btnSig = bSig; drawButtons(alone, canPush1); }
+    const bSig = [alone, waiting, ready, watcher, canPush1, busy.length > 0].join();
+    if (bSig !== btnSig) { btnSig = bSig; drawButtons(alone, canPush1, busy); }
 
     // tick once a second while the countdown runs
     if (left != null && !tick) tick = setInterval(render, 250);
     if (left == null && tick) { clearInterval(tick); tick = null; }
   }
 
-  function drawButtons(alone, canPush) {
+  function drawButtons(alone, canPush, busy) {
     const watchBtn = () => btn('blue small', '👀', t('lobbyJustWatch'), () => { sfx.tap(); watcher = true; setReady(false); });
     if (watcher) {
       // changed my mind: play after all
       buttons.replaceChildren(btn('pulse', '▶️', t('lobbyPlayToo'), () => { sfx.tap(); watcher = false; status(); render(); }));
+    } else if (alone && busy.length) {
+      // the family is mid-round: watch them, or wait here to play the next round together (or play now)
+      buttons.replaceChildren(...[
+        btn('blue', '👀', t('lobbyWatchBtn'), () => { sfx.tap(); const b = busy[0]; close(); onWatch?.(b.m); }),
+        waiting ? null : btn('blue', '⏳', t('lobbyWaitNext'), () => {
+          sfx.tap(); waiting = true;
+          // let them know someone is waiting for them
+          for (const { m } of busy) if (!waved.has(m.id)) { net.cheer(m.id, '👋'); waved.add(m.id); }
+          render();
+        }),
+        btn('pulse', '▶️', t('lobbySolo'), () => start(false)),
+      ].filter(Boolean));
     } else if (alone) {
       buttons.replaceChildren(...[
         btn(waiting ? '' : 'pulse', '▶️', t('lobbySolo'), () => start(false)),
