@@ -1232,7 +1232,7 @@ function enterLobby(day, { checked = false } = {}) {
 // second: the door, the server's round, the time played, the points, the goal
 // and the level. When the page reloads in the middle of it (a refresh, or a
 // phone that ran short of memory and reloaded the page by itself) the player
-// lands straight back in that round where it stopped (3-2-1, then on), in
+// lands straight back in that round where it stopped (paused, ▶️ carries on), in
 // every game. Points are never lost: a checkpoint too old to pick up again,
 // or a round left with 🏠, is still saved as a played round.
 const ROUND_KEY = 'xmas-advent:round';
@@ -1264,7 +1264,7 @@ async function resumeRound() {
     bankRound(r.day, r.score || 0, false, r.round || null);
     return;
   }
-playDay(r.day, { autostart: 'count', resume: r });
+  playDay(r.day, { resume: r });
 }
 
 function playDay(day, { autostart = false, together = false, group = [], resume = null } = {}) {
