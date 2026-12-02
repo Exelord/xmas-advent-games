@@ -228,18 +228,35 @@ export function registerArt(drawings, emoji) {
   Object.assign(EMOJI, emoji);
 }
 
+// a drawing's markup with later attributes on a tag overriding earlier ones (st()/line() plus an override)
+function artBody(name) {
+  return (D[name] ? D[name]() : '').replace(/<(\w+)([^<>]*?)(\/?)>/g, (m, tag, attrs, end) => {
+    const seen = new Map();
+    for (const [, k, v] of attrs.matchAll(/([\w-]+)="([^"]*)"/g)) { seen.delete(k); seen.set(k, v); }
+    return `<${tag}${[...seen].map(([k, v]) => ` ${k}="${v}"`).join('')}${end}>`;
+  });
+}
+
+/**
+ * Inline <svg> markup for a drawing. Unlike an <img> of a data: URL it is
+ * redrawn as vectors at whatever size an animated layer ends up at, so it
+ * stays sharp on retina phones (iOS Safari blurs a scaled, filtered <img>).
+ * `shadow` adds a soft drop shadow drawn inside the svg (not a CSS filter).
+ */
+export function artSVG(name, size = 64, { cls = 'art-svg', shadow = false } = {}) {
+  const s = Math.round(size);
+  const id = 'sh-' + name;
+  const defs = shadow ? `<defs><filter id="${id}" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000" flood-opacity=".4"/></filter></defs>` : '';
+  const body = shadow ? `<g filter="url(#${id})">${artBody(name)}</g>` : artBody(name);
+  return `<svg class="${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 116 120" width="${s}" height="${Math.round(s * 120 / 116)}" aria-hidden="true" focusable="false">${defs}${body}</svg>`;
+}
+
 const urls = new Map();
 /** data: URL of a drawing, built once */
 export function artURL(name) {
   let u = urls.get(name);
   if (!u) {
-    // a later attribute on a tag overrides an earlier one (st()/line() plus an override)
-    const body = (D[name] ? D[name]() : '').replace(/<(\w+)([^<>]*?)(\/?)>/g, (m, tag, attrs, end) => {
-      const seen = new Map();
-      for (const [, k, v] of attrs.matchAll(/([\w-]+)="([^"]*)"/g)) { seen.delete(k); seen.set(k, v); }
-      return `<${tag}${[...seen].map(([k, v]) => ` ${k}="${v}"`).join('')}${end}>`;
-    });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 108">${body}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 108">${artBody(name)}</svg>`;
     u = 'data:image/svg+xml,' + encodeURIComponent(svg);
     urls.set(name, u);
   }
