@@ -18,7 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { photosStrip, loadPhotos, onPhotos, winnersLine, slideshowButton, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, winnersLine, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -181,10 +181,7 @@ function snowTrail(today) {
     // a little scene by the path at every other stop (a lamp, a snowman, a
     // bunny...), so the snow can breathe; lamps light up once the trail reaches them
     const deco = day % 2 === 0 && day < DAYS ? h('span', { class: 'trail-deco', 'aria-hidden': 'true' }, trailFriend(day / 2 - 1, day <= here)) : null;
-    // a button by the door plays the family's photos of that day as a slideshow
     if (open && net.photosEnabled()) {
-      const show = slideshowButton(day);
-      if (show) spot.append(show);
       // the door's own string of photos (and my "+" once I won today's present) on its story page
       const line = open && ch ? dayLine(day) : null;
       if (line) chapter.append(line);
@@ -1782,10 +1779,6 @@ onPhotos(() => {
     const old = page.querySelector('.day-line');
     const line = dayLine(day);
     if (old && line) old.replaceWith(line); else if (old) old.remove(); else if (line) page.append(line);
-    const spot = stop.querySelector('.door-spot');
-    spot?.querySelector('.show-btn')?.remove();
-    const show = slideshowButton(day);
-    if (show) spot?.append(show);
   }
   const top = document.querySelector('.trail-head .winners-line');
   const fresh = winnersLine();

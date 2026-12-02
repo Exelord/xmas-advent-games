@@ -1325,14 +1325,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .pl-photo:active { transform: rotate(0deg) scale(.95); }
 .pl-peg { position: absolute; left: 50%; top: -9px; width: 7px; height: 14px; margin-left: -3.5px; z-index: 1; border-radius: 2px;
   background: linear-gradient(90deg, #b9824d, #e0b27a 50%, #b9824d); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
-/* the "play the photos" button by a door */
-.show-btn { position: absolute; z-index: 4; top: -14px; width: 44px; height: 44px; border-radius: 50%; padding: 0; border: 2px solid rgba(255, 233, 168, .8);
-  background: radial-gradient(circle at 35% 30%, #2f4a8f, #142252); box-shadow: 0 3px 0 rgba(5, 10, 30, .4), 0 0 14px rgba(255, 214, 120, .45);
-  display: flex; align-items: center; justify-content: center; }
-.stop.left .show-btn, .stop.mid .show-btn { right: -16px; }
-.stop.right .show-btn { left: -16px; }
-.show-btn .emoji { font-size: 26px; }
-.show-btn:active { transform: scale(.9); }
 
 /* the camera card */
 .cam-card { padding-top: 34px; }
