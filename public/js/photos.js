@@ -586,7 +586,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
   // a dot per slide; for a long show a thin progress bar instead
   const many = slides.length > 24;
   // one photo: it stays until closed, no dots and no "again"
-  const next = () => { if (!single) go(i + 1); };
+  const next = () => { if (!single && !hold) go(i + 1); };
   const dots = many ? h('div', { class: 'ss-progress' }, h('i')) : h('div', { class: 'ss-dots' }, ...slides.map(() => h('i')));
   const bar = h('div', { class: 'ss-react' });
   const heading = h('h2', {}, title || dateOf(days[0]));
@@ -594,13 +594,41 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     heading,
     h('button', { class: 'round-btn ss-close', 'aria-label': t('close'), onclick: () => close() }, h('span', { class: 'emoji' }, '✖️')));
   const endRow = h('div', { class: 'ss-end' });
+  // arrows on both sides show there is more to swipe to
+  const step = d => e => { e.stopPropagation(); unlock(); sfx.tap(); hold = true; go(i + d); };
+  const prevBtn = h('button', { class: 'ss-arrow prev', 'aria-label': '‹', onclick: step(-1) }, '‹');
+  const nextBtn = h('button', { class: 'ss-arrow next', 'aria-label': '›', onclick: step(1) }, '›');
   const overlay = h('div', { class: 'overlay ss-overlay' + (collage ? ' ss-collage' : '') },
-    h('div', { class: 'ss-box' }, head, stage, collage ? null : bar, single ? null : dots, endRow));
+    h('div', { class: 'ss-box' }, head, h('div', { class: 'ss-wrap' }, stage, single ? null : prevBtn, single ? null : nextBtn),
+      collage ? null : bar, single ? null : dots, endRow));
   document.body.append(overlay);
-  // tap the left or right of the photo to go back or on
+  // swipe the photo left or right (it follows the finger); a tap on the
+  // left or right of it goes back or on. Once someone swipes, the show waits for them.
+  let hold = false, sx = 0, sy = 0, dx = 0, swiping = false, swiped = false;
+  stage.addEventListener('pointerdown', e => { if (single) return; sx = e.clientX; sy = e.clientY; dx = 0; swiping = true; swiped = false; });
+  stage.addEventListener('pointermove', e => {
+    if (!swiping) return;
+    dx = e.clientX - sx;
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sy)) {
+      swiped = true;
+      const sl = stage.firstChild;
+      if (sl) { sl.style.animation = 'none'; sl.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; }
+    }
+  });
+  const endSwipe = () => {
+    if (!swiping) return;
+    swiping = false;
+    if (!swiped) return;
+    const sl = stage.firstChild;
+    if (Math.abs(dx) > 50) { hold = true; unlock(); sfx.tap(); go(i + (dx < 0 ? 1 : -1)); }
+    else if (sl) { sl.style.transition = 'transform .2s'; sl.style.transform = ''; }
+  };
+  stage.addEventListener('pointerup', endSwipe);
+  stage.addEventListener('pointercancel', endSwipe);
   stage.addEventListener('click', e => {
-    if (single) return;
+    if (single || swiped) return;
     const r = stage.getBoundingClientRect();
+    hold = true;
     go(e.clientX < r.left + r.width / 3 ? i - 1 : i + 1);
   });
   const keys = e => { if (e.key === 'ArrowRight') go(i + 1); else if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === 'Escape') close(); };
@@ -661,13 +689,15 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     overlay.classList.remove('ended');
     endRow.replaceChildren();
     const s = slides[i];
+    prevBtn.classList.toggle('off', i === 0);
+    nextBtn.classList.toggle('off', i >= slides.length - 1);
     if (many) dots.firstChild.style.width = ((i + 1) / slides.length * 100) + '%';
     else [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
     if (!title || days.length > 1) heading.textContent = dateOf(s.day);
     if (s.kind === 'date') {
       stage.replaceChildren(h('div', { class: 'ss-slide ss-date' }, h('span', { class: 'ss-date-n' }, String(s.day)), h('span', {}, dateOf(s.day))));
       bar.replaceChildren();
-      timer = setTimeout(() => go(i + 1), 1800);
+      timer = setTimeout(next, 1800);
       return;
     }
     if (s.kind === 'grid') {
@@ -685,7 +715,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
       stage.replaceChildren(grid);
       // the next slide's photos are fetched while this one shows
       for (const p of slides[i + 1]?.ps || []) photoURL(p, false).catch(() => {});
-      timer = setTimeout(() => go(i + 1), COLLAGE_MS);
+      timer = setTimeout(next, COLLAGE_MS);
       return;
     }
     const m = memberOf(s.p.id);
@@ -712,7 +742,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     sfx.bonus?.();
     const stop = fn => e => { e.stopPropagation(); sfx.tap(); fn(); };
     endRow.replaceChildren(...[
-      h('button', { class: 'big-btn blue', onclick: stop(() => go(0)) }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('showReplay'))),
+      h('button', { class: 'big-btn blue', onclick: stop(() => { hold = false; go(0); }) }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('showReplay'))),
       // the long show offers the collage; the collage offers its picture to keep
       days.length > 1 && !collage ? h('button', { class: 'big-btn', onclick: stop(() => { close(); playSlideshow(days, { title, collage: true }); }) }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))) : null,
       collage ? h('button', { class: 'big-btn', onclick: stop(() => makeCollage(days)) }, h('span', { class: 'emoji' }, '📥'), h('span', { class: 'btn-word' }, t('collageSave'))) : null,

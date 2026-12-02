@@ -1378,7 +1378,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ss-box { width: min(480px, 100%); margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .ss-head { width: 100%; display: flex; align-items: center; gap: 10px; }
 .ss-head h2 { flex: 1; margin: 0; font-family: var(--serif); font-weight: 650; font-size: 26px; color: #ffe9a8; text-align: left; }
-.ss-stage { position: relative; width: min(100%, 330px, 46vh); aspect-ratio: 54 / 88; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ss-stage { position: relative; width: min(100%, 330px, calc((100dvh - 250px) * .6136)); aspect-ratio: 54 / 88; touch-action: pan-y; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .ss-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation: ss-in .6s ease-out; }
 @keyframes ss-in { from { opacity: 0; transform: scale(.94) rotate(-2deg); } }
 .ss-img { width: 100%; height: 100%; object-fit: cover; display: block; animation: ss-kb 4.2s ease-out forwards; }
@@ -1548,7 +1548,7 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ss-ix .ix-cap { font: italic 600 21px/1.1 var(--serif); gap: 8px; }
 .ss-ix .ix-st { width: 26%; right: -6%; bottom: -3%; }
 /* the collage: 2 to 4 prints on a slide, dropping in one after another */
-.ss-collage .ss-stage { width: min(100%, 400px, 48vh); aspect-ratio: 1 / 1.42; }
+.ss-collage .ss-stage { width: min(100%, 400px, calc((100dvh - 200px) / 1.42)); aspect-ratio: 1 / 1.42; }
 .ss-grid { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4% 5%; animation: none; }
 .ss-gix { width: 45%; transform: rotate(var(--tilt, -2deg)); animation: ss-drop .5s ease-out backwards; }
 .ss-grid.n1 .ss-gix { width: 62%; }
@@ -1586,3 +1586,14 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ix-backside .ix-cap { color: #6b5a4a; }
 .wl-back.wiggle { animation: back-wiggle .45s ease-in-out; }
 @keyframes back-wiggle { 25% { transform: rotate(-7deg); } 75% { transform: rotate(5deg); } }
+
+/* the photo view fits one phone screen: photo, reactions and buttons, no scrolling */
+.ss-overlay { overflow: hidden; }
+.ss-box { max-height: 100%; }
+.ss-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
+.ss-arrow { position: absolute; top: 50%; z-index: 4; width: 40px; height: 56px; margin-top: -28px; border: 0; border-radius: 14px; padding: 0 0 4px;
+  background: rgba(255, 255, 255, .12); color: #ffe9a8; font: 800 38px/1 var(--serif); display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
+.ss-arrow.prev { left: 0; }
+.ss-arrow.next { right: 0; }
+.ss-arrow.off { opacity: 0; pointer-events: none; }
+.ss-arrow:active { transform: scale(.9); }
