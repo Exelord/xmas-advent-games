@@ -1,8 +1,9 @@
 // The family photo album: real photos, for the family only.
 //
 // After winning a door's present each player takes a photo on that day's
-// theme (retakes welcome); the others' photos on that door show only once
-// mine hangs there too. The photo is made small on the phone (540 x 720
+// theme (retakes welcome). The others' photos on a door hang turned around
+// (their backs) for whoever has no photo there, even after the day; each
+// day's winning photo, and from the last door everything, is for everyone. The photo is made small on the phone (540 x 720
 // JPEG plus a thumbnail) and only then sent; the server strips anything but
 // the picture and keeps it in the family's own room.
 //
@@ -21,7 +22,7 @@
 //   winnersLine()           the line of each day's best photo, on the trail
 //   beforePlay(day, go)     the vote on yesterday's photos, before a game
 //   canAddPhoto(day)        I won today's present and my photo isn't there yet
-//   addPhotoButton(day)     the "+" print by that door
+//   dayLine(day)            the door's own string of photos (and my "+"), on its story page
 //   slideshowButton(day)    the button by the door (null without photos)
 //   askPhoto(day, opts)     the camera card
 //   playSlideshow(days, o)  the slideshow (one day or many; o.collage)
@@ -43,6 +44,7 @@ const PHOTO_MAX = 150 * 1024, THUMB_MAX = 22 * 1024;
 const SLIDE_MS = 3600;
 
 let list = [];              // [{ day, id, at, r }]
+let backs = [];             // [{ day, id }]: others' photos on a door where mine isn't (seen from the back)
 let votes = {};             // { [day]: { mine, n, tally?, wins? } } (tally and wins once the vote is over)
 let reactions = ['❤️', '😄', '👏', '🥰', '🤗', '⭐'];
 let loaded = false;
@@ -63,6 +65,7 @@ export function loadPhotos() {
     if (!res) return list;
     const before = sig();
     list = (res.photos || []).filter(p => net.member(p.id) || p.id === store.player()?.id);
+    backs = (res.backs || []).filter(p => net.member(p.id));
     votes = res.votes || {};
     if (Array.isArray(res.reactions)) reactions = res.reactions;
     loaded = true;
@@ -72,7 +75,7 @@ export function loadPhotos() {
   });
   return loading;
 }
-const sig = () => list.map(p => `${p.day}:${p.id}:${p.at}:${Object.entries(p.r || {}).map(([e, ids]) => e + ids.length).join()}`).sort().join('|')
+const sig = () => backs.map(p => p.day + ':' + p.id).join() + '|' + list.map(p => `${p.day}:${p.id}:${p.at}:${Object.entries(p.r || {}).map(([e, ids]) => e + ids.length).join()}`).sort().join('|')
   + JSON.stringify(Object.entries(votes).map(([d, v]) => [d, v.mine, v.wins]));
 
 // ---------------------------------------------------------------- the daily theme and vote
@@ -131,7 +134,13 @@ export function canAddPhoto(day) {
 // someone in the family added, retook or took down a photo, or reacted to one
 let reloadT = 0;
 net.on('photos', () => { clearTimeout(reloadT); reloadT = setTimeout(loadPhotos, 400); });
-net.on('family', () => { if (!loaded) loadPhotos(); });
+// the photos I may see change when I win a door's present: reload then
+let wonSig = '';
+net.on('family', () => {
+  const me = store.player()?.id;
+  const sig = Array.from({ length: DAYS }, (_, i) => net.dayOf(me, i + 1)?.d ? 1 : 0).join('');
+  if (!loaded || sig !== wonSig) { wonSig = sig; loadPhotos(); }
+});
 
 const order = id => {
   const ms = net.familyData()?.members || [];
@@ -223,22 +232,42 @@ export function winnersLine() {
   return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
 }
 
-/** By a door whose present I won today, while my photo isn't there yet: an
- *  empty "+" print hanging on a short string of lights. Null otherwise. */
-export function addPhotoButton(day) {
-  if (!canAddPhoto(day)) return null;
-  return h('div', { class: 'door-add' },
-    h('i', { class: 'door-add-lights', 'aria-hidden': 'true' }),
-    h('button', {
-      class: 'pl-photo wl-photo wl-add', 'aria-label': t('photoAdd'),
-      onclick: e => { e.stopPropagation(); unlock(); sfx.tap(); askPhoto(day); },
+/** A door's own string of lights, on its story page: the family's photos of
+ *  that day that I may see (all of them once mine hangs there), scrolling
+ *  sideways, and a "+" print first while I have won today's present but my
+ *  photo is still missing. Null when there is nothing to hang. */
+export function dayLine(day) {
+  if (!net.photosEnabled()) return null;
+  const ps = photosOf(day);
+  const turned = backs.filter(p => p.day === day).sort((a, b) => order(a.id) - order(b.id));
+  const add = canAddPhoto(day);
+  if (!ps.length && !turned.length && !add) return null;
+  const line = lightsLine(ps, { label: dateOf(day), cls: 'day-line', cap: p => { const m = memberOf(p.id); return m ? displayName(m) : ''; }, crown: p => winnersOf(day).includes(p.id),
+    tap: p => playSlideshow([day], { start: p.id }) });
+  if (add) line.firstChild.prepend(h('button', {
+    class: 'pl-photo wl-photo wl-add', 'aria-label': t('photoAdd'),
+    onclick: e => { e.stopPropagation(); unlock(); sfx.tap(); askPhoto(day); },
+  }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
+    h('span', { class: 'ix ix-snow' }, h('span', { class: 'ix-pic wl-add-pic' }, h('span', { class: 'emoji' }, '📷'), h('b', {}, '+')),
+      h('span', { class: 'ix-cap' }, t('photoAddShort')))));
+  // the others' prints, turned around: theirs show once mine hangs here too
+  const strip = line.firstChild;
+  turned.forEach((p, i) => {
+    const m = memberOf(p.id);
+    const back = h('button', {
+      class: 'pl-photo wl-photo wl-back', 'aria-label': t('photoBack2', { name: m ? displayName(m) : '' }),
+      onclick: e => { e.stopPropagation(); unlock(); sfx.tap(); if (canAddPhoto(day)) askPhoto(day); else back.classList.remove('wiggle'), void back.offsetWidth, back.classList.add('wiggle'); },
     }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
-      h('span', { class: 'ix ix-snow' }, h('span', { class: 'ix-pic wl-add-pic' }, h('span', { class: 'emoji' }, '📷'), h('b', {}, '+')),
-        h('span', { class: 'ix-cap' }, t('photoAddShort')))));
+      h('span', { class: 'ix ix-backside' }, h('span', { class: 'ix-pic' }, h('img', { class: 'ix-back-st', src: artURL('snowflake'), alt: '', draggable: 'false' })),
+        h('span', { class: 'ix-cap' }, m ? displayName(m) : '')));
+    back.style.setProperty('--tilt', ((i % 2 ? -1 : 1) * (2 + i % 3)) + 'deg');
+    strip.append(back);
+  });
+  return line;
 }
 
 /** Prints pegged on a string of Christmas lights, scrolling sideways. */
-function lightsLine(ps, { label = '', crown, tap, cls = '' }) {
+function lightsLine(ps, { label = '', crown, tap, cls = '', cap = p => dateOf(p.day, 'short') }) {
   const strip = h('div', { class: 'wl-strip' });
   ps.forEach((p, i) => {
     const m = memberOf(p.id);
@@ -248,7 +277,7 @@ function lightsLine(ps, { label = '', crown, tap, cls = '' }) {
       'aria-label': t('showPlay', { n: p.day }) + (m ? ': ' + displayName(m) : ''),
       onclick: () => { unlock(); sfx.tap(); tap(p); },
     }, h('i', { class: 'pl-peg', 'aria-hidden': 'true' }),
-      instax(img, p, { cap: dateOf(p.day, 'short') }),
+      instax(img, p, { cap: cap(p) }),
       crown(p) ? h('span', { class: 'wl-crown emoji', 'aria-hidden': 'true' }, '👑') : null);
     // (a CSS variable can't go through h()'s style object)
     pic.style.setProperty('--tilt', ((i % 2 ? 1 : -1) * (2 + (p.day + i) % 3)) + 'deg');
@@ -362,22 +391,21 @@ let openCam = null;
  *  opts.onDone() after saving (or closing), opts.hello: a line above the camera. */
 export function askPhoto(day, { onDone, onSaved, hello, required = false } = {}) {
   if (!net.photosEnabled() || openCam) return;
-  let stream = null, shot = null, busy = false, countT = 0;
+  let stream = null, shot = null, busy = false;
   const video = h('video', { class: 'cam-video', playsinline: true, 'webkit-playsinline': true, muted: true, autoplay: true });
   video.muted = true;
   // the live picture is painted on a canvas from the video: iPhones sometimes
   // show a playing camera <video> inside a card as a black box
   const live = h('canvas', { class: 'cam-live', width: 360, height: 480 });
   const still = h('img', { class: 'cam-still', alt: '', draggable: 'false' });
-  const count = h('div', { class: 'cam-count', 'aria-live': 'polite' });
   const flash = h('div', { class: 'cam-flash' });
   const note = h('p', { class: 'cam-note' });
   // the shutter sits on the picture itself, like a phone's camera
   const shutter = h('div', { class: 'cam-shutter' });
-  const view = h('div', { class: 'cam-view' }, video, live, still, h('div', { class: 'cam-frame', 'aria-hidden': 'true' }), count, flash, shutter);
+  const view = h('div', { class: 'cam-view' }, video, live, still, h('div', { class: 'cam-frame', 'aria-hidden': 'true' }), flash, shutter);
   const file = h('input', { type: 'file', accept: 'image/*', capture: 'user', class: 'cam-file' });
   const pickBtn = h('button', { class: 'big-btn blue cam-pick', onclick: () => file.click() }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('photoChoose')));
-  const snapBtn = h('button', { class: 'cam-snap', 'aria-label': t('photoSnap'), onclick: e => { e.stopPropagation(); countdown(); } }, h('span', { class: 'emoji' }, '📷'));
+  const snapBtn = h('button', { class: 'cam-snap', 'aria-label': t('photoSnap'), onclick: e => { e.stopPropagation(); snap(); } }, h('span', { class: 'emoji' }, '📷'));
   const againBtn = h('button', { class: 'big-btn blue', onclick: () => retake() }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('photoAgain')));
   const saveBtn = h('button', { class: 'big-btn pulse', onclick: () => save() }, h('span', { class: 'emoji' }, '✅'), h('span', { class: 'btn-word' }, t('photoSave')));
   const controls = h('div', { class: 'btn-row cam-controls' });
@@ -420,7 +448,6 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
   const play = () => video.play().catch(() => {});
   function stop() {
     cancelAnimationFrame(raf); raf = 0;
-    clearInterval(countT);
     if (stream) for (const tr of stream.getTracks()) tr.stop();
     stream = null;
   }
@@ -463,27 +490,18 @@ export function askPhoto(day, { onDone, onSaved, hello, required = false } = {})
     }
     showLive();
   }
-  function countdown() {
-    if (!stream || countT || busy) return;
+  // the shutter takes the photo right away (no countdown)
+  function snap() {
+    if (!stream || busy) return;
     unlock();
     // a tap is what some phones wait for before the camera picture plays
     play();
-    let n = 3;
-    count.textContent = n;
-    count.classList.add('on');
-    sfx.tap();
-    countT = setInterval(() => {
-      n--;
-      if (n > 0) { count.textContent = n; sfx.tap(); return; }
-      clearInterval(countT); countT = 0;
-      count.classList.remove('on');
-      count.textContent = '';
-      flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
-      sfx.pop?.();
-      const s = shrink(video, PHOTO_W, PHOTO_H, PHOTO_MAX, true);
-      const th = s && shrink(video, THUMB_W, THUMB_H, THUMB_MAX, true);
-      if (s && th) showShot({ ...s, th: th.b64 });
-    }, 800);
+    if (!video.videoWidth || video.readyState < 2) { video.addEventListener('playing', snap, { once: true }); return; }
+    flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    sfx.pop?.();
+    const s = shrink(video, PHOTO_W, PHOTO_H, PHOTO_MAX, true);
+    const th = s && shrink(video, THUMB_W, THUMB_H, THUMB_MAX, true);
+    if (s && th) showShot({ ...s, th: th.b64 });
   }
   function retake() {
     sfx.tap();
