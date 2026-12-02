@@ -10,7 +10,7 @@
 import { h, sparkle, ripple, floatText, pauseSnow } from './fx.js';
 import { sfx } from './audio.js';
 import { t } from './i18n.js';
-import { artFor, artHTML } from './art.js';
+import { artFor, artHTML, artSVG } from './art.js';
 
 const SLOP = 28; // extra px around every target: near misses count
 
@@ -209,7 +209,9 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     /** Show the looping hand over a sprite (or point) until the first hit. */
     hint(target) {
       hideHand();
-      hand = h('div', { class: 'hand emoji' }, '👆');
+      hand = h('div', { class: 'hand' });
+      // drawn as inline vectors (not an emoji <img>) so the hint stays crisp on retina phones
+      hand.innerHTML = artSVG(artFor('👆'), 84, { shadow: true });
       stage.append(hand);
       handTarget = target;
       hintUntil = clock + 7000;
