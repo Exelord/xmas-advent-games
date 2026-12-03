@@ -259,7 +259,7 @@ Before opening a PR, check that:
 |---|---|---|---|---|
 | 1 | snow-globe.js | Snow Globe | Tap to shake the globe; catch the golden stars in the snow | 8 stars ✅ built |
 | 2 | bauble-pop.js | Bauble Pop | Baubles float up; tap to pop (gold = 5 points) | 15 baubles ✅ built |
-| 3 | light-tree.js | Light the Tree | Bulbs twinkle a little tune; tap them in the same order (any dark bulb still lights) | 14 bulbs |
+| 3 | light-tree.js | Light the Tree | Bulbs twinkle a little tune; tap them in the same order (any dark bulb still lights). A strip shows eyes (watch) then a hand (your turn) with one dot per twinkle; before the present a hand points at the next bulb and the star brightens with each bulb | 14 bulbs |
 | 4 | snowman.js | Build a Snowman | Hold to roll a snowball, let go at the dashed size (a quick tap rolls an OK one) | 3 snowmen |
 | 5 | feed-reindeer.js | Feed the Reindeer | Tap fast to tug a carrot out of the snow; the reindeer pulls along and munches | 10 carrots |
 | 6 | present-peek.js | Present Peek | A toy hides in a present, they shuffle; tap the one with the toy | 10 |

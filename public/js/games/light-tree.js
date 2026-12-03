@@ -9,11 +9,17 @@
 // Rising challenge (after the present is open): longer tunes, faster
 // playback, from level 3 no hint wiggle and a wrong bulb means starting the
 // tune again, from level 4 some twinkles are two bulbs at once (tap both).
+// Wordless "watch, then you": a strip above the tree shows eyes while the
+// tune plays (one dot lights per twinkle), then a hand when it's your turn
+// (each copied twinkle fills its dot). Before the present, a hand points at
+// the next right bulb (straight away on the first tune, later after a short
+// wait), the tune plays slower, and the star on top grows brighter with every
+// bulb lit, so the goal is to light up the tree.
 // Family: relatives' faces hang as ornaments; on their turn a relative holds
 // their face up to the next right bulb (tap it for 3).
 import { h, shuffle } from '../fx.js';
 import * as sc from '../scenes.js';
-import { artURL } from '../art.js';
+import { artURL, artSVG, artFor } from '../art.js';
 import { challenge } from '../challenge.js';
 
 const BULB_COLORS = ['#ff4d4d', '#ffd23f', '#4dd2ff', '#7cff6b', '#ff7ae0', '#ffa94d'];
@@ -56,16 +62,18 @@ export default {
     bulbs.forEach((b, i) => { b.data.note = 9 - Math.round(i * 9 / (bulbs.length - 1)); });
 
     function geom() {
-      const th = api.H * 0.84;
-      const tw = Math.min(api.W * 0.94, th * 0.82);
-      return { th, tw, left: (api.W - tw) / 2, top: api.H * 0.1 };
+      // wide, short screens: a fuller, wider tree, and the strip sits in the corner
+      const wide = api.W > api.H * 1.2;
+      const th = api.H * (wide ? 0.86 : 0.78);
+      const tw = Math.min(api.W * 0.94, th * (wide ? 1.25 : 0.82));
+      return { th, tw, left: (api.W - tw) / 2, top: api.H * (wide ? 0.1 : 0.17), wide };
     }
     function layout() {
       const g = geom();
       Object.assign(tree.style, { left: g.left + 'px', top: g.top + 'px', width: g.tw + 'px', height: g.th + 'px' });
       Object.assign(trunk.style, { left: api.W / 2 - g.tw * 0.07 + 'px', top: g.top + g.th * 0.9 + 'px', width: g.tw * 0.14 + 'px', height: g.th * 0.1 + 'px' });
       star.x = api.W / 2; star.y = g.top + 4;
-      const size = Math.max(46, Math.min(64, g.tw * 0.12));
+      const size = Math.max(g.wide ? 38 : 46, Math.min(64, g.tw * 0.12));
       for (const b of bulbs) {
         b.x = api.W / 2 + b.data.u * g.tw;
         b.y = g.top + b.data.v * g.th;
@@ -73,8 +81,40 @@ export default {
         b.el.style.width = b.el.style.height = size + 'px';
       }
     }
+    // the "watch, then you" strip
+    const stripIcon = h('span', { class: 'tune-icon' });
+    const stripDots = h('span', { class: 'tune-dots' });
+    const strip = h('div', { class: 'tune-strip' }, stripIcon, stripDots);
+    api.stage.append(strip);
+    let stripMode = '';
+    function stripShow(mode) {
+      if (mode !== stripMode) {
+        stripMode = mode;
+        stripIcon.innerHTML = artSVG(mode === 'watch' ? 'eyes' : artFor('👆'), 34);
+        strip.classList.toggle('your-turn', mode === 'turn');
+        strip.animate([{ transform: 'translateX(-50%) scale(1)' }, { transform: 'translateX(-50%) scale(1.12)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 360 });
+      }
+      stripDots.replaceChildren(...seq.map(() => h('i')));
+    }
+    function dot(i, color) {
+      const d = stripDots.children[i];
+      if (!d) return;
+      d.style.background = color; d.style.boxShadow = `0 0 8px ${color}`;
+      d.classList.add('on');
+    }
+    // above the star; on wide, short screens it moves to the top right corner
+    function layoutStrip() {
+      const g = geom(), starTop = g.top - 32;
+      const wide = g.wide && starTop < 62;
+      strip.style.top = (wide ? 10 : Math.max(8, starTop - 54)) + 'px';
+      strip.style.left = (wide ? api.W - 100 : api.W / 2) + 'px';
+    }
+
     layout();
+    layoutStrip();
     addEventListener('resize', layout);
+    addEventListener('resize', layoutStrip);
+    api.onEnd(() => removeEventListener('resize', layoutStrip));
     api.onEnd(() => removeEventListener('resize', layout));
 
     function paint(b) {
@@ -109,7 +149,16 @@ export default {
     let firstHint = true;
     let pendingGift = null;
     const hints = () => ch.level < 3;
-    const gap = () => ch.pick([640, 540, 460, 400, 350]);
+    // before the present the tune plays slowly, so little ones can follow it
+    const gap = () => (api.goalDone ? ch.pick([640, 540, 460, 400, 350]) : 820);
+    let tunesShown = 0;
+    // before the present: a hand points at the next right bulb (straight away
+    // on the first tune, later only after a little wait)
+    let handWait = 0;
+    function pointNext() {
+      if (api.goalDone || phase !== 'input' || !left[0]) return;
+      api.hint(left[0]);
+    }
 
     function addStep() {
       const used = new Set(seq.flat());
@@ -137,14 +186,20 @@ export default {
       phase = 'show';
       if (restart) { stepIdx = 0; clearLit(); }
       const g = gap();
-      seq.forEach((step, i) => api.after(500 + i * g, () => step.forEach(b => twinkle(b, g * 0.65))));
+      api.hideHint();
+      stripShow('watch');
+      seq.forEach((step, i) => api.after(500 + i * g, () => { dot(i, step[0].data.color); step.forEach(b => twinkle(b, g * 0.65)); }));
       api.after(500 + seq.length * g, startInput);
     }
     function startInput() {
       phase = 'input';
       idleFor = 0;
       left = seq[stepIdx].filter(b => !b.data.lit);
-      if (firstHint) { firstHint = false; api.hint(left[0]); }
+      stripShow('turn');
+      for (let i = 0; i < stepIdx; i++) dot(i, seq[i][0].data.color);
+      tunesShown++;
+      handWait = 0;
+      if (firstHint || tunesShown <= 2) { firstHint = false; pointNext(); }
       if (pendingGift) { giftBulb(pendingGift); pendingGift = null; }
     }
 
@@ -160,6 +215,7 @@ export default {
       ch.miss();
       api.sfx.soft();
       phase = 'wait';
+      strip.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 8px))' }, { transform: 'translateX(calc(-50% + 8px))' }, { transform: 'translateX(-50%)' }], { duration: 300 });
       const restart = !hints();
       api.after(700, () => {
         play(restart);
@@ -181,14 +237,20 @@ export default {
         ch.hit(3, b.x, b.y, '#ffd84d');
       } else ch.hit(1, b.x, b.y);
       api.goalStep();
-      if (left.length) return;
+      handWait = 0;
+      if (left.length) { if (tunesShown <= 2) pointNext(); return; }
+      dot(stepIdx, b.data.color);
       stepIdx++;
-      if (stepIdx < seq.length) { left = seq[stepIdx].filter(q => !q.data.lit); return; }
+      if (stepIdx < seq.length) { left = seq[stepIdx].filter(q => !q.data.lit); if (tunesShown <= 2) pointNext(); return; }
       winTune();
     }
 
     function winTune() {
       phase = 'win';
+      api.hideHint();
+      for (const d of stripDots.children) { d.style.background = '#ffd84d'; d.style.boxShadow = '0 0 10px #ffd84d'; }
+      strip.classList.add('won');
+      api.after(1600, () => strip.classList.remove('won'));
       // the whole tune copied: the star lights up and the tune rings out
       const count = seq.flat().length;
       api.after(250, () => {
@@ -201,7 +263,6 @@ export default {
       });
       seq.flat().forEach((q, i) => api.after(500 + i * 110, () => { api.sfx.note(q.data.note); q.scale = 1.25; }));
       api.after(1700, () => {
-        star.opacity = 0.55;
         star.el.style.filter = '';
         clearLit();
         const cap = api.goalDone ? ch.pick([5, 6, 7, 8, 9]) : 4;
@@ -262,6 +323,10 @@ export default {
       for (const b of bulbs) b.scale += (1 - b.scale) * Math.min(1, dt * 10);
       star.scale += (1 - star.scale) * Math.min(1, dt * 4);
       star.rot = Math.sin(api.time * 2) * 0.12;
+      // the star on top grows brighter with every bulb lit toward the present
+      if (phase !== 'win') star.opacity = api.goalDone ? 1 : 0.35 + 0.65 * (api.goalCount / 14);
+      // before the present, a hand comes to help after a little wait
+      if (phase === 'input' && !api.goalDone) { handWait += dt; if (handWait > 1.6) { handWait = -99; pointNext(); } }
       // nobody tapping for a while: the tune plays again (and the next bulb wiggles while hints are on)
       if (phase === 'input') {
         idleFor += dt;
