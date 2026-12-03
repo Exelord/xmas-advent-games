@@ -28,9 +28,17 @@ export function cycleLevel() {
 // silent, so it sleeps whenever nothing can be heard: sound off, the page
 // hidden, or no music and no sound effect for a few seconds.
 let sleepTimer = null;
+// Safari leaves the context 'interrupted' (not 'suspended') after the page was
+// in the background or a call came in, so anything not running gets resumed.
+const asleep = () => ctx && ctx.state !== 'running' && ctx.state !== 'closed';
 function wake() {
   clearTimeout(sleepTimer);
-  if (ctx && ctx.state === 'suspended' && !document.hidden && level() >= 1) ctx.resume();
+  if (asleep() && !document.hidden && level() >= 1) ctx.resume().catch(() => {});
+}
+// Phones only let a context resume inside a tap: after coming back to the
+// page, the first touch anywhere brings the sound back.
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
+  addEventListener(ev, () => { if (asleep() && level() >= 1) { ctx.resume().catch(() => {}); if (!music) sleepSoon(); } }, { capture: true, passive: true });
 }
 function sleepSoon(ms = 4000) {
   clearTimeout(sleepTimer);
@@ -87,7 +95,7 @@ export function unlock() {
     const next = () => { const job = jobs.shift(); if (!job) return; job(); idle(next); };
     idle(next);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (asleep()) ctx.resume().catch(() => {});
   if (!music) sleepSoon();
 }
 
