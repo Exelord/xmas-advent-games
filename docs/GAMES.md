@@ -165,7 +165,7 @@ No two days play the same way (days 1 and 2 are the one known pair, kept by M's 
 |---|---|---|
 | 1 | Snow Globe | shake the globe and catch drifting stars |
 | 2 | Bauble Pop | pop floating baubles (shares its core with day 1; kept as it is on purpose, Dec 2) |
-| 3 | Light the Tree | copy the twinkle: repeat the bulbs' sequence (memory, Simon) |
+| 3 | Light the Tree | growing tune lights the whole tree: repeat the bulbs' sequence (memory, Simon) |
 | 4 | Build a Snowman | hold to roll a snowball, release at the right size |
 | 5 | Feed the Reindeer | pull the carrot: rapid tapping tug |
 | 6 | Present Peek | follow the present: shell game tracking |
@@ -259,7 +259,7 @@ Before opening a PR, check that:
 |---|---|---|---|---|
 | 1 | snow-globe.js | Snow Globe | Tap to shake the globe; catch the golden stars in the snow | 8 stars ✅ built |
 | 2 | bauble-pop.js | Bauble Pop | Baubles float up; tap to pop (gold = 5 points) | 15 baubles ✅ built |
-| 3 | light-tree.js | Light the Tree | Bulbs twinkle a little tune; tap them in the same order (any dark bulb still lights). A strip shows eyes (watch) then a hand (your turn) with one dot per twinkle; before the present a hand points at the next bulb and the star brightens with each bulb | 14 bulbs |
+| 3 | light-tree.js | Light the Tree | One tune grows over the tree (1-2, 1-2-3, ...); tap it back from the start; each new bulb stays lit; whole tree lit = star. Eyes/hand strip with a dot per note | 10 bulbs |
 | 4 | snowman.js | Build a Snowman | Hold to roll a snowball, let go at the dashed size (a quick tap rolls an OK one) | 3 snowmen |
 | 5 | feed-reindeer.js | Feed the Reindeer | Tap fast to tug a carrot out of the snow; the reindeer pulls along and munches | 10 carrots |
 | 6 | present-peek.js | Present Peek | A toy hides in a present, they shuffle; tap the one with the toy | 10 |

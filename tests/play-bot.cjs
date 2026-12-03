@@ -68,7 +68,7 @@ const [VW, VH] = (process.env.VIEW || '390x800').split('x').map(Number);
             else await tap(api.W / 2, api.H / 2);
             await sleep(220);
           }
-          if (performance.now() - t0 > 70000) break;
+          if (performance.now() - t0 > 100000) break;
         }
         return { goal: api.goalDone, goalAt: goalAt && +goalAt.toFixed(1), count: api.goalCount, score: api.score, level: topLevel || 1 };
       }, mode).catch(e => ({ crash: e.message }));
