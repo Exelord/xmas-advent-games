@@ -18,7 +18,7 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { photosStrip, loadPhotos, onPhotos, othersPhotos, photosReady, winnersLine, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, othersPhotos, photosReady, winnersLine, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto, owedPhoto } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
@@ -149,6 +149,8 @@ function renderCalendar({ toToday = true } = {}) {
   if (toToday) requestAnimationFrame(() => scrollToToday(wrap));
   // the golden ticket: flies in the first time, punches holes after a new present
   setTimeout(() => { if (view === 'calendar') maybeShowTicket(); }, 900);
+  // a photo still owed comes back each time (after the ticket, if it shows)
+  setTimeout(askOwedPhoto, 1600);
 }
 
 /** The countdown sign is also the way to today's door: tap it and the trail
@@ -1910,12 +1912,24 @@ function afterBoot(fetched) {
   // then a photo still owed: once a door's present is won, its photo is
   // required, so it's asked for again on every visit until it hangs there
   loadPhotos().then(() => {
-    if (view !== 'calendar' || document.querySelector('.overlay')) return;
+    if (view !== 'calendar' || document.querySelector('.overlay')) { askOwedPhoto(); return; }
     const v = pendingVote();
-    if (v) { askVote(v); return; }
-    const owed = Array.from({ length: DAYS }, (_, i) => DAYS - i).find(d => store.isUnlocked(d) && canAddPhoto(d));
-    if (owed) askPhoto(owed, { hello: t('photoStill') });
+    if (v) { askVote(v, askOwedPhoto); return; }
+    askOwedPhoto();
   });
+}
+
+// A photo still owed comes back whenever the calendar is on screen: at the
+// start, after the vote, after a game, after any other card (the ticket, a
+// name...) is closed. It waits for those cards rather than being lost to them.
+let owedT = 0;
+function askOwedPhoto() {
+  clearTimeout(owedT);
+  if (!photosReady() || view !== 'calendar') return;
+  const d = owedPhoto();
+  if (!d) return;
+  if (document.querySelector('.overlay')) { owedT = setTimeout(askOwedPhoto, 2000); return; }
+  askPhoto(d, { hello: t('photoStill') });
 }
 // New photos from relatives: their faces float by with a camera (like hugs,
 // never in the way), and the first time this visit a small "3 new photos"
