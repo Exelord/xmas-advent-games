@@ -131,7 +131,18 @@ export async function beforePlay(day, go) {
   if (!loaded) await Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 2500))]);
   const v = pendingVote();
   if (v) { askVote(v, () => beforePlay(day, go)); return; }
+  // a photo still owed comes first too: no game until it hangs (the card
+  // goes by itself only when that door's photo time is over)
+  const o = owedPhoto();
+  if (o) { askPhoto(o, { hello: t('photoStill'), onDone: () => { if (!owedPhoto()) go(); } }); return; }
   go();
+}
+
+/** The door whose photo I still owe (its present won, my photo not there,
+ *  its photo time still on), newest first, or 0. */
+export function owedPhoto() {
+  for (let d = DAYS; d >= 1; d--) if (store.isUnlocked(d) && canAddPhoto(d)) return d;
+  return 0;
 }
 
 /** I won this door's present in its own day and my photo isn't there yet:
