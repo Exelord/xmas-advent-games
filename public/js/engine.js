@@ -170,35 +170,11 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       goalCount = Math.min(goal.n, goalCount + k);
       for (let i = 0; i < k; i++) family?._localStep?.();
       onStep?.(goalCount);
-      flyToGoal();
       showGoal();
     },
     get goalDone() { return done; },
     get goalCount() { return goalCount; },
   };
-
-  // a step toward the goal: the goal's icon flies from where it was earned into
-  // the meter, so everyone sees which taps count and where they go
-  let lastTap = null;
-  function flyToGoal() {
-    if (done || !lastTap || clock - lastTap.at > 900) return;
-    const art = artFor(goal.icon);
-    if (!art || document.hidden) return;
-    const sr = stage.getBoundingClientRect(), gr = goalPill.querySelector('.goal-icon').getBoundingClientRect();
-    const x0 = sr.left + lastTap.x, y0 = sr.top + lastTap.y;
-    const f = h('div', { class: 'goal-fly' });
-    f.innerHTML = artSVG(art, 34);
-    f.style.left = x0 + 'px'; f.style.top = y0 + 'px';
-    document.body.append(f);
-    const dx = gr.left + gr.width / 2 - x0, dy = gr.top + gr.height / 2 - y0;
-    const a = f.animate([
-      { transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 },
-      { transform: 'translate(-50%,-50%) scale(1.15)', opacity: 1, offset: 0.2 },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.7)`, opacity: 0.9 },
-    ], { duration: 650, easing: 'cubic-bezier(.5,0,.6,1)' });
-    a.onfinish = a.oncancel = () => f.remove();
-    setTimeout(() => f.remove(), 1200);
-  }
 
   function showGoal() {
     goalNum.textContent = goalCount + '/' + goal.n;
@@ -268,7 +244,6 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
 
   function tapAt(x, y) {
     if (!running || paused) return false;
-    lastTap = { x, y, at: clock };
     for (const fn of tapHandlers) if (fn(x, y)) { hideHand(); return true; }
     let best = null, bestScore = Infinity;
     for (const s of sprites) {
