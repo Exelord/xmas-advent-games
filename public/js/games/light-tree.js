@@ -1,20 +1,20 @@
-// Day 3: Light the Tree: ONE GROWING TUNE LIGHTS THE WHOLE TREE. In a cosy
-// room by the fire, the bulbs twinkle a tune, one bulb and one bell note at a
-// time (higher on the tree = higher note): first 1-2, then 1-2-3, then
-// 1-2-3-4... Each round you tap the tune back from its first note. The newest
-// bulb lights up and STAYS lit, so the tree fills bulb by bulb; when all 10
-// glow, the star on top lights up and the present opens.
+// Day 3: Light the Tree: LIGHT THE WHOLE TREE, PART BY PART. In a cosy room
+// by the fire, dark bulbs twinkle a short tune, one bulb and one bell note at
+// a time (higher on the tree = higher note): short parts of 2, 2, 3, 3 and 4
+// new bulbs (all 14). Tap each part back in its order: a right bulb
+// lights up and STAYS lit, and lit bulbs never play again. When every bulb
+// glows, the star on top lights up (that's the present).
 // Toddlers: a wrong bulb only blinks; the right bulb wiggles and a hand points
-// at it (always on the first rounds, later after a short wait), and before the
+// at it (always on the first parts, later after a short wait), and before the
 // present a second wrong tap in a row (even beside the bulbs) lights the
-// right bulb for them. The round
-// is 100 s, the tune plays slowly before the present, and replays when idle.
-// Wordless "watch, then you": a strip above the tree shows eyes while the tune
+// right bulb for them. The tune plays slowly before the present, and replays
+// when idle.
+// Wordless "watch, then you": a strip above the tree shows eyes while the part
 // plays (one dot lights per twinkle), then a hand when it's your turn (each
 // copied note fills its dot). The star grows brighter as the tree fills.
-// Rising challenge (after the present is open): a dark tree and a new tune
-// that starts longer, faster playback, and from level 3 no hints and a wrong
-// bulb means the tune plays again and you start from its first note.
+// Rising challenge (after the present is open): a dark tree, parts that start
+// at 3-5 bulbs and grow by one, faster playback, and from level 3 no hints and a wrong bulb turns
+// the part dark again and replays it.
 // Family: relatives' faces hang as ornaments; on their turn a relative holds
 // their face up to the next right bulb (tap it for 3).
 import { h, shuffle } from '../fx.js';
@@ -23,15 +23,14 @@ import { artURL, artSVG, artFor } from '../art.js';
 import { challenge } from '../challenge.js';
 
 const BULB_COLORS = ['#ff4d4d', '#ffd23f', '#4dd2ff', '#7cff6b', '#ff7ae0', '#ffa94d'];
-const ROWS = [[0.3, 1], [0.48, 2], [0.66, 3], [0.84, 4]];
+const ROWS = [[0.3, 2], [0.47, 3], [0.64, 4], [0.82, 5]];
 
 export default {
   title: 'Light the Tree',
   icon: '🎄',
-  stars: [10, 60, 200],
-  goal: { n: 10, icon: '💡' },
-  // the tune grows to the whole tree, so this round is longer than most
-  duration: 100,
+  stars: [14, 60, 200],
+  goal: { n: 14, icon: '💡' },
+  duration: 60,
   music: 'noel',
   setup(api) {
     sc.sky(api.stage, '#1a1024', '#3b1f24');
@@ -75,7 +74,7 @@ export default {
       Object.assign(tree.style, { left: g.left + 'px', top: g.top + 'px', width: g.tw + 'px', height: g.th + 'px' });
       Object.assign(trunk.style, { left: api.W / 2 - g.tw * 0.07 + 'px', top: g.top + g.th * 0.9 + 'px', width: g.tw * 0.14 + 'px', height: g.th * 0.1 + 'px' });
       star.x = api.W / 2; star.y = g.top + 4;
-      const size = Math.max(g.wide ? 40 : 50, Math.min(72, g.tw * 0.14));
+      const size = Math.max(g.wide ? 38 : 46, Math.min(64, g.tw * 0.12));
       for (const b of bulbs) {
         b.x = api.W / 2 + b.data.u * g.tw;
         b.y = g.top + b.data.v * g.th;
@@ -138,29 +137,36 @@ export default {
       api.after(ms, () => { b.data.flash = false; paint(b); });
     }
     function wiggle(b) {
-      b.el.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(0)' }], { duration: 420, iterations: 3 });
+      // only the bulb inside wiggles: animating the sprite's own transform
+      // would throw away its place on the tree (the bulb jumped to the corner)
+      b.el.querySelector('.bulb').animate([{ rotate: '0deg' }, { rotate: '-14deg' }, { rotate: '14deg' }, { rotate: '0deg' }], { duration: 420, iterations: 3 });
       api.sparkle(b.x, b.y, 5, ['#fff', b.data.color]);
     }
 
     // ---- the tune ----
-    // One tune grows over the whole tree: 1-2, then 1-2-3, then 1-2-3-4... Each
-    // round the tree plays the tune from the start and you tap it back from the
-    // start. The newest bulb lights up and STAYS lit, so the tree fills bulb by
-    // bulb; when every bulb glows, the star on top lights up.
-    let order = shuffle(bulbs);   // the tune: every bulb once
-    let k = 2;                    // how much of the tune this round
-    let stepIdx = 0;              // which note the player is copying
+    // The tree lights up part by part: a few dark bulbs twinkle (2, 2, 3, 3, 4
+    // before the present; after it each part is one longer). Tap
+    // the part back in its order; each right bulb lights up and STAYS lit and
+    // never plays again. When every bulb glows, the star on top lights up.
+    let order = shuffle(bulbs);   // the order the bulbs light up in
+    let start = 0;                // where this part starts in `order`
+    // before the present the parts stay short: 2, 2, 3, 3, 4 (all 14 bulbs)
+    const EASY = [2, 2, 3, 3, 4];
+    let partNo = 0;
+    let k = EASY[0];              // this part's length
+    let stepIdx = 0;              // which note of the part the player is copying
     let phase = 'idle';           // 'show' | 'input' | 'wait' | 'win'
     let idleFor = 0;
     let pendingGift = null;
-    let wrongs = 0;               // wrong bulbs in a row
+    let wrongs = 0;               // wrong taps in a row
     const hints = () => ch.level < 3;
-    const next = () => (phase === 'input' ? order[stepIdx] : null);
-    // the part you already know plays quicker; the new bulb comes after a little pause
-    const gap = () => (api.goalDone ? ch.pick([400, 340, 300, 270, 240]) : 390);
+    const part = () => order.slice(start, start + k);
+    const next = () => (phase === 'input' ? order[start + stepIdx] : null);
+    // before the present the tune plays slowly, so little ones can follow it
+    const gap = () => (api.goalDone ? ch.pick([560, 480, 420, 370, 330]) : 800);
     let tunesShown = 0;
     // before the present: a hand points at the next right bulb (every note on
-    // the first rounds, later only after a little wait)
+    // the first parts, later only after a little wait)
     let handWait = 0;
     function pointNext() {
       if (api.goalDone || !next()) return;
@@ -170,32 +176,29 @@ export default {
 
     function unlight(b) {
       b.data.lit = b.data.gift = false;
-      b.el.classList.remove('pulse');
+      b.el.querySelector('.bulb').classList.remove('pulse');
       b.el.querySelector(':scope > .worn-face')?.remove();
       paint(b);
     }
     function clearLit() { for (const b of bulbs) if (b.data.lit || b.data.gift) unlight(b); }
 
-    function play() {
+    // restart (harder levels, after a wrong bulb): this part's bulbs go dark again
+    function play(restart) {
       phase = 'show';
       wrongs = 0;
-      stepIdx = 0;
+      if (restart) for (const b of part()) unlight(b);
+      stepIdx = part().filter(b => b.data.lit).length;
       const g = gap();
       api.hideHint();
       stripShow('watch');
-      let t = 500;
-      for (let i = 0; i < k; i++) {
-        const b = order[i];
-        if (!b.data.lit && i > 0) t += 250;   // a breath before a new bulb
-        api.after(t, () => { dot(i, b.data.color); twinkle(b, Math.min(g * 0.8, 420)); });
-        t += g;
-      }
-      api.after(t + 150, startInput);
+      part().forEach((b, i) => api.after(500 + i * g, () => { dot(i, b.data.color); twinkle(b, g * 0.65); }));
+      api.after(500 + k * g, startInput);
     }
     function startInput() {
       phase = 'input';
       idleFor = 0;
       stripShow('turn');
+      for (let i = 0; i < stepIdx; i++) dot(i, order[start + i].data.color);
       tunesShown++;
       handWait = 0;
       if (tunesShown <= 2) pointNext();
@@ -204,15 +207,17 @@ export default {
 
     function tapBulb(b) {
       idleFor = 0;
-      if (phase !== 'input') {
-        if (b.data.lit) { api.sparkle(b.x, b.y, 5); api.sfx.tap(); } else twinkle(b, 200);
-        return;
-      }
+      // a lit bulb is done: it only sparkles
+      if (b.data.lit) { api.sparkle(b.x, b.y, 5); api.sfx.tap(); return; }
+      if (phase !== 'input') { twinkle(b, 200); return; }
       if (b === next()) return rightBulb(b);
       ch.miss();
-      if (b.data.lit) { api.sparkle(b.x, b.y, 4); b.scale = 1.15; } else twinkle(b, 240);
+      twinkle(b, 240);
       api.sfx.soft();
       strip.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 8px))' }, { transform: 'translateX(calc(-50% + 8px))' }, { transform: 'translateX(-50%)' }], { duration: 300 });
+      wrongTap();
+    }
+    function wrongTap() {
       if (hints()) {
         // little ones: the right bulb wiggles and the hand shows it; before the
         // present, a second wrong tap in a row lights the right bulb for them
@@ -222,9 +227,9 @@ export default {
         pointNext();
         return;
       }
-      // harder levels: the tune plays again and you start from its first note
+      // harder levels: this part goes dark and plays again
       phase = 'wait';
-      api.after(700, play);
+      api.after(700, () => play(true));
     }
 
     function rightBulb(b) {
@@ -234,39 +239,40 @@ export default {
       if (b.data.gift) {
         // a bulb a relative was holding for you: their face glows in it
         b.data.gift = false;
-        b.el.classList.remove('pulse');
+        b.el.querySelector('.bulb').classList.remove('pulse');
         b.el.querySelector(':scope > .worn-face')?.remove();
         api.sfx.bonus();
         ch.hit(3, b.x, b.y, '#ffd84d');
       } else ch.hit(1, b.x, b.y);
-      if (!b.data.lit) {
-        // a new bulb on the tree: it stays lit
-        b.data.lit = true;
-        paint(b);
-        api.sparkle(b.x, b.y, 8, ['#fff', b.data.color]);
-        api.goalStep();
-      }
+      b.data.lit = true;
+      paint(b);
+      api.sparkle(b.x, b.y, 8, ['#fff', b.data.color]);
+      api.goalStep();
       dot(stepIdx, b.data.color);
       stepIdx++;
       handWait = 0;
       if (stepIdx < k) { if (tunesShown <= 2) pointNext(); else api.hideHint(); return; }
-      roundDone();
+      partDone();
     }
 
-    // the tune so far copied: it rings out, and next round it is one bulb longer
-    function roundDone() {
+    // a part copied: it rings out; the next part is one bulb longer
+    function partDone() {
       phase = 'wait';
       api.hideHint();
       for (const d of stripDots.children) { d.style.background = '#ffd84d'; d.style.boxShadow = '0 0 10px #ffd84d'; }
       strip.classList.add('won');
       api.after(800, () => strip.classList.remove('won'));
-      ch.hit(k, order[k - 1].x, order[k - 1].y - 30, '#ffd84d');
+      const p = part();
+      ch.hit(k, p[k - 1].x, p[k - 1].y - 30, '#ffd84d');
+      p.forEach((q, i) => api.after(150 + i * 110, () => { api.sfx.note(q.data.note); q.scale = 1.2; }));
       if (litCount() >= bulbs.length) return treeDone();
-      k++;
-      api.after(750, play);
+      start += k;
+      partNo++;
+      k = Math.min(api.goalDone ? k + 1 : (EASY[partNo] || 4), bulbs.length - start);
+      api.after(900, () => play(false));
     }
 
-    // the whole tree glows: the star on top lights up, then a new tune on a dark tree
+    // the whole tree glows: the star on top lights up, then a new tree
     function treeDone() {
       phase = 'win';
       api.after(400, () => {
@@ -278,17 +284,19 @@ export default {
         api.sparkle(star.x, star.y, 18, ['#fff', '#ffd84d']);
       });
       // the lights ring out from the bottom of the tree up to the star
-      [...bulbs].reverse().forEach((q, i) => api.after(600 + i * 90, () => { api.sfx.note(q.data.note); q.scale = 1.3; api.sparkle(q.x, q.y, 3, ['#fff', q.data.color]); }));
+      [...bulbs].reverse().forEach((q, i) => api.after(600 + i * 80, () => { api.sfx.note(q.data.note); q.scale = 1.3; api.sparkle(q.x, q.y, 3, ['#fff', q.data.color]); }));
       api.after(3000, () => {
         star.el.style.filter = '';
         clearLit();
         order = shuffle(bulbs);
-        k = ch.pick([2, 3, 3, 4, 4]);
-        play();
+        start = 0;
+        partNo = 0;
+        k = ch.pick([3, 3, 4, 4, 5]);
+        play(false);
       });
     }
 
-    api.after(300, play);
+    api.after(300, () => play(false));
 
     // the whole family decorates: relatives' faces hang on the tree as little ornaments
     const faceSpots = [[0.38, 0.4], [0.62, 0.55], [0.32, 0.72], [0.7, 0.78], [0.5, 0.3]];
@@ -313,7 +321,7 @@ export default {
       const b = next();
       b.data.gift = true;
       api.family.wear(b, m, { size: b.size * 0.8 });
-      b.el.classList.add('pulse');
+      b.el.querySelector('.bulb').classList.add('pulse');
       b.scale = 1.4;
     }
     api.family?.onTurn(giftBulb);
@@ -346,13 +354,13 @@ export default {
       // the star on top grows brighter with every bulb lit; it shines when the tree is full
       if (phase !== 'win') star.opacity = 0.3 + 0.5 * (litCount() / bulbs.length);
       // before the present, a hand comes to help after a little wait
-      if (phase === 'input' && !api.goalDone) { handWait += dt; if (handWait > 1.6) { handWait = -99; pointNext(); } }
+      if (phase === 'input' && !api.goalDone) { handWait += dt; if (handWait > 1.2) { handWait = -99; pointNext(); } }
       // nobody tapping for a while: the tune plays again (and the next bulb wiggles while hints are on)
       if (phase === 'input') {
         idleFor += dt;
         if (idleFor > 4.5) {
           idleFor = 0;
-          play();
+          play(false);
         }
       }
     });
