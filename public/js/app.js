@@ -649,8 +649,13 @@ function nextDoorClock(next) {
   return el;
 }
 
+let refreshT = 0;
 function refreshCalendar() {
-  if (view !== 'calendar' || document.querySelector('.overlay')) return;
+  clearTimeout(refreshT);
+  if (view !== 'calendar') return;
+  // never under a card: try again once it is gone (games that arrive while
+  // a card such as the vote is open must still reach their doors)
+  if (document.querySelector('.overlay')) { refreshT = setTimeout(refreshCalendar, 1000); return; }
   const scroll = document.querySelector('.calendar-wrap')?.scrollTop || 0;
   renderCalendar({ toToday: false });
   const w = document.querySelector('.calendar-wrap');
@@ -768,7 +773,9 @@ function door(day, today) {
 
   el.addEventListener('click', () => {
     unlock();
-    if (!unlocked || !game) {
+    // the game may have arrived after this door was drawn: look it up now
+    if (unlocked && !gameFor(day)) { loadGames([day]).then(() => { if (gameFor(day) && view === 'calendar') { sfx.tap(); enterLobby(day); } }); return; }
+    if (!unlocked || !gameFor(day)) {
       sfx.locked();
       el.classList.remove('wobble');
       void el.offsetWidth;
