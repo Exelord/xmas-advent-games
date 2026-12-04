@@ -15,6 +15,13 @@ each other on live. So every game must be:
 - **No reading.** Pictures, motion and sound only. Numbers are fine.
 - **Forgiving.** Nothing ever takes points away. Missing is just a soft sound.
   Targets stay at least ~3 seconds at the start and speed up over the round.
+- **The goal needs real play.** A round nobody touches must never fill the
+  goal: things that happen by themselves (a catcher that catches, a sleigh
+  that glides over a chimney, birds that come, a relative's helping turn)
+  count as goal steps only while the player is playing (a tap in the last
+  ~8 s, or a hold/drag), and a relative's help never finishes a step on its
+  own (e.g. the last topping is always the player's). Check with the idle
+  and one-tap bots.
 - **A clear goal a toddler can reach in 45 seconds** by tapping eagerly, while
   an adult can keep going for a high score. The goal is the main thing: reaching
   it on the game's own day opens that day's present 🎁. Points are the extra.

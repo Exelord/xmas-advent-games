@@ -89,6 +89,9 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
       stage.append(this.el);
       sprites.add(this);
       this.render();
+      // games often place a new sprite right after making it (s.x = ...): draw it
+      // there before the browser paints, never for a moment in the stage's corner
+      queueMicrotask(() => { if (this.alive) this.render(); });
     }
     set(emoji) {
       if (this._shown === emoji) return this;

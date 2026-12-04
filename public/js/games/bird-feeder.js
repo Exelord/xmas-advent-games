@@ -275,7 +275,8 @@ export default {
       if (f.seeds[d.side] > 0) { f.seeds[d.side]--; showSeeds(f); }
       const before = Math.abs(f.lastTorque ?? 0);
       const after = Math.abs(torque(f));
-      api.goalStep(d.member ? 2 : 1);
+      // a feeder nobody tends fills no goal: birds count while the player scatters seeds
+      if (api.time - tapAt < 8) api.goalStep(d.member ? 2 : 1);
       const base = d.member ? 3 : d.robin ? 3 : 1;
       // a landing that keeps the feeder level (or brings it back) is skilled
       if (after < before - 0.01 || after < 0.12) ch.hit(base, b.x, b.y - G.B * 0.5, d.robin ? '#ff8a65' : '#fff3c4');
@@ -285,8 +286,9 @@ export default {
     }
 
     // ---- taps: scatter seeds on a side of the feeder ----
-    let lastCall = -9;
+    let lastCall = -9, tapAt = -99;
     function scatter(x, y) {
+      tapAt = api.time;
       let f = feeders[0];
       for (const q of feeders) if (Math.abs(q.hx - x) < Math.abs(f.hx - x)) f = q;
       const side = x < f.hx ? 0 : 1;
@@ -322,8 +324,10 @@ export default {
     first.data.face = -1;
     api.hint({ get x() { return feeders[0].hx - feeders[0].S * 0.33; }, get y() { return feeders[0].hy + feeders[0].S * 0.7; } });
 
-    // birds also come by themselves, to the side with more seeds
+    // birds also come by themselves, to the side with more seeds (while someone
+    // is scattering seeds: a feeder nobody tends doesn't fill the goal on its own)
     api.every(() => (api.goalDone ? ch.pick([2600, 2200, 1900, 1650, 1450]) : 2400), () => {
+      if (api.time - tapAt > 6) return;
       const f = pick(feeders);
       const side = f.seeds[0] === f.seeds[1] ? (Math.random() < 0.5 ? 0 : 1) : f.seeds[0] > f.seeds[1] ? 0 : 1;
       callBird(f, side);

@@ -217,8 +217,10 @@ export default {
     // a relative's turn (or cheer): they stamp a topping the card still needs, right on its spot
     function relativeStamps(m) {
       if (busy) return;
-      const need = spots.find(sp => !sp.done);
-      if (!need) return;
+      // they help, but the last topping is always the player's own (a cookie never gets served without you)
+      const open = spots.filter(sp => !sp.done);
+      if (open.length < 2) return;
+      const need = open[0];
       const p = spotXY(need);
       const helper = api.sprite({ size: 54, x: p.x, y: p.y - 44, z: 6 });
       api.family.wear(helper, m, { size: 54 });

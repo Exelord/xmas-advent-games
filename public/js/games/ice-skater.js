@@ -179,7 +179,9 @@ export default {
       }
     }
     let dragging = false;
+    let tapAt = -99; // the last time the player steered (a skater left alone earns no goal steps)
     api.onTap((x, y) => {
+      tapAt = api.time;
       dragging = true;
       aim(x, y, !api.goalDone);
       api.sfx.tap();
@@ -281,7 +283,7 @@ export default {
       dropGate(gt, true);
       const base = gt.gold ? 5 : 3;
       ch.hit(base, gt.x, gt.y - 30, gt.gold ? '#ffd23f' : '#bfe8ff');
-      api.goalStep();
+      if (dragging || api.time - tapAt < 8) api.goalStep();
       twirlSprite(skater, ch.combo > 0 && ch.combo % 5 === 0);
       api.sfx.whoosh();
       if (gt.gold) api.sfx.bonus(); else api.sfx.bell();
@@ -442,7 +444,7 @@ export default {
         if (Math.hypot(st.s.x - P.x, st.s.y - P.y) < 44 * unitS() + 10) {
           stars.splice(i, 1);
           ch.hit(3, st.s.x, st.s.y - 30, '#ffd23f');
-          api.goalStep();
+          if (dragging || api.time - tapAt < 8) api.goalStep();
           api.sfx.bonus();
           api.float(st.s.x, st.s.y - 60, '💛');
           api.sparkle(st.s.x, st.s.y, 12, ['#ffd23f', '#ffffff']);

@@ -133,7 +133,8 @@ export default {
       const pts = f.data.gold ? 5 : f.data.member ? 3 : 1;
       score(pts, f.x, f.y - 10, special ? '#ffd76b' : '#e8f6ff');
       if (special) api.sfx.bonus();
-      api.goalStep(f.data.member ? 2 : 1);
+      // a mitten left alone catches for points only: the goal needs someone playing
+      if (dragging || api.time - tapAt < 8) api.goalStep(f.data.member ? 2 : 1);
       cheerWatchers(!!special);
       api.sparkle(mitten.x, mitten.y - 30, 8, ['#ffffff', '#d6ecff', '#ffd76b']);
       // the flake tucks itself into the mitten
@@ -145,7 +146,9 @@ export default {
 
     // ---- input: tap moves the mitten, drag steers it
     let dragging = false;
+    let tapAt = -99; // the last time the player reached for a flake
     api.onTap((x, y) => {
+      tapAt = api.time;
       dragging = true;
       moveMittenTo(x);
       api.ripple(x, y);
@@ -285,7 +288,8 @@ export default {
         const wf = d.zf || 1.2;
         let x = d.bx + Math.sin(t * wf + d.ph) * d.amp;
         // low flakes near the mitten drift in, called flakes drift in strongly (fades after the goal)
-        const pull = mag * (d.called ? 2.2 : (f.y > api.H * 0.45 && Math.abs(x - mitten.x) < mw * 1.3 ? 1.2 : 0));
+        // (only while the player is playing: a mitten left alone catches no more than it happens to)
+        const pull = mag * (d.called ? 2.2 : (t - tapAt < 4 && f.y > api.H * 0.45 && Math.abs(x - mitten.x) < mw * 1.3 ? 1.2 : 0));
         if (pull) d.bx += (mitten.x - x) * pull * dt;
         x = d.bx + Math.sin(t * wf + d.ph) * d.amp;
         f.x = Math.max(20, Math.min(api.W - 20, x));
