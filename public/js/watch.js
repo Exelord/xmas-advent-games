@@ -102,15 +102,17 @@ export function watchPlayer(member, host, { onClose, flyEmoji, onSwitch } = {}) 
   function waiting(last = null) {
     stopRound();
     stopMusic();
+    // their round ended: their score; a present they won sits in THEIR hands
+    // (by their face), never on its own in the middle as if it were mine
     const result = last
       ? h('div', { class: 'watch-result' },
-        h('span', { class: 'emoji big' }, last.done ? '🎁' : '🔁'),
+        last.done ? null : h('span', { class: 'emoji big' }, '🔁'),
         h('b', {}, '⭐ ' + last.score))
       : h('div', { class: 'watch-result' }, h('span', { class: 'emoji big' }, '⏳'));
     host.replaceChildren(h('div', { class: 'screen watch-wait' },
       h('div', { class: 'game-top' }, h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => close() }, '🏠')),
       h('div', { class: 'watch-wait-body' },
-        h('div', { class: 'watch-big' }, avatar(member, 140)),
+        h('div', { class: 'watch-big' }, avatar(member, 140), last?.done ? h('span', { class: 'emoji watch-their-gift', 'aria-hidden': 'true' }, '🎁') : null),
         h('h2', {}, displayName(member)),
         result),
       cheerBar()));

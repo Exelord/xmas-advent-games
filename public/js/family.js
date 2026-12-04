@@ -180,6 +180,8 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     },
     /** called by the engine before game.setup */
     _bind(gameApi, opts = {}) { bind(gameApi, opts); },
+    /** Watch mode: the relative I watch just won THEIR present (engine.js). */
+    _theirPresent(m) { cheerTheirPresent(m, true); },
     /** Show who plays along on the crowd's faces (progress ring) instead of a second column of faces. */
     _useCrowd(c) { crowd = c; paintLane(); },
     _destroy() {
@@ -307,8 +309,8 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
 
   /** A relative playing with me just won their present: their face jumps across
    *  the top of my game with a shower of sparkles. */
-  function cheerTheirPresent(m) {
-    if (!api || watching) return;
+  function cheerTheirPresent(m, evenWatching = false) {
+    if (!api || (watching && !evenWatching) || !m) return;
     const el = h('div', { class: 'their-present', 'aria-hidden': 'true' }, avatar(m, 70), h('span', { class: 'emoji' }, '🎁'));
     api.stage.append(el);
     for (let i = 0; i < 5; i++) setTimeout(() => api?.sparkle(api.W * (0.15 + i * 0.17), api.H * (0.12 + (i % 2) * 0.08), 16), 200 + i * 220);
