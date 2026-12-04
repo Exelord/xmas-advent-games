@@ -240,7 +240,8 @@ function snowTrail(today) {
 }
 
 /** Where everyone's pawn stands: Map square -> members (most points first). Square N is
- *  door N, reached by winning N presents; 0 is the start of the trail. */
+ *  door N: each pawn stands past the last door whose present it won (M); 0 is
+ *  the start of the trail. */
 function pawnSquares(lastOpen) {
   const me = store.player();
   const members = [...(net.familyData()?.members || [])];
@@ -249,7 +250,8 @@ function pawnSquares(lastOpen) {
   for (const m of members) {
     const isMe = m.id === me?.id;
     // my own presents show on this device at once, before the server answers
-    const won = isMe ? Math.max(store.presents(), net.memberTotal(m.id).presents) : net.memberTotal(m.id).presents;
+    let won = 0;
+    for (let d = lastOpen; d >= 1 && !won; d--) if (net.dayOf(m.id, d)?.d || (isMe && store.dayRecord(d).done)) won = d;
     const sq = Math.max(0, Math.min(won, lastOpen));
     if (!squares.has(sq)) squares.set(sq, []);
     // my own pawn is the one drawn from this device (my latest face and hat)
