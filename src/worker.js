@@ -30,6 +30,10 @@
 // from 18:00 CET on its day until the next door opens. Points count any time
 // after the door opens. The server checks this, not just the browser.
 //
+// The doors are a road, not a teleport: door N can only be played once every
+// earlier door is passed (its goal reached, on time with a present or later
+// without one). A round for a door further along is refused.
+//
 // Security notes (see docs/SECURITY.md):
 //   - a door's game and story chapter are only served once the door opens
 //     (or in test mode, with the passphrase); the ticket's word never reaches
@@ -337,11 +341,11 @@ async function handleApi(req, env, url) {
       });
     }
     const [scores, hugs] = await env.DB.batch([
-      env.DB.prepare('SELECT s.player_id, s.day, s.best, s.done FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ? AND p.approved = 1').bind(code, season),
+      env.DB.prepare('SELECT s.player_id, s.day, s.best, s.done, s.passed FROM scores s JOIN players p ON p.id = s.player_id WHERE p.family = ? AND s.season = ? AND p.approved = 1').bind(code, season),
       env.DB.prepare('SELECT from_id, emoji, created FROM hugs WHERE family = ? AND to_id = ? AND created > ? ORDER BY created DESC LIMIT 30').bind(code, p.id, Date.now() - 3 * 86400000),
     ]);
     const byPlayer = {};
-    for (const s of scores.results) (byPlayer[s.player_id] ||= {})[s.day] = { b: s.best, d: s.done ? 1 : 0 };
+    for (const s of scores.results) (byPlayer[s.player_id] ||= {})[s.day] = { b: s.best, d: s.done ? 1 : 0, p: s.passed || s.done ? 1 : 0 };
     // newcomers waiting at the door: any member can let them in
     const pending = all.results.filter(m => !m.approved).map(m => ({ id: m.id, name: m.name, face: m.face, hat: m.hat, color: m.color, created: m.created }));
     return json({ family: fam, season, members, scores: byPlayer, hugs: hugs.results, pending, me: 'member' });
@@ -481,6 +485,13 @@ async function handleApi(req, env, url) {
     const day = Math.floor(Number(body.day));
     if (!(day >= 1 && day <= DAYS)) return bad('bad day');
     if (!doorOpen(day)) return bad('door not open yet', 403);
+    // the road: every earlier door passed first (test mode may skip ahead)
+    if (day > 1 && !(await previewOk(req))) {
+      const season = seasonOf(new Date());
+      const got = await env.DB.prepare('SELECT day FROM scores WHERE player_id = ? AND season = ? AND day < ? AND (passed = 1 OR done = 1)').bind(p.id, season, day).all();
+      const have = new Set(got.results.map(r => r.day));
+      for (let d = 1; d < day; d++) if (!have.has(d)) return json({ error: 'pass earlier doors first', need: d }, 403);
+    }
     const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
     const now = Date.now();
     await env.DB.batch([
@@ -517,25 +528,26 @@ async function handleApi(req, env, url) {
     const counted = nowUtc >= opens;
     const onTime = counted && (nowUtc < opens + DAY_MS + ROUND_GRACE_MS || opens < (p.fam_created || 0));
     const done = body.done && onTime ? 1 : 0;
-    let best = null, isDone = false;
+    let best = null, isDone = false, isPassed = false;
     // one round trip: save the round (and read back the best) plus "last seen"
     const seen = env.DB.prepare('UPDATE players SET last_seen = ? WHERE id = ?').bind(nowUtc, p.id);
     if (counted) {
       const [saved] = await env.DB.batch([
-        env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, done, plays, updated) VALUES (?, ?, ?, ?, ?, 1, ?)
-          ON CONFLICT (player_id, season, day) DO UPDATE SET best = MAX(best, excluded.best), done = MAX(done, excluded.done), plays = plays + 1, updated = excluded.updated
-          RETURNING best, done`).bind(p.id, season, day, points, done, nowUtc),
+        env.DB.prepare(`INSERT INTO scores (player_id, season, day, best, done, passed, plays, updated) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+          ON CONFLICT (player_id, season, day) DO UPDATE SET best = MAX(best, excluded.best), done = MAX(done, excluded.done), passed = MAX(passed, excluded.passed), plays = plays + 1, updated = excluded.updated
+          RETURNING best, done, passed`).bind(p.id, season, day, points, done, body.done || done ? 1 : 0, nowUtc),
         seen,
       ]);
       const row = saved.results?.[0];
       best = row?.best ?? points;
       isDone = !!row?.done;
+      isPassed = !!(row?.passed || row?.done);
     } else {
       await seen.run();
     }
     // won: this round won the present on time (the room's gold presents go by this, not by what a page says)
-    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!body.done, counted, onTime, best, isDone, won: !!done });
-    return json({ counted, onTime, best, done: isDone, season });
+    await tellRoom(env, p.family, { type: 'scored', from: p.id, day, points, done: !!body.done, counted, onTime, best, isDone, passed: isPassed, won: !!done });
+    return json({ counted, onTime, best, done: isDone, passed: isPassed, season });
   }
 
   // ---- hugs (kept for when the other person comes online)
