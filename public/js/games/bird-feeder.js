@@ -2,7 +2,8 @@
 // dusk; a little wooden feeder hangs from a branch and tilts like a see-saw
 // as birds land on its left or right perches. Tap a side to scatter seeds
 // there: the next bird lands on that side, so you can bring the feeder back
-// level. Every bird that lands is fed (the goal). A level feeder with a few
+// level. Every bird that lands on seeds is fed (the goal); a bird that finds
+// no seeds just perches, so the feeder never plays by itself. A level feeder with a few
 // birds on it keeps them singing, and that builds the combo; if it tips too
 // steep for a moment the birds on the low end slide off with a startled
 // flutter (nothing is ever lost but the combo). Little hands: any tap
@@ -147,7 +148,7 @@ export default {
           seedEls[side].push(el);
         }
       }
-      const f = { s, swingEl, stringEl, seedEls, seeds: [2, 2], slots: [[null, null, null], [null, null, null]], tilt: 0, tiltV: 0, tipT: 0, songT: 0, lastLevel: 0, idx: feeders.length };
+      const f = { s, swingEl, stringEl, seedEls, seeds: [1, 1], slots: [[null, null, null], [null, null, null]], tilt: 0, tiltV: 0, tipT: 0, songT: 0, lastLevel: 0, idx: feeders.length };
       feeders.push(f);
       if (feeders.length > 1) { api.sfx.bonus(); s.scale = 0; }
       layout();
@@ -272,9 +273,14 @@ export default {
       const d = b.data, f = d.f;
       d.state = 'perch';
       api.sfx.tick();
-      if (f.seeds[d.side] > 0) { f.seeds[d.side]--; showSeeds(f); }
+      // only seeds you scattered feed a bird: one that finds none just perches
+      // (it still tips the feeder), so the feeder never plays by itself
+      const fed = f.seeds[d.side] > 0;
+      if (fed) { f.seeds[d.side]--; showSeeds(f); }
       const before = Math.abs(f.lastTorque ?? 0);
       const after = Math.abs(torque(f));
+      d.puff = 0.6;
+      if (!fed) { if (d.member) api.sfx.giggle(); return; }
       api.goalStep(d.member ? 2 : 1);
       const base = d.member ? 3 : d.robin ? 3 : 1;
       // a landing that keeps the feeder level (or brings it back) is skilled
