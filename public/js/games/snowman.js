@@ -4,12 +4,13 @@
 // while the ball is just right); letting go close to it is a "perfect" (star
 // and bonus). Then three taps add the face, the hat and the scarf, and the
 // finished snowman (a goal step) waddles back into the crowd.
-// Toddlers: a plain quick tap rolls the ball by itself to an OK size and
-// stacks it, so tapping always builds. Watch mode replays only taps, which
-// roll by themselves too.
+// The ball grows ONLY while the finger is held down; letting go stacks it at
+// the size it has right then (M, Dec 4: it must never grow by itself). A quick
+// tap stacks a small ball, so a toddler tapping still builds a snowman. Watch
+// mode replays only taps, which stack a middling ball straight away.
 // Family: a relative's turn or cheer rolls in a little snowball with their
-// face; it only helps when the player taps it (it becomes the next ball, just
-// right). Relatives never build the snowman by themselves.
+// face; it only helps when the player taps it (it pops into place as the
+// next ball, just right). Relatives never build the snowman by themselves.
 // Rising challenge (after the present is open): balls grow faster, the ideal
 // sizes vary from snowman to snowman, the perfect window narrows, and finished
 // snowmen get fancier (twig arms, mittens, a robin on the hat, fairy lights).
@@ -106,7 +107,7 @@ export default {
     }
 
     // ---- rolling a ball ----
-    // roll = { el, cur, ideal, max, hold (finger still down), auto (rolling by itself to target), target, t, spin }
+    // roll = { el, cur, ideal, max, hold (finger still down), t, spin }
     let roll = null;
     let realDownAt = -1e9;
     const growRate = ideal => ideal * 0.6 * ch.pick([1, 1.2, 1.4, 1.6, 1.8]);
@@ -124,9 +125,11 @@ export default {
       for (const [l, t] of [[22, 30], [64, 24], [40, 66], [72, 60]]) specks.append(h('div', { style: { position: 'absolute', left: l + '%', top: t + '%', width: '7%', height: '7%', borderRadius: '50%', background: 'rgba(120,150,190,.35)' } }));
       el.append(specks);
       man.append(el);
-      roll = { el, specks, ideal, max, cur: ideal * 0.35, hold: held, auto: !held, target: helperTarget || ideal * 0.84, helped: !!helperTarget, t: 0, spin: 0, tick: 0 };
+      roll = { el, specks, ideal, max, cur: helperTarget || (held ? ideal * 0.35 : ideal * 0.7), hold: held, replay: !held && !helperTarget, helped: !!helperTarget, t: 0, spin: 0, tick: 0 };
       api.sfx.whoosh();
       drawRoll();
+      // a relative's snowball or a replayed tap: it goes straight onto the snowman
+      if (!held) stack();
     }
     function drawRoll() {
       roll.el.style.transform = `scale(${(roll.cur / roll.max).toFixed(4)})`;
@@ -142,9 +145,7 @@ export default {
     function release() {
       if (!roll || !roll.hold) return;
       roll.hold = false;
-      // a quick tap: the ball rolls on by itself to an OK size
-      if (roll.t < 0.2) { roll.auto = true; roll.target = Math.max(roll.cur, roll.ideal * 0.84); return; }
-      stack();
+      stack(); // let go: the ball stays exactly the size it is now
     }
     function stack() {
       const r = roll;
@@ -158,7 +159,7 @@ export default {
       const x = sr.left - st.left + sr.width / 2, y = sr.bottom - st.top - bottomOf(k) - size / 2;
       const err = Math.abs(size / r.ideal - 1), win = perfectWin();
       if (r.helped) { api.sfx.giggle(); api.addPoints(3, x, y, '#ffd84d'); }
-      else if (r.auto) { api.addPoints(1, x, y); if (api.goalDone) ch.miss(); }
+      else if (r.replay) api.addPoints(1, x, y);
       else if (err <= win) {
         perfects++;
         api.sfx.bonus();
@@ -169,7 +170,7 @@ export default {
       else { api.addPoints(1, x, y); ch.miss(); }
       if (k === 1) { // buttons
         const u = +man.dataset.u, y2 = bottomOf(1);
-        for (let i = 0; i < 3; i++) man.append(h('div', { style: { position: 'absolute', left: '50%', bottom: y2 + size * (0.25 + i * 0.2) + 'px', width: u * 0.1 + 'px', height: u * 0.1 + 'px', marginLeft: -u * 0.05 + 'px', borderRadius: '50%', background: '#222' } }));
+        for (let i = 0; i < 3; i++) man.append(h('div', { style: { position: 'absolute', left: '50%', bottom: y2 + size * (0.25 + i * 0.2) + 'px', width: size * 0.09 + 'px', height: size * 0.09 + 'px', marginLeft: -size * 0.045 + 'px', borderRadius: '50%', background: '#222' } }));
       }
       step++;
       lockUntil = api.time + 0.25;
@@ -260,12 +261,12 @@ export default {
     const onDown = () => { realDownAt = performance.now(); };
     const onUp = () => release();
     addEventListener('pointerdown', onDown, true);
-    addEventListener('pointerup', onUp);
-    addEventListener('pointercancel', onUp);
+    // every way a finger or button can come up ends the roll (some browsers drop one of them)
+    const UPS = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'blur'];
+    UPS.forEach(t => addEventListener(t, onUp, true));
     api.onEnd(() => {
       removeEventListener('pointerdown', onDown, true);
-      removeEventListener('pointerup', onUp);
-      removeEventListener('pointercancel', onUp);
+      UPS.forEach(t => removeEventListener(t, onUp, true));
     });
 
     api.onTap((x, y) => {
@@ -334,9 +335,6 @@ export default {
       if (roll.hold) {
         roll.cur += growRate(roll.ideal) * dt;
         if (roll.cur >= roll.max) { roll.cur = roll.max; roll.hold = false; stack(); return; } // too big: it stacks anyway
-      } else if (roll.auto) {
-        roll.cur = Math.min(roll.target, roll.cur + growRate(roll.ideal) * 1.5 * dt);
-        if (roll.cur >= roll.target - 0.01) { drawRoll(); stack(); return; }
       }
       roll.spin += dt * 420;
       roll.tick += dt;
