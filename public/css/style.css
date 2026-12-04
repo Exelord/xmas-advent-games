@@ -774,6 +774,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .watch-wait { display: flex; flex-direction: column; height: 100%; }
 .watch-wait-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 .watch-big .avatar { animation: bob 1.4s ease-in-out infinite; }
+.watch-big { position: relative; }
+.watch-their-gift { position: absolute; right: -10px; bottom: -4px; font-size: 46px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
 .watch-result { display: flex; align-items: center; gap: 12px; font-size: 28px; }
 .watch-result .big { font-size: 64px; }
 

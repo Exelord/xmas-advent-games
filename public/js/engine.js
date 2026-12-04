@@ -176,13 +176,21 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     get goalCount() { return goalCount; },
   };
 
-  function showGoal() {
+  // live: the meter moved just now (not the first sync of a round I came in to watch)
+  function showGoal(live = true) {
     goalNum.textContent = goalCount + '/' + goal.n;
     goalFill.style.transform = `scaleX(${goalCount / goal.n})`;
-    goalPill.classList.remove('bump'); void goalPill.offsetWidth; goalPill.classList.add('bump');
+    if (live) { goalPill.classList.remove('bump'); void goalPill.offsetWidth; goalPill.classList.add('bump'); }
     if (!done && goalCount >= goal.n) {
       done = true;
       goalPill.classList.add('done');
+      // watching: the present is THEIRS, never a won-present moment of my own.
+      // Their face hops across with it when they win it while I watch; coming
+      // in after they won, the full meter says it quietly.
+      if (watch) {
+        if (live) family?._theirPresent?.(watch.member);
+        return;
+      }
       sfx.win();
       const b = h('div', { class: 'goal-banner emoji' }, '🎁');
       stage.append(b);
@@ -340,7 +348,7 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     finished = true;
     endHandlers.forEach(fn => fn());
     cleanup();
-    if (!done) sfx.soft(); else sfx.bonus();
+    if (!watch) { if (!done) sfx.soft(); else sfx.bonus(); }
     onFinish(score, done);
   }
 
@@ -386,16 +394,19 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   if (watch) {
     clock = Math.min(duration - 1, (watch.t || 0) * 1000);
     running = true;
+    let synced = false;   // the first setHud is where their round already stands
     return {
       quit,
       replayTap(nx, ny) { tapAt(nx * W, ny * H); },
       setHud(s, g) {
+        const first = !synced;
+        synced = true;
         if (s !== score) {
           score = s;
           scoreNum.textContent = score;
           scorePill.classList.remove('bump'); void scorePill.offsetWidth; scorePill.classList.add('bump');
         }
-        if (g !== goalCount) { goalCount = Math.min(goal.n, g); showGoal(); }
+        if (g !== goalCount) { goalCount = Math.min(goal.n, g); showGoal(!first); }
       },
       sync(sec) { if (Math.abs(sec * 1000 - clock) > 3000) clock = Math.min(duration - 1, sec * 1000); },
     };
