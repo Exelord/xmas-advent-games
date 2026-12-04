@@ -317,6 +317,15 @@ export function memberTotal(id) {
   return { presents, points };
 }
 
+/** How far along the road a member is: the doors passed one after another
+ *  from door 1 (a present won, or the goal reached later without one). */
+export function memberPassed(id) {
+  const days = family?.scores?.[id] || {};
+  let n = 0;
+  while (n < 24 && (days[n + 1]?.p || days[n + 1]?.d)) n++;
+  return n;
+}
+
 /** A member's counted record for a day: { b: best points, d: 1 if present opened } or null. */
 export function dayOf(id, day) {
   return family?.scores?.[id]?.[day] || null;
@@ -366,7 +375,7 @@ export async function submitScore(day, points, done) {
     const r = await api('/scores', { method: 'POST', body: { playerId: store.player().id, token: token(), day, points, done, round: round.id, tz: tz() } });
     if (r.counted && family) {
       const me = store.player().id;
-      (family.scores[me] ||= {})[day] = { b: r.best, d: r.done ? 1 : 0 };
+      (family.scores[me] ||= {})[day] = { b: r.best, d: r.done ? 1 : 0, p: r.passed || r.done ? 1 : 0 };
       emit('family', family);
     }
     return r;
@@ -535,7 +544,7 @@ export function connect() {
     } else if (msg.type === 'members') {
       refresh();
     } else if (msg.type === 'scored') {
-      if (msg.counted && family) { (family.scores[msg.from] ||= {})[msg.day] = { b: msg.best, d: msg.isDone ? 1 : 0 }; emit('family', family); }
+      if (msg.counted && family) { (family.scores[msg.from] ||= {})[msg.day] = { b: msg.best, d: msg.isDone ? 1 : 0, p: msg.passed || msg.isDone ? 1 : 0 }; emit('family', family); }
       emit('scored', msg);
     } else if (msg.type === 'photos') {
       emit('photos', msg);

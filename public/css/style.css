@@ -346,6 +346,10 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
     linear-gradient(180deg, rgba(150, 170, 215, .38), rgba(190, 210, 245, .5));
 }
 .door.locked .num { opacity: .8; }
+/* open, but further down the road than I have walked: earlier doors first */
+.door.barred .hint { opacity: .35; }
+.door.barred .num { margin-bottom: 14%; opacity: .75; }
+.door.barred.shape-house .num { margin-top: 12%; margin-bottom: 0; }
 .door.played .num { position: absolute; top: 6px; left: 10px; font-size: clamp(15px, 3.8vw, 22px); }
 /* a present won: the door glows warm from the inside and the present sits in it,
    with soft rays behind it (static) and one shine that sweeps across once */
@@ -1646,3 +1650,5 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tune-dots { display: flex; gap: 6px; }
 .tune-dots > i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, .12); border: 2px solid rgba(255, 255, 255, .35); transition: background .2s, box-shadow .2s; }
 .tune-dots > i.on { border-color: #fff; }
+/* "earlier doors first": a sentence, so it may wrap on a phone */
+.toast-text.road { white-space: normal; width: min(280px, calc(100vw - 120px)); font-size: 16px; line-height: 1.25; }
