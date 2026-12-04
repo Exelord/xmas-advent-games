@@ -180,8 +180,6 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     },
     /** called by the engine before game.setup */
     _bind(gameApi, opts = {}) { bind(gameApi, opts); },
-    /** Watch mode: the relative I watch just won THEIR present (engine.js). */
-    _theirPresent(m) { cheerTheirPresent(m, true); },
     /** Show who plays along on the crowd's faces (progress ring) instead of a second column of faces. */
     _useCrowd(c) { crowd = c; paintLane(); },
     _destroy() {
@@ -239,7 +237,7 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
       for (const m of family.members) {
         const on = m.playingNow || m.watchingMe;
         const k = Math.min(1, (m.goal || 0) / goalN);
-        crowd.mark(m.id, on ? { ring: m.playingNow ? k : null, tag: m.watchingMe ? '👀' : (m.playingNow && k >= 1 ? '🎁' : '') } : null);
+        crowd.mark(m.id, on ? { ring: m.playingNow ? k : null, tag: m.watchingMe ? '👀' : (m.playingNow && k >= 1 && !watching ? '🎁' : '') } : null);
       }
       return;
     }
@@ -257,7 +255,7 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
       el.querySelector('.lane-ring').style.background = m.playingNow
         ? `conic-gradient(#ffd84d ${k * 360}deg, rgba(255,255,255,.18) 0)`
         : 'rgba(255,255,255,.18)';
-      el.querySelector('.lane-tag').textContent = m.watchingMe ? '👀' : (k >= 1 ? '🎁' : '');
+      el.querySelector('.lane-tag').textContent = m.watchingMe ? '👀' : (k >= 1 && !watching ? '🎁' : '');
     }
   }
 
@@ -309,8 +307,8 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
 
   /** A relative playing with me just won their present: their face jumps across
    *  the top of my game with a shower of sparkles. */
-  function cheerTheirPresent(m, evenWatching = false) {
-    if (!api || (watching && !evenWatching) || !m) return;
+  function cheerTheirPresent(m) {
+    if (!api || watching) return;
     const el = h('div', { class: 'their-present', 'aria-hidden': 'true' }, avatar(m, 70), h('span', { class: 'emoji' }, '🎁'));
     api.stage.append(el);
     for (let i = 0; i < 5; i++) setTimeout(() => api?.sparkle(api.W * (0.15 + i * 0.17), api.H * (0.12 + (i % 2) * 0.08), 16), 200 + i * 220);
