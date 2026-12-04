@@ -32,8 +32,9 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
   const goalFill = h('i');
   const goalNum = h('span', { class: 'goal-num' }, '0/' + goal.n);
   // the meter ends in a little present: fill the bar to win it (no words needed)
-  const goalGift = h('span', { class: 'goal-gift' });
-  goalGift.innerHTML = artSVG('gift', 22);
+  // (watching someone: no present anywhere, the watcher only watches the game)
+  const goalGift = watch ? null : h('span', { class: 'goal-gift' });
+  if (goalGift) goalGift.innerHTML = artSVG('gift', 22);
   const goalPill = h('div', { class: 'goal-pill', 'aria-label': t('goal') },
     h('span', { class: 'emoji goal-icon' }, goal.icon),
     h('div', { class: 'goal-track' }, h('div', { class: 'goal-bar' }, goalFill, goalNum), goalGift));
@@ -184,13 +185,8 @@ export function runGame(game, stageHost, { onQuit, onFinish, onPoints, onGoal, o
     if (!done && goalCount >= goal.n) {
       done = true;
       goalPill.classList.add('done');
-      // watching: the present is THEIRS, never a won-present moment of my own.
-      // Their face hops across with it when they win it while I watch; coming
-      // in after they won, the full meter says it quietly.
-      if (watch) {
-        if (live) family?._theirPresent?.(watch.member);
-        return;
-      }
+      // watching: no present at all (M), the meter just fills
+      if (watch) return;
       sfx.win();
       const b = h('div', { class: 'goal-banner emoji' }, '🎁');
       stage.append(b);

@@ -102,17 +102,14 @@ export function watchPlayer(member, host, { onClose, flyEmoji, onSwitch } = {}) 
   function waiting(last = null) {
     stopRound();
     stopMusic();
-    // their round ended: their score; a present they won sits in THEIR hands
-    // (by their face), never on its own in the middle as if it were mine
+    // their round ended: just their score (watching shows no present at all, M)
     const result = last
-      ? h('div', { class: 'watch-result' },
-        last.done ? null : h('span', { class: 'emoji big' }, '🔁'),
-        h('b', {}, '⭐ ' + last.score))
+      ? h('div', { class: 'watch-result' }, h('b', {}, '⭐ ' + last.score))
       : h('div', { class: 'watch-result' }, h('span', { class: 'emoji big' }, '⏳'));
     host.replaceChildren(h('div', { class: 'screen watch-wait' },
       h('div', { class: 'game-top' }, h('button', { class: 'round-btn emoji', 'aria-label': t('home'), onclick: () => close() }, '🏠')),
       h('div', { class: 'watch-wait-body' },
-        h('div', { class: 'watch-big' }, avatar(member, 140), last?.done ? h('span', { class: 'emoji watch-their-gift', 'aria-hidden': 'true' }, '🎁') : null),
+        h('div', { class: 'watch-big' }, avatar(member, 140)),
         h('h2', {}, displayName(member)),
         result),
       cheerBar()));
@@ -128,8 +125,7 @@ export function watchPlayer(member, host, { onClose, flyEmoji, onSwitch } = {}) 
       round.handle.setHud(st.score || 0, st.goal || 0);
       round.handle.sync(st.t || 0);
     } else if (round) {
-      const done = Math.max(st.goal || 0, round.lastGoal || 0) >= round.goalN;
-      waiting({ score: st.score || 0, done });
+      waiting({ score: st.score || 0 });
     }
     if (round) round.lastGoal = st.goal || 0;
   }
