@@ -14,8 +14,9 @@
 //   ★5 five toppings, the card turned any way
 // A wrong topping or a stamp far from every spot ends the combo; a cookie is
 // served anyway after a few extra stamps.
-// Relatives order the cookies (their face is on the card) and on their turn
-// they stamp one topping on its spot for you.
+// Relatives order the cookies (their face is on the card). On their turn their
+// face hovers over a spot the card needs; the player's next stamp lands there
+// with the right topping. Relatives never stamp by themselves.
 import { h, randInt, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artFor, artHTML, artURL } from '../art.js';
@@ -102,12 +103,15 @@ export default {
 
     // each cookie is ordered by a relative: their face is on the card and they cheer when it's served
     let orderBy = null;
+    let guide = null; // a relative's face waiting over a spot (their turn)
+    function dropGuide() { guide?.helper.remove(); guide = null; }
     function newCard() {
       orderBy = api.family?.next() || null;
       who.replaceChildren(orderBy ? api.family.avatar(orderBy, 46) : '');
       const n = !api.goalDone ? randInt(2, 3) : ch.pick([3, 3, 4, 4, 5]);
       spots.forEach(s => s.ghost?.remove());
       spots = [];
+      dropGuide();
       let tries = 0;
       while (spots.length < n && tries++ < 400) {
         const a = rand(0, Math.PI * 2), d = rand(0.25, 0.72);
@@ -144,6 +148,11 @@ export default {
 
     function stamp(x, y, by = null, forced = null) {
       if (busy) return;
+      // a relative's face waits over a spot: this stamp goes there, with them
+      if (!by && guide) {
+        if (!guide.sp.done && spots.includes(guide.sp)) { const p = spotXY(guide.sp); x = p.x; y = p.y; forced = guide.sp.t; by = guide.m; }
+        dropGuide();
+      }
       // keep stamps on the cookie
       const dx = x - cookie.x, dy = y - cookie.y, d = Math.hypot(dx, dy), max = R() * 0.78;
       if (d > max) { x = cookie.x + dx / d * max; y = cookie.y + dy / d * max; }
@@ -214,16 +223,19 @@ export default {
       stamp(x, y);
     });
 
-    // a relative's turn (or cheer): they stamp a topping the card still needs, right on its spot
+    // a relative's turn (or cheer): their face hovers over a spot the card still
+    // needs, and the player's next stamp on the cookie lands right there with
+    // that topping (their hand guides yours). They never stamp by themselves.
     function relativeStamps(m) {
-      if (busy) return;
+      if (busy || guide) return;
       const need = spots.find(sp => !sp.done);
       if (!need) return;
       const p = spotXY(need);
       const helper = api.sprite({ size: 54, x: p.x, y: p.y - 44, z: 6 });
       api.family.wear(helper, m, { size: 54 });
-      api.after(800, () => helper.remove());
-      stamp(p.x, p.y, m, need.t);
+      api.sfx.giggle();
+      const g = guide = { sp: need, m, helper };
+      api.after(7000, () => { if (guide === g) dropGuide(); });
     }
     api.family?.onTurn(relativeStamps);
     api.family?.onCheer(relativeStamps);

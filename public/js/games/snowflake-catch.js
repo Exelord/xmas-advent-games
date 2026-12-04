@@ -10,6 +10,8 @@
 // every few seconds, with a whoosh); from 3 stars flakes come in pairs far
 // apart (pick one, or race for both); from 4 stars golden flakes zigzag. A
 // catch builds the combo, a flake landing in the snow ends it.
+// The mitten only catches while you play: after 4 s with no tap or drag it
+// nods off (sinks and fades, no magnet), so the round never plays itself.
 import { h, rand, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { challenge } from '../challenge.js';
@@ -85,6 +87,11 @@ export default {
     const mitten = api.sprite({ html: MITTEN, size: MW(), x: api.W / 2, y: mittenY(), z: 6 });
     let targetX = api.W / 2;
     let squash = 0;
+    // the mitten only catches while someone plays: with no tap or drag for a
+    // few seconds it nods off (sinks, fades, catches nothing, no magnet), so
+    // the round never plays itself
+    let lastInput = -1e9;
+    const awake = () => api.time - lastInput < 4;
 
     function moveMittenTo(x) {
       const m = MW() / 2;
@@ -147,6 +154,7 @@ export default {
     let dragging = false;
     api.onTap((x, y) => {
       dragging = true;
+      lastInput = api.time;
       moveMittenTo(x);
       api.ripple(x, y);
       api.sfx.tap();
@@ -159,6 +167,7 @@ export default {
     function move(e) {
       if (!dragging || !api.running) return;
       const r = stage.getBoundingClientRect();
+      lastInput = api.time;
       moveMittenTo(e.clientX - r.left);
     }
     function up() { dragging = false; }
@@ -259,10 +268,14 @@ export default {
       return best ? { ...best, wait: 90 } : null;
     };
 
+    let sleepK = 0;
     api.loop(dt => {
       const t = api.time;
       const my = mittenY();
-      mitten.y = my;
+      const on = awake();
+      sleepK += ((on ? 0 : 1) - sleepK) * Math.min(1, dt * 4);
+      mitten.y = my + sleepK * api.H * 0.05;
+      mitten.opacity = Math.round((1 - sleepK * 0.45) * 50) / 50;
       const mw = MW();
       if (Math.abs(mitten.size - mw) > 1) { mitten.size = mw; mitten.el.style.width = mitten.el.style.height = mw + 'px'; }
       // glide toward the target with a little swing
@@ -273,7 +286,7 @@ export default {
       mitten.scale = 1 + Math.sin(squash * Math.PI) * 0.12;
 
       wind += (windTarget - wind) * Math.min(1, dt * 0.8);
-      const mag = magnet();
+      const mag = on ? magnet() : 0;
       const catchTop = my - mw * 0.45;
       const reach = mw * 0.55;
       for (let i = flakes.length - 1; i >= 0; i--) {
@@ -290,7 +303,7 @@ export default {
         x = d.bx + Math.sin(t * wf + d.ph) * d.amp;
         f.x = Math.max(20, Math.min(api.W - 20, x));
         f.rot += d.spin * dt;
-        if (f.y > catchTop && f.y < my + 10 && Math.abs(f.x - mitten.x) < reach) { caught(f); continue; }
+        if (on && f.y > catchTop && f.y < my + 10 && Math.abs(f.x - mitten.x) < reach) { caught(f); continue; }
         if (f.y > groundY()) land(f);
       }
       for (let i = tucking.length - 1; i >= 0; i--) {

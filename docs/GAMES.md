@@ -124,6 +124,12 @@ Every game should do at least these four:
 3. **`onTap`**: show a relative's move in the scene.
 4. **`onCheer`**: a bonus item with the cheerer's face.
 
+**A round never plays itself.** No goal step may happen without the player's
+own tap: relatives' turns and cheers only *offer* help the player taps, and
+passive helpers (magnets, birds that come by themselves) need the player to be
+playing. Check with `MODES=idle node tests/play-bot.cjs N`: it must reach
+(almost) no goal steps.
+
 In `/dev.html` one stand-in relative plays along (taps every second or so,
 climbs their goal), turns run every ~9 s, and cheers arrive every 7 s.
 

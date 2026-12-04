@@ -720,9 +720,9 @@ async function photosApi(req, env, url, parts) {
     if (!ok) return bad('no such photo', 404);
     return json({ ok: true });
   }
-  // a door's own photo is taken (or retaken, or taken down) only in its 24 hours,
-  // so the photos are settled when the family votes on them
-  if (!who && (method === 'PUT' || method === 'DELETE') && !photoOpen(season, day, now)) return bad('photo time is over', 403);
+  // a door's photo is taken (and retaken) in its 24 hours; a door passed
+  // late still owes one, added once after that and never retaken (M)
+  if (!who && method === 'PUT' && now < doorOpens(season, day)) return bad('not open yet', 403);
 
   if (!who && method === 'PUT') {
     // a photo is the reward for today's present: only after winning it in the game
@@ -733,7 +733,8 @@ async function photosApi(req, env, url, parts) {
     const img = cleanJpeg(fromB64(body.img, PHOTO_MAX));
     const th = cleanJpeg(fromB64(body.th, THUMB_MAX));
     if (!img || !th || img.length > PHOTO_MAX || th.length > THUMB_MAX) return bad('not a small photo');
-    const res = await r.putPhoto(season, day, p.id, img.buffer.slice(img.byteOffset, img.byteOffset + img.length), th.buffer.slice(th.byteOffset, th.byteOffset + th.length));
+    const res = await r.putPhoto(season, day, p.id, img.buffer.slice(img.byteOffset, img.byteOffset + img.length), th.buffer.slice(th.byteOffset, th.byteOffset + th.length), !photoOpen(season, day, now));
+    if (res === -1) return bad('photo time is over', 403);
     if (!res) return bad('slow down', 429);
     return json({ ok: true, at: res });
   }
@@ -1303,7 +1304,9 @@ export class FamilyRoom extends DurableObject {
     return true;
   }
 
-  async putPhoto(season, day, id, img, th) {
+  async putPhoto(season, day, id, img, th, late = false) {
+    // after its day, only a missing photo can be added (no retakes)
+    if (late && (await this.ctx.storage.get(`pm:${season}:${day}:${id}`))) return -1;
     // at most 30 photos an hour per player (retakes included)
     const now = Date.now();
     this.photoHits ||= new Map();
