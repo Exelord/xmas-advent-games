@@ -7,6 +7,9 @@
 // Toddlers: a plain quick tap rolls the ball by itself to an OK size and
 // stacks it, so tapping always builds. Watch mode replays only taps, which
 // roll by themselves too.
+// Family: a relative's turn or cheer rolls in a little snowball with their
+// face; it only helps when the player taps it (it becomes the next ball, just
+// right). Relatives never build the snowman by themselves.
 // Rising challenge (after the present is open): balls grow faster, the ideal
 // sizes vary from snowman to snowman, the perfect window narrows, and finished
 // snowmen get fancier (twig arms, mittens, a robin on the hat, fairy lights).
@@ -266,6 +269,7 @@ export default {
     });
 
     api.onTap((x, y) => {
+      if (famBall && Math.hypot(x - famBall.x, y - famBall.y) <= famBall.r) { takeFamBall(); return true; }
       if (api.time < lockUntil || !man || step >= STEPS || roll) { api.ripple(x, y); return true; }
       if (step < 3) { startRoll(performance.now() - realDownAt < 120); return true; }
       lockUntil = api.time + 0.18;
@@ -274,19 +278,40 @@ export default {
       return true;
     });
 
-    // a relative's turn: they roll the next ball just right, or add the next piece; the helper becomes them
+    // a relative's turn (or cheer): a little snowball with their face rolls in
+    // beside the snowman. It never builds by itself: the player taps it, and
+    // then it rolls into place as the next ball, just right (or, once the
+    // balls are stacked, it's a bonus). One at a time; it melts after a while.
+    let famBall = null;
     function relativeHelps(m) {
-      if (!man || step >= STEPS || roll || api.time < lockUntil) return;
+      if (!man || famBall) return;
+      const s = Math.max(56, unit() * 0.5);
+      const x = api.W * 0.2, y = api.H * 0.84;
+      const inner = h('div', { style: {
+        width: s + 'px', height: s + 'px', borderRadius: '50%', display: 'grid', placeItems: 'center',
+        background: 'radial-gradient(circle at 35% 30%, #fff 0 45%, #d6e4f5 100%)', boxShadow: 'inset -4px -6px 10px rgba(80,120,170,.25), 0 3px 6px rgba(0,0,0,.2)',
+      } }, api.family.avatar(m, s * 0.72));
+      const el = h('div', { style: { position: 'absolute', left: x - s / 2 + 'px', top: y - s / 2 + 'px', zIndex: 3, pointerEvents: 'none' } }, inner);
+      api.stage.append(el);
+      inner.animate([{ transform: `translateX(${-x - s}px) rotate(-360deg)` }, { transform: 'translateX(0) rotate(0)' }], { duration: 900, easing: 'cubic-bezier(.2,.9,.3,1)' });
+      api.after(1000, () => inner.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)' }, { transform: 'translateY(0)' }], { duration: 900, iterations: Infinity, easing: 'ease-in-out' }));
+      famBall = { el, m, x, y, r: s * 0.75 };
+      api.sfx.whoosh();
+      api.after(8000, () => { if (famBall?.el === el) { famBall = null; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).onfinish = () => el.remove(); } });
+    }
+    function takeFamBall() {
+      const { el, m, x, y } = famBall;
+      famBall = null;
+      el.remove();
       if (helper && helper.dataset.id !== m.id) {
         helper.replaceChildren(api.family.avatar(m, Math.max(48, unit() * 0.55)));
         helper.dataset.id = m.id;
       }
       helperHop();
-      if (step < 3) { startRoll(false, ideals[step]); return; }
-      const r = man.getBoundingClientRect(), s = api.stage.getBoundingClientRect();
-      lockUntil = api.time + 0.3;
-      addPiece(r.left - s.left + r.width / 2, r.bottom - s.top - r.height * (0.15 + step * 0.12));
       api.sfx.giggle();
+      api.sparkle(x, y, 10, ['#ffffff', '#ffd84d', m.color]);
+      if (step < 3 && !roll && api.time >= lockUntil) { startRoll(false, ideals[step]); return; }
+      api.addPoints(3 * ch.level, x, y, '#ffd84d');
     }
     api.family?.onTurn(relativeHelps);
     api.family?.onCheer(relativeHelps);
