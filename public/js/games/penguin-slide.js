@@ -319,7 +319,7 @@ export default {
         // an empty hole: a splash and a puzzled penguin
         api.ripple(ho.x, ho.y);
         api.sfx.soft();
-        api.float(ho.x, ho.y - 40, '💦');
+        api.float(ho.x, ho.y - 40, '💨');
         chg.miss();
       }
     }

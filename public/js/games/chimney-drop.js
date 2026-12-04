@@ -281,7 +281,9 @@ export default {
       bumpT = 0.25;
     }
 
+    let tapAt = -99; // the last tap: a sleigh left to glide alone earns no goal steps
     api.onTap((x, y) => {
+      tapAt = api.time;
       if (catchCheer(x, y)) return true;
       // hold to climb; a quick tap (released fast, or a replayed tap) drops a present
       holding = true;
@@ -363,7 +365,7 @@ export default {
       api.sfx.bell();
       puff(hs, true);
       api.sparkle(hs.mouth.x, hs.mouth.y, 8);
-      api.goalStep();
+      if (holding || api.time - tapAt < 8) api.goalStep();
     }
 
     function popFriend(hs) {
@@ -400,7 +402,7 @@ export default {
         cheers.splice(i, 1);
         api.sfx.bonus();
         api.addPoints(3, c.x, c.y, '#ffd84d');
-        api.goalStep();
+        if (x !== sleigh.x || holding || api.time - tapAt < 8) api.goalStep();
         api.sparkle(c.x, c.y, 18, ['#ffd84d', '#ffffff', '#ff6b81']);
         api.float(c.x, c.y - 40, '❤️');
         c.remove();

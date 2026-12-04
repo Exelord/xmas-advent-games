@@ -85,7 +85,8 @@ export default {
       else { api.sfx.tick(); }
       for (let i = 0; i < 6; i++) trail.push({ x: sleigh.x - 30 + rand(-20, 20), y: sleigh.y + 34, vx: rand(-80, -20), vy: rand(-30, 60), life: 1, c: pick(['#fff', '#ffe08a', '#ffc4d6']) });
     }
-    api.onTap(() => { hop(); return true; });
+    let tapAt = -99; // the last hop: a sleigh left to ride alone earns no goal steps
+    api.onTap(() => { tapAt = api.time; hop(); return true; });
 
     // ---------------------------------------------------------------- presents
     const gifts = [];
@@ -193,7 +194,7 @@ export default {
       else { api.sfx.chime(); score(1, s.x, s.y); }
       const c = s.data.chain;
       if (c && ++c.got === c.n) { api.sfx.bell(); api.addPoints(c.n * chg.level, s.x, s.y - 50, '#9be8ff'); api.float(s.x, s.y - 80, '×' + c.n, '#9be8ff'); }
-      api.goalStep();
+      if (api.time - tapAt < 8) api.goalStep();
       sleigh.scale = 1.12;
     }
 
