@@ -131,24 +131,25 @@ export async function beforePlay(day, go) {
   if (!loaded) await Promise.race([loadPhotos(), new Promise(r => setTimeout(r, 2500))]);
   const v = pendingVote();
   if (v) { askVote(v, () => beforePlay(day, go)); return; }
-  // a photo still owed comes first too: no game until it hangs (the card
-  // goes by itself only when that door's photo time is over)
+  // every photo still owed comes first too, oldest first: no game until
+  // each door I passed has my photo (M: a photo for every door)
   const o = owedPhoto();
   if (o) { askPhoto(o, { hello: t('photoStill'), onDone: () => { if (!owedPhoto()) go(); } }); return; }
   go();
 }
 
-/** The door whose photo I still owe (its present won, my photo not there,
- *  its photo time still on), newest first, or 0. */
+/** The door whose photo I still owe (its present won, my photo not there),
+ *  oldest first, or 0. A door passed late owes one too. */
 export function owedPhoto() {
-  for (let d = DAYS; d >= 1; d--) if (store.isUnlocked(d) && canAddPhoto(d)) return d;
+  for (let d = 1; d <= DAYS; d++) if (store.isUnlocked(d) && canAddPhoto(d)) return d;
   return 0;
 }
 
-/** I won this door's present in its own day and my photo isn't there yet:
- *  the line shows a "+" for it, and the result card asks for it. */
+/** I won this door's present and my photo isn't there yet: the line shows
+ *  a "+" for it, and the result card asks for it. Every door passed needs
+ *  one, also long after its own day (then it can't be retaken later). */
 export function canAddPhoto(day) {
-  if (!net.photosEnabled() || !photoTime(day) || myPhoto(day)) return false;
+  if (!net.photosEnabled() || !loaded || myPhoto(day)) return false;
   return !!(store.dayRecord(day).done || net.dayOf(store.player()?.id, day)?.d);
 }
 
@@ -442,7 +443,8 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   const theme = photoDay(day).theme;
   const card = h('div', { class: 'card cam-card' },
     // no title: the day's theme is the headline (funny, scary, Santa...)
-    h('p', { class: 'cam-theme' }, h('small', {}, t('photoTheme')), h('b', {}, theme)),
+    // an older door's photo, owed late, says which day it is for
+    h('p', { class: 'cam-theme' }, h('small', {}, photoTime(day) ? t('photoTheme') : dateOf(day)), h('b', {}, theme)),
     h('p', { class: 'cam-sub' }, hello || t('photoAsk', { date: dateOf(day) })),
     view, note, controls,
     h('p', { class: 'cam-private' }, h('span', { class: 'emoji' }, '🔒'), ' ', t('photoPrivate')));
@@ -471,8 +473,8 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
     if (stream) for (const tr of stream.getTracks()) tr.stop();
     stream = null;
   }
-  // the door's photo time can run out while the card is open: then it goes
-  const gone = setInterval(() => { if (!photoTime(day)) close(); }, 30000);
+  // my photo may come from another device meanwhile: then the card goes
+  const gone = setInterval(() => { if (!busy && !shot && myPhoto(day)) close(); }, 30000);
   function close(saved = false) {
     clearInterval(gone);
     stop();

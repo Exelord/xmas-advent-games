@@ -7,6 +7,8 @@
 //    newest one: from 18:00 CET on its day until the next door opens.
 //  - Points count whenever the door is open (also later); the best round is
 //    kept (not the sum). The server checks both.
+//  - The doors are a road: a door can be played only once every earlier door
+//    is passed (goal reached, on time or later). See blockedBy().
 
 import { isPreview, previewDate } from './preview.js';
 import * as profiles from './profiles.js';
@@ -152,6 +154,7 @@ function mergeDays(days) {
     const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
     // presents won on another device have already been unwrapped there
     if (s.d && !r.done) { r.done = true; r.unwrapped = true; changed = true; }
+    if ((s.p || s.d) && !r.passed) { r.passed = true; changed = true; }
     if (r.best === null || s.b > r.best) { r.best = s.b; changed = true; }
   }
   return changed;
@@ -194,6 +197,8 @@ export function recordRound(day, points, done) {
   let newBest = false, opened = false;
   if (counted) {
     if (onTime && done && !r.done) { r.done = true; opened = true; }
+    // reaching the goal passes the door, also late (no present then): the road goes on
+    if (done) r.passed = true;
     if (!onTime && done) r.funDone = true;
     if (r.best === null || points > r.best) { r.best = points; newBest = true; }
   } else {
@@ -204,6 +209,30 @@ export function recordRound(day, points, done) {
   return { counted, onTime, opened, newBest, best: r.best, done: r.done };
 }
 
+/** Door `day` is passed: its goal reached (a present won, or later without one). */
+export function isPassed(day) {
+  const r = state.scores[day];
+  return !!(r && (r.done || r.passed));
+}
+
+/** Doors passed one after another from door 1 (where my pawn stands). */
+export function passedRun() {
+  let n = 0;
+  while (n < DAYS && isPassed(n + 1)) n++;
+  return n;
+}
+
+/**
+ * The doors are a road, not a teleport: an open door can be played only once
+ * every earlier door is passed. Returns the first door still to pass before
+ * `day`, or 0 when `day` can be played. (Test mode walks anywhere.)
+ */
+export function blockedBy(day) {
+  if (isPreview()) return 0;
+  for (let d = 1; d < day; d++) if (!isPassed(d)) return d;
+  return 0;
+}
+
 /** Everyone I played door `day` with (and I) won it: the present is a gold one.
  *  It counts the same as any present, it only looks golden. */
 export function markGold(day) {
@@ -211,6 +240,7 @@ export function markGold(day) {
   const r = (state.scores[day] ||= { done: false, best: null, funDone: false, fun: null, plays: 0 });
   if (r.gold) return false;
   if (!r.done) { r.done = true; r.unwrapped = true; }
+  r.passed = true;
   r.gold = true;
   save();
   return true;

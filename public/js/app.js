@@ -190,8 +190,8 @@ function snowTrail(today) {
   svg.setAttribute('aria-hidden', 'true');
   trail.append(svg);
   trail.append(village(), storyCard(story.INTRO, story.INTRO.scene, 'intro', 'intro'));
-  // like a board game: every family member is a pawn on the trail and moves
-  // one door along for every present they have won; whoever won nothing yet
+  // like a board game: every family member is a pawn on the trail and stands
+  // just past the last door they passed (in order); whoever passed nothing yet
   // waits at the start, just below the story's beginning. drawTrail() stands
   // them along the road after their door, one behind the other.
   const pawns = pawnSquares(lastOpen);
@@ -240,7 +240,7 @@ function snowTrail(today) {
 }
 
 /** Where everyone's pawn stands: Map square -> members (most points first). Square N is
- *  door N, reached by winning N presents; 0 is the start of the trail. */
+ *  door N, the last door passed (doors are passed in order); 0 is the start of the trail. */
 function pawnSquares(lastOpen) {
   const me = store.player();
   const members = [...(net.familyData()?.members || [])];
@@ -248,9 +248,10 @@ function pawnSquares(lastOpen) {
   const squares = new Map();
   for (const m of members) {
     const isMe = m.id === me?.id;
-    // my own presents show on this device at once, before the server answers
-    const won = isMe ? Math.max(store.presents(), net.memberTotal(m.id).presents) : net.memberTotal(m.id).presents;
-    const sq = Math.max(0, Math.min(won, lastOpen));
+    // the road: a pawn stands just past the last door passed one after another
+    // (my own steps show on this device at once, before the server answers)
+    const walked = isMe ? Math.max(store.passedRun(), net.memberPassed(m.id)) : net.memberPassed(m.id);
+    const sq = Math.max(0, Math.min(walked, lastOpen));
     if (!squares.has(sq)) squares.set(sq, []);
     // my own pawn is the one drawn from this device (my latest face and hat)
     const pts = isMe ? Math.max(store.total(), net.memberTotal(m.id).points) : net.memberTotal(m.id).points;
@@ -729,8 +730,11 @@ function door(day, today) {
   const unlocked = store.isUnlocked(day);
   const rec = store.dayRecord(day);
   const played = rec.best !== null || rec.fun !== null;
+  // open, but further along the road than I have walked: earlier doors first
+  const barred = unlocked && !played ? store.blockedBy(day) : 0;
   const cls = ['door'];
   if (!unlocked) cls.push('locked');
+  if (barred) cls.push('barred');
   if (day === today) cls.push('today');
   if (played) cls.push('played');
 
@@ -765,6 +769,8 @@ function door(day, today) {
       el.append(picture(game.icon, 'icon'));
       if (rec.funDone) el.append(picture('🎈', 'stars'));
     }
+  } else if (barred) {
+    el.append(h('span', { class: 'keyhole', 'aria-hidden': 'true' }));
   } else if (!unlocked) {
     el.append(h('span', { class: 'keyhole', 'aria-hidden': 'true' }));
     // the next door to open counts down to its 18:00 CET opening
@@ -775,6 +781,7 @@ function door(day, today) {
 
   el.addEventListener('click', () => {
     unlock();
+    if (unlocked && !rec.done && store.blockedBy(day)) { sfx.locked(); el.classList.remove('wobble'); void el.offsetWidth; el.classList.add('wobble'); roadFirst(day); return; }
     // the game may have arrived after this door was drawn: look it up now
     if (unlocked && !gameFor(day)) { loadGames([day]).then(() => { if (gameFor(day) && view === 'calendar') { sfx.tap(); enterLobby(day); } }); return; }
     if (!unlocked || !gameFor(day)) {
@@ -790,6 +797,20 @@ function door(day, today) {
     else enterLobby(day);
   });
   return el;
+}
+
+/** The road comes first: door `day` is open, but an earlier door is not
+ *  passed yet. Say so, and a tap goes to that door. */
+function roadFirst(day) {
+  const need = store.blockedBy(day);
+  if (!need) return false;
+  toast(store.player(), h('span', { class: 'toast-text road' }, t('roadFirst', { n: need })), () => {
+    const d = document.querySelector(`.stop[data-day="${need}"] .door`);
+    if (!d) return;
+    d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => { d.classList.remove('wobble'); void d.offsetWidth; d.classList.add('wobble'); }, 600);
+  });
+  return true;
 }
 
 /** Unwrap a won present: it shakes, the lid pops off with confetti, and the
@@ -1225,6 +1246,8 @@ function gatedPlay(day) {
 function enterLobby(day, { checked = false } = {}) {
   const game = gameFor(day);
   if (!game) return;
+  // the doors are a road: earlier doors first (every way in comes through here)
+  if (store.blockedBy(day)) { roadFirst(day); return; }
   // first yesterday's vote and today's photo (they can't be skipped)
   // (the vote check can take a moment: if another door was tapped or a game
   // started meanwhile, this older tap is dropped)
@@ -1287,6 +1310,7 @@ async function resumeRound() {
 
 function playDay(day, { autostart = false, together = false, group = [], resume = null } = {}) {
   const game = gameFor(day);
+  if (!resume && store.blockedBy(day)) { roadFirst(day); return; }
   enteringScreen();
   view = 'game';
   stopMusic();
@@ -1698,7 +1722,7 @@ const lobbyToasted = new Map(); // "id:day" -> when I last showed it (presence c
 /** A relative waits in the lobby of a door I can play: their face, the game, a wave; tap to join. */
 function lobbyToast(o, once = false) {
   const m = net.member(o.id);
-  if (!m || !store.isUnlocked(o.day) || !gameFor(o.day)) return;
+  if (!m || !store.isUnlocked(o.day) || !gameFor(o.day) || store.blockedBy(o.day)) return;
   const key = o.id + ':' + o.day;
   if (once && Date.now() - (lobbyToasted.get(key) || 0) < 3 * 60e3) return;
   lobbyToasted.set(key, Date.now());

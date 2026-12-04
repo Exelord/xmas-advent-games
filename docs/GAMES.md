@@ -15,13 +15,6 @@ each other on live. So every game must be:
 - **No reading.** Pictures, motion and sound only. Numbers are fine.
 - **Forgiving.** Nothing ever takes points away. Missing is just a soft sound.
   Targets stay at least ~3 seconds at the start and speed up over the round.
-- **The goal needs real play.** A round nobody touches must never fill the
-  goal: things that happen by themselves (a catcher that catches, a sleigh
-  that glides over a chimney, birds that come, a relative's helping turn)
-  count as goal steps only while the player is playing (a tap in the last
-  ~8 s, or a hold/drag), and a relative's help never finishes a step on its
-  own (e.g. the last topping is always the player's). Check with the idle
-  and one-tap bots.
 - **A clear goal a toddler can reach in 45 seconds** by tapping eagerly, while
   an adult can keep going for a high score. The goal is the main thing: reaching
   it on the game's own day opens that day's present 🎁. Points are the extra.
@@ -130,6 +123,14 @@ Every game should do at least these four:
    gets there with the family's help.
 3. **`onTap`**: show a relative's move in the scene.
 4. **`onCheer`**: a bonus item with the cheerer's face.
+
+**A round never plays itself.** No goal step may happen without the player's
+own tap: relatives' turns and cheers only *offer* help the player taps, and
+passive helpers (magnets, birds that come by themselves) need the player to be
+playing. Check with `MODES=idle node tests/play-bot.cjs N`: it must reach
+(almost) no goal steps. `node tests/qa-sweep.cjs` runs toddler, skilled, idle
+and one-tap rounds for many doors at once and also flags sprites drawn off
+their spot, console errors and (with `EXTRA='&watch'`) presents shown to a watcher.
 
 In `/dev.html` one stand-in relative plays along (taps every second or so,
 climbs their goal), turns run every ~9 s, and cheers arrive every 7 s.
