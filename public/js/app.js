@@ -1643,6 +1643,11 @@ function showProfile() {
 
 // ---------------------------------------------------------------- live events
 
+// a present won elsewhere (a gold one from a round together, or on my other
+// device) owes its photo too: ask once it is known here
+net.on('gold', () => { if (view === 'calendar') setTimeout(askOwedPhoto, 1600); });
+onPhotos(() => { if (view === 'calendar') setTimeout(askOwedPhoto, 1600); });
+
 net.on('family', () => {
   if (view === 'boot') return;   // boot() draws once everything is in
   if (topTotal) topTotal.textContent = String(store.presents());
