@@ -34,6 +34,7 @@ async function play() {
   // one of them plays along (mirrored taps, goal steps) to test onTap / onStep, and turns run as usual
   const family = createFamily(day, { live: false, simulate: !watchMode });
   const crowd = createCrowd(avatar, family.members);
+  family._useCrowd(crowd);   // co-players' rings and live scores in the crowd, as in the real game
   const fakeCheers = setInterval(() => {
     const ms = family.members;
     const m = ms[Math.floor(Math.random() * ms.length)];

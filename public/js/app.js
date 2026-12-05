@@ -1391,6 +1391,7 @@ function playDay(day, { autostart = false, together = false, group = [], resume 
     },
     onGoal: () => { crowd.cheer(true); status(); },
     onFinish: (points, done) => {
+      const mates = fam2.roundScores();
       stopCheckpoint();
       offPresence();
       fam2._destroy();
@@ -1398,7 +1399,7 @@ function playDay(day, { autostart = false, together = false, group = [], resume 
       const c = crowd;
       setTimeout(() => c.destroy(), 1500);
       status('result', points);
-      showResult(day, game, points, done, together, group);
+      showResult(day, game, points, done, together, group, mates);
     },
   });
   return handle;
@@ -1427,7 +1428,7 @@ function startWatch(m) {
   watchNow = handle;
 }
 
-function showResult(day, game, points, done, together = false, group = []) {
+function showResult(day, game, points, done, together = false, group = [], mates = []) {
   const res = store.recordRound(day, points, done);
   if (res.counted) net.submitScore(day, points, done);
   // (a round started together: if everyone in it wins, everyone gets a gold
@@ -1443,25 +1444,45 @@ function showResult(day, game, points, done, together = false, group = []) {
   else if (done) note.append(h('span', { class: 'tag fun' }, '🎈 ' + t('justForFun')));
   else note.append(h('span', { class: 'tag fun' }, t('soClose')));
 
-  // played together: only the ones in this round, with how their round goes
-  // (a present once they reach the goal, dots while they still play);
-  // alone: no faces at all
-  const famRow = h('div', { class: 'result-family' });
+  // played together: everyone in this round, me included, ranked by score.
+  // Their score stays live while they still play (dots), then settles; a
+  // present by the face once they reached the goal. Alone: no faces at all.
+  const famRow = h('div', { class: 'result-board' });
   const goalN = game.goal?.n || 10;
+  const me = store.player().id;
+  const known = new Map(mates.map(r => [r.id, r]));
+  const ids = [...new Set([...group, ...mates.map(r => r.id)])].filter(id => id !== me && net.member(id));
+  const board = together || ids.length > 0;
   const paintRow = () => {
-    if (together) {
-      famRow.replaceChildren(...group.map(id => net.member(id)).filter(Boolean).map(m => {
-        const st = net.statusOf(m.id);
-        const won = !!st && st.day === day && (st.goal || 0) >= goalN;
-        return h('div', { class: 'rf' + (hero.classList.contains('gold') ? ' gold' : '') }, avatar(m, 40), h('span', { class: 'emoji' }, won ? '🎁' : '…'));
+    if (!board) { famRow.replaceChildren(); return; }
+    const rows = ids.map(id => {
+      const st = net.statusOf(id);
+      const live = st && st.day === day && (st.state === 'playing' || st.state === 'result');
+      const was = known.get(id) || { score: 0, goal: 0 };
+      const r = live ? { score: st.score || 0, goal: Math.max(st.goal || 0, was.goal), playing: st.state === 'playing' } : { ...was, playing: false };
+      known.set(id, { score: r.score, goal: r.goal, done: !r.playing });
+      return { m: net.member(id), ...r };
+    });
+    rows.push({ m: store.player(), score: points, goal: done ? goalN : 0, playing: false, me: true });
+    rows.sort((a, b) => b.score - a.score || (a.me ? -1 : b.me ? 1 : 0));
+    const gold = hero.classList.contains('gold');
+    let rank = 0, prev = null;
+    famRow.replaceChildren(
+      h('div', { class: 'rb-title' }, t('ourRound')),
+      ...rows.map((r, i) => {
+        if (r.score !== prev) { rank = i + 1; prev = r.score; }
+        return h('div', { class: 'rb-row' + (r.me ? ' me' : '') + (rank === 1 && r.score > 0 ? ' first' : '') + (gold ? ' gold' : '') },
+          h('span', { class: 'rb-rank' }, String(rank)),
+          h('span', { class: 'rb-face' }, avatar(r.m, 36)),
+          h('span', { class: 'rb-name' }, displayName(r.m) || ''),
+          r.playing
+            ? h('span', { class: 'rb-live', title: t('stillPlaying') }, h('i'), h('i'), h('i'))
+            : (r.goal >= goalN ? h('span', { class: 'rb-gift emoji' }, '🎁') : null),
+          h('span', { class: 'rb-score' + (r.playing ? ' live' : '') }, h('span', { class: 'emoji' }, '⭐'), String(r.score)));
       }));
-      return;
-    }
-    // played alone: nobody else on the card (M: only the ones I played with)
-    famRow.replaceChildren();
   };
   paintRow();
-  const offRow = together ? net.on('presence', paintRow) : () => {};
+  const offRow = board ? net.on('presence', paintRow) : () => {};
 
   // the gold present arrives once the last one in our round has won too
   const goldNow = () => {
@@ -1474,7 +1495,6 @@ function showResult(day, game, points, done, together = false, group = []) {
     paintRow();
   };
   // only the gold of THIS round: the room names everyone in it, me and the ones I started with
-  const me = store.player().id;
   const offGold = net.on('gold', msg => {
     if (!together || !done || msg.type !== 'gold' || msg.day !== day || !overlay.isConnected) return;
     if ([me, ...group].every(id => msg.ids.includes(id))) goldNow();

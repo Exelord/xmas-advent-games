@@ -107,12 +107,26 @@ export function createCrowd(avatarFn, members, size = 46) {
     const p = people.find(q => q.dataset.id === id);
     if (!p) return;
     let ring = p.querySelector('.crowd-ring'), tag = p.querySelector('.crowd-tag');
-    if (!info) { ring?.remove(); tag?.remove(); p.classList.remove('along'); return; }
+    let pts = p.querySelector('.crowd-score');
+    if (!info) { ring?.remove(); tag?.remove(); pts?.remove(); p.classList.remove('along', 'done'); return; }
     if (!p.classList.contains('along')) { p.classList.add('along'); el.prepend(p); }
     if (!ring) { ring = h('div', { class: 'crowd-ring' }); p.prepend(ring); }
     if (!tag) { tag = h('span', { class: 'crowd-tag emoji' }); p.append(tag); }
     ring.style.background = info.ring == null ? 'rgba(255,255,255,.18)' : `conic-gradient(#ffd84d ${info.ring * 360}deg, rgba(255,255,255,.18) 0)`;
     if (tag.textContent !== info.tag) tag.textContent = info.tag || '';
+    // their live score under the face (a co-player in this round); it bumps when it grows
+    if (info.score == null) pts?.remove();
+    else {
+      if (!pts) { pts = h('span', { class: 'crowd-score' }, h('span', { class: 'emoji' }, '⭐'), h('b')); p.append(pts); }
+      const b = pts.querySelector('b');
+      const v = String(info.score);
+      if (b.textContent !== v) {
+        const grew = Number(v) > Number(b.textContent || 0);
+        b.textContent = v;
+        if (grew) { pts.classList.remove('bump'); void pts.offsetWidth; pts.classList.add('bump'); }
+      }
+    }
+    p.classList.toggle('done', !!info.done);
   }
 
   return { el, cheer, react, setAwake, mark, destroy: () => clearInterval(idle) };

@@ -505,8 +505,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .result-note { margin-top: 10px; font-size: 18px; font-weight: 800; display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
 .result-note .tag { padding: 6px 14px; border-radius: 20px; background: rgba(47, 154, 98, .2); color: #9fe3bb; border: 1px solid rgba(110, 200, 150, .45); }
 .result-note .tag.fun { background: rgba(79, 134, 214, .2); color: #b9d2ff; border-color: rgba(140, 175, 235, .45); }
-.result-family { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
-.result-family .rf { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 22px; }
 
 /* ---------- game screen ---------- */
 .game-top { display: flex; align-items: center; gap: 10px; padding: calc(8px + var(--safe-top)) 12px 8px; flex: 0 0 auto; z-index: 5; }
@@ -1254,7 +1252,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .gold-tag { background: linear-gradient(180deg, #ffe39a, var(--gold)) !important; color: #3b2a4d !important; }
 .gift-slot.gold { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(255, 216, 77, .45); }
 .gift-slot .gold-gift { width: 30px; height: 30px; }
-.rf.gold .avatar { box-shadow: 0 0 0 3px var(--gold); border-radius: 50%; }
 .door.gold-won .won img { filter: drop-shadow(0 0 10px rgba(255, 216, 77, .7)); }
 .watch-bar { flex-wrap: wrap; row-gap: 6px; }
 .result-present.gold .toy { display: none; }
@@ -1652,3 +1649,33 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .tune-dots > i.on { border-color: #fff; }
 /* "earlier doors first": a sentence, so it may wrap on a phone */
 .toast-text.road { white-space: normal; width: min(280px, calc(100vw - 120px)); font-size: 16px; line-height: 1.25; }
+/* playing together: each co-player's live score under their face (crowd and watch row) */
+.crowd-score { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); z-index: 2; display: inline-flex; align-items: center; gap: 2px; padding: 1px 7px 1px 4px; border-radius: 10px; background: rgba(16, 28, 58, .88); border: 1px solid rgba(255, 216, 77, .55); color: var(--gold); font: 900 13px/1.25 Nunito, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.crowd-score .emoji { font-size: 11px; }
+.crowd-score.bump { animation: scorebump .35s ease-out; }
+@keyframes scorebump { 50% { transform: translateX(-50%) scale(1.22); } }
+.crowd-member.done .avatar { filter: saturate(.85); }
+.crowd-member.done .crowd-score { border-color: rgba(255, 255, 255, .35); color: #fff; }
+.watch-other .crowd-score { bottom: -7px; font-size: 11px; }
+/* results of a round played together: everyone ranked by score, mine highlighted */
+.result-board { margin: 14px auto 0; width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 6px; }
+.result-board:empty { display: none; }
+.rb-title { font: 800 13px/1 Nunito, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .7; text-align: center; margin-bottom: 2px; }
+.rb-row { display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 8px; border-radius: 26px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+.rb-row.me { background: rgba(255, 216, 77, .12); border-color: rgba(255, 216, 77, .45); }
+.rb-rank { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 50%; font: 900 13px/1 Nunito, system-ui, sans-serif; background: rgba(255, 255, 255, .12); }
+.rb-row.first .rb-rank { background: linear-gradient(180deg, #ffe39a, var(--gold)); color: #3b2a4d; }
+.rb-face { flex: none; display: grid; }
+.rb-face .avatar { border-radius: 50%; }
+.rb-row.gold .rb-face .avatar { box-shadow: 0 0 0 3px var(--gold); }
+.rb-name { flex: 1; min-width: 0; text-align: left; font-weight: 800; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-gift { font-size: 20px; }
+.rb-score { display: inline-flex; align-items: center; gap: 4px; font: 900 18px/1 Nunito, system-ui, sans-serif; color: var(--gold); }
+.rb-score .emoji { font-size: 15px; }
+.rb-score.live { opacity: .8; }
+.rb-live { display: inline-flex; gap: 3px; }
+.rb-live i { width: 5px; height: 5px; border-radius: 50%; background: #9fe3bb; animation: rbdot 1.2s ease-in-out infinite; }
+.rb-live i:nth-child(2) { animation-delay: .2s; }
+.rb-live i:nth-child(3) { animation-delay: .4s; }
+@keyframes rbdot { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rb-live i, .crowd-score.bump { animation: none; } }
