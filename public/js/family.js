@@ -36,6 +36,10 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
   let goalN = 10;
   const sim = simulate ? { id: npcs[0].id, goal: 0, score: 0 } : null;
   const lastGoal = new Map();
+  // everyone who played this door alongside me this round: their last score,
+  // goal steps and whether they finished (kept after they finish, so their
+  // final score stays on my screen and lands on my results card)
+  const mates = new Map();
 
   function describe(m) {
     if (m.npc) {
@@ -129,6 +133,8 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     onTurn(fn) { turnFns.add(fn); },
     /** fn(member): a relative playing this door made a goal step */
     onStep(fn) { stepFns.add(fn); },
+    /** everyone who played this door alongside me this round: [{ id, score, goal, done }] */
+    roundScores() { track(); return [...mates].map(([id, r]) => ({ id, ...r })); },
     /** the family jar for this door: { n, target }, or null without a live family */
     get jar() {
       const n = net.jarOf(day);
@@ -230,14 +236,36 @@ export function createFamily(day, { live = true, simulate = false } = {}) {
     else defaultTurn(m);
   }
 
+  /** Note the live score of everyone playing this door with me; someone who
+   *  stops keeps their last score, marked done (their result score if sent). */
+  function track() {
+    for (const m of family.members) {
+      if (m.playingNow) { mates.set(m.id, { score: m.score || 0, goal: m.goal || 0, done: false }); continue; }
+      const r = mates.get(m.id);
+      if (!r || r.done) continue;
+      const st = m.npc ? null : net.statusOf(m.id);
+      const fin = st && st.state === 'result' && st.day === day;
+      mates.set(m.id, { score: fin ? st.score || 0 : r.score, goal: fin ? Math.max(r.goal, st.goal || 0) : r.goal, done: true });
+    }
+  }
+
   function paintLane() {
+    track();
     if (!ui) return;
     if (crowd) {
-      // each face once: co-players and watchers get their ring in the crowd, which puts them in front
+      // each face once: co-players and watchers get their ring in the crowd, which puts them in front;
+      // co-players also carry their live score (and keep their final one once they finish)
       for (const m of family.members) {
-        const on = m.playingNow || m.watchingMe;
-        const k = Math.min(1, (m.goal || 0) / goalN);
-        crowd.mark(m.id, on ? { ring: m.playingNow ? k : null, tag: m.watchingMe ? '👀' : (m.playingNow && k >= 1 && !watching ? '🎁' : '') } : null);
+        const r = mates.get(m.id);
+        const on = m.playingNow || m.watchingMe || !!r;
+        const goal = r ? r.goal : m.goal || 0;
+        const k = Math.min(1, goal / goalN);
+        crowd.mark(m.id, on ? {
+          ring: r ? k : null,
+          tag: m.watchingMe && !r ? '👀' : (r && k >= 1 && !watching ? '🎁' : ''),
+          score: r ? r.score : null,
+          done: !!(r && r.done),
+        } : null);
       }
       return;
     }

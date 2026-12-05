@@ -43,7 +43,9 @@ export function watchPlayer(member, host, { onClose, flyEmoji, onSwitch } = {}) 
         const goalN = round?.goalN || 10;
         const k = Math.min(1, (o.goal || 0) / goalN);
         const ring = h('div', { class: 'crowd-ring', style: { background: `conic-gradient(#ffd84d ${k * 360}deg, rgba(255,255,255,.18) 0)` } });
-        return h('button', { class: 'watch-other', 'aria-label': t('watchLive'), onclick: () => { sfx.tap(); close(); onSwitch?.(m); } }, ring, avatar(m, 40));
+        // and their live score under the face, so a watcher sees the whole round's race
+        const pts = h('span', { class: 'crowd-score' }, h('span', { class: 'emoji' }, '⭐'), h('b', {}, String(o.score || 0)));
+        return h('button', { class: 'watch-other', 'aria-label': t('watchLive'), onclick: () => { sfx.tap(); close(); onSwitch?.(m); } }, ring, avatar(m, 40), pts);
       }).filter(Boolean));
     };
     paint();
