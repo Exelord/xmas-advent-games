@@ -3,7 +3,7 @@
 // After winning a door's present each player takes a photo on that day's
 // theme (retakes welcome). The others' photos on a door hang turned around
 // (their backs) for whoever has no photo there, even after the day; each
-// day's winning photo, and from the last door everything, is for everyone. The photo is made small on the phone (540 x 720
+// day's winning photo, and from the last door everything, is for everyone. The photo is made small on the phone (518 x 698
 // JPEG plus a thumbnail) and only then sent; the server strips anything but
 // the picture and keeps it in the family's own room.
 //
@@ -37,8 +37,13 @@ import * as store from './store.js';
 import { artURL } from './art.js';
 
 const DAYS = 24;
-// photos are small: the long side at most this many pixels, 3:4 portrait
-const PHOTO_W = 540, PHOTO_H = 720, THUMB_W = 150, THUMB_H = 200;
+// Photos are stored no bigger than they are ever shown, cut to the print's own
+// picture window (46 x 62, so no stored pixel is cropped away on screen):
+// - the photo: the biggest view is the slideshow print, a 259 x 349 px window
+//   (330 px stage, print at 92 %), kept sharp on a 2x phone screen: 518 x 698;
+// - the thumbnail: the prints on the bulb lines, a 53 x 71 px window, sharp
+//   even on a 3x screen: 159 x 213.
+const PHOTO_W = 518, PHOTO_H = 698, THUMB_W = 159, THUMB_H = 213;
 const PHOTO_MAX = 150 * 1024, THUMB_MAX = 22 * 1024;
 const SLIDE_MS = 3600;
 
@@ -357,7 +362,9 @@ export function askVote(day, onDone) {
       instax(img, p, { cap: m ? displayName(m) : '' }),
       h('span', { class: 'vote-tick emoji', 'aria-hidden': 'true' }, '✅'));
     grid.append(b);
-    fillImg(img, p, true);
+    // two across, the prints are bigger than a thumbnail: the photo itself
+    // (fetched once, the slideshow shows the same one later)
+    fillImg(img, p, ps.length > 4);
   }
   // the trail redraws once the card is gone (it never redraws under a card)
   const close = () => { overlay.remove(); changed(); };
@@ -390,10 +397,10 @@ export function askVote(day, onDone) {
 
 // ---------------------------------------------------------------- the camera
 
-/** Make a small JPEG (as base64) from a picture: cropped to 3:4, at most w x h. */
+/** Make a small JPEG (as base64) from a picture: cropped to w:h, at most w x h. */
 function shrink(src, w, h0, max, mirror) {
   const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
-  // cover-crop to 3:4
+  // cover-crop to the print's shape
   const want = w / h0;
   let cw = sw, ch = sh;
   if (sw / sh > want) cw = sh * want; else ch = sw / want;
@@ -423,7 +430,7 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   video.muted = true;
   // the live picture is painted on a canvas from the video: iPhones sometimes
   // show a playing camera <video> inside a card as a black box
-  const live = h('canvas', { class: 'cam-live', width: 360, height: 480 });
+  const live = h('canvas', { class: 'cam-live', width: 368, height: 496 });
   const still = h('img', { class: 'cam-still', alt: '', draggable: 'false' });
   const flash = h('div', { class: 'cam-flash' });
   const note = h('p', { class: 'cam-note' });
@@ -459,10 +466,10 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
     if (!stream || !overlay.isConnected) return;
     const vw = video.videoWidth, vh = video.videoHeight;
     if (vw && vh && video.readyState >= 2) {
-      // cover-crop to 3:4, mirrored like a mirror
-      const r = Math.max(360 / vw, 480 / vh), sw = 360 / r, sh = 480 / r;
-      lg.setTransform(-1, 0, 0, 1, 360, 0);
-      lg.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 360, 480);
+      // cover-crop to the print's shape (46:62, as saved), mirrored like a mirror
+      const r = Math.max(368 / vw, 496 / vh), sw = 368 / r, sh = 496 / r;
+      lg.setTransform(-1, 0, 0, 1, 368, 0);
+      lg.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, 368, 496);
       view.classList.add('painting');
     }
     if (!view.classList.contains('taken')) raf = requestAnimationFrame(paint);

@@ -631,7 +631,7 @@ async function handleApi(req, env, url) {
 
 // ---------------------------------------------------------------- photos
 // Each player can hang one photo on each open door, made on their phone:
-// small (at most 720 px, compressed) plus a little thumbnail. Only the
+// small (no bigger than it is shown: 518 x 698, compressed) plus a little thumbnail. Only the
 // family sees them. The server checks it really is a small JPEG and cuts out
 // anything but the picture (EXIF: where and when it was taken, the camera).
 
