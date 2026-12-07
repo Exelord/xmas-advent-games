@@ -4,20 +4,24 @@
 // two goal steps and a combo; any other present still opens with a small treat
 // and one goal step, so a toddler tapping anything gets there. Before the goal
 // a tap anywhere opens the nearest present.
+// All presents are wrapped exactly alike (M, Dec 7: different colours made it
+// trivial), so the only way to win is to follow the moves with your eyes.
+// The shuffle mixes for real: swaps of any two presents (not just
+// neighbours), the toy's present is in most moves, and later levels add
+// carousel rotations (everyone moves one place), two pairs at once, uneven
+// speed and swaps where either present may pass in front.
 // Rising challenge (after the present is open): 4 then 5 presents, more and
-// faster swaps, lookalike wrapping paper (★4) and two pairs swapping at once
-// (★5). A wrong guess ends the combo.
-// Relatives: their faces ride on the presents (until the wraps look alike); on
-// their turn a relative peeks over the table and points at the right present;
-// a cheer hides a golden star with their face as the next prize.
-import { h, pick, shuffle } from '../fx.js';
+// faster moves. A wrong guess ends the combo.
+// Relatives: on their turn a relative peeks over the table and points at the
+// right present; a cheer hides a golden star with their face as the next prize.
+import { h, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artHTML } from '../art.js';
 import { challenge } from '../challenge.js';
 
 const TOYS = ['🧸', '🚂', '🦆', '🪀', '🪁', '🤖', '🪆', '🐴'];
 const TREATS = ['🍬', '🍪', '🎀', '🍭'];
-const WRAPS = ['gift', 'giftGreen', 'giftBlue', 'giftPurple', 'prize4'];
+const WRAP = 'gift'; // one wrapping paper for every present
 
 export default {
   title: 'Present Peek',
@@ -40,14 +44,16 @@ export default {
     api.stage.append(table);
 
     function tune() {
-      if (!api.goalDone) return { n: 3, swaps: 2, dur: 0.42, same: false, faces: true, pairs: 1 };
+      // before the goal: 3 presents, a few calm swaps (any tap still helps a toddler)
+      if (!api.goalDone) return { n: 3, moves: 3, dur: 0.45, kinds: ['swap'], focus: 0.7, jitter: 0, cross: false };
       return {
-        n: ch.pick([3, 4, 5, 5, 5]),
-        swaps: ch.pick([3, 4, 5, 6, 6]),
-        dur: ch.pick([0.45, 0.4, 0.35, 0.31, 0.29]),
-        same: ch.level >= 4,
-        faces: ch.level <= 2,
-        pairs: ch.level >= 5 ? 2 : 1,
+        n: ch.pick([3, 4, 4, 5, 5]),
+        moves: ch.pick([5, 6, 7, 8, 10]),
+        dur: ch.pick([0.44, 0.38, 0.33, 0.29, 0.25]),
+        kinds: ch.pick([['swap'], ['swap', 'swap', 'turn'], ['swap', 'turn', 'pairs'], ['swap', 'turn', 'pairs'], ['swap', 'turn', 'pairs', 'pairs']]),
+        focus: ch.pick([0.7, 0.65, 0.6, 0.6, 0.55]),
+        jitter: ch.pick([0, 0, 0.25, 0.35, 0.45]),
+        cross: ch.level >= 3,
       };
     }
 
@@ -68,11 +74,10 @@ export default {
     function build() {
       presents.forEach(p => p.remove());
       const n = T.n, size = pSize(n);
-      const wraps = T.same ? Array(n).fill('gift') : n <= 4 ? shuffle(WRAPS.slice(0, 4)).slice(0, n) : shuffle([...WRAPS.slice(0, 4), pick(WRAPS.slice(0, 4))]);
-      presents = wraps.map((w, i) => {
-        const p = api.sprite({ html: artHTML(w, size * 1.15), size, x: slotX(i, n), y: tableY() - size * 0.42, z: 3, tap: choose });
-        p.data = { slot: i, n, anim: null, wrap: w };
-        if (T.faces) api.family?.wear(p, undefined, { size: size * 0.38, dy: size * 0.14 });
+      const art = artHTML(WRAP, size * 1.15);
+      presents = [...Array(n).keys()].map(i => {
+        const p = api.sprite({ html: art, size, x: slotX(i, n), y: tableY() - size * 0.42, z: 3, tap: choose });
+        p.data = { slot: i, n, anim: null };
         return p;
       });
     }
@@ -81,7 +86,7 @@ export default {
     let toy = null;
     function round() {
       const t = tune();
-      if (t.n !== T.n || t.same !== T.same || t.faces !== T.faces || !presents.length) { T = t; build(); } else T = t;
+      if (t.n !== T.n || !presents.length) { T = t; build(); } else T = t;
       state = 'show';
       prizeBy = cheerBy; cheerBy = null;
       toyEmoji = prizeBy ? '🌟' : pick(TOYS);
@@ -110,32 +115,60 @@ export default {
     }
 
     // 2. the presents shuffle
+    // One move = a list of [from slot, to slot, arc]. arc > 0 hops over the
+    // others (in front), arc < 0 slides underneath (behind).
+    function planMove(last) {
+      const n = T.n, slotOf = target.data.slot;
+      let kind = pick(T.kinds);
+      if (kind === 'pairs' && n < 4) kind = 'swap';
+      if (kind === 'turn') {
+        // carousel: everyone moves one place, the end one loops round the back
+        const d = Math.random() < 0.5 ? 1 : -1;
+        return [...Array(n).keys()].map(a => {
+          const b = (a + d + n) % n;
+          return [a, b, Math.abs(a - b) > 1 ? 70 : (d > 0 ? 18 : -10)];
+        });
+      }
+      const swap = (a, b) => {
+        const up = T.cross && Math.random() < 0.5 ? -1 : 1, far = Math.abs(a - b) > 1 ? 1.35 : 1;
+        return [[a, b, 46 * far * up], [b, a, -14 * far * up]];
+      };
+      // the toy's present takes part in most swaps, so you really must follow it
+      let a, b, tries = 0;
+      do {
+        a = Math.random() < T.focus ? slotOf : pick([...Array(n).keys()]);
+        b = pick([...Array(n).keys()].filter(x => x !== a));
+        tries++;
+      } while (tries < 6 && last && ((a === last[0] && b === last[1]) || (a === last[1] && b === last[0])));
+      const out = swap(a, b);
+      if (kind === 'pairs') {
+        const rest = [...Array(n).keys()].filter(x => x !== a && x !== b);
+        const c = pick(rest), d = pick(rest.filter(x => x !== c));
+        out.push(...swap(c, d));
+      }
+      out.pair = [a, b];
+      return out;
+    }
+
     function startShuffle() {
       state = 'shuffle';
-      const steps = [];
-      for (let s = 0; s < T.swaps; s++) {
-        const slots = shuffle([...Array(T.n).keys()]);
-        const pairs = [];
-        for (let k = 0; k < T.pairs && slots.length >= 2; k++) pairs.push([slots.pop(), slots.pop()]);
-        steps.push(pairs);
-      }
-      let i = 0;
+      let i = 0, last = null;
       const next = () => {
-        if (i >= steps.length) { startPick(); return; }
-        const pairs = steps[i++];
-        for (const [a, b] of pairs) {
-          const pa = presents.find(p => p.data.slot === a), pb = presents.find(p => p.data.slot === b);
-          move(pa, b, 1); move(pb, a, -1);
-        }
+        if (i++ >= T.moves) { startPick(); return; }
+        const moves = planMove(last);
+        last = moves.pair || null;
+        const dur = T.dur * (1 + (Math.random() * 2 - 1) * T.jitter);
+        const ps = moves.map(([from]) => presents.find(p => p.data.slot === from));
+        moves.forEach(([, to, arc], k) => move(ps[k], to, arc, dur));
         api.sfx.whoosh();
-        api.after(T.dur * 1000 + 40, next);
+        api.after(dur * 1000 + 40, next);
       };
       next();
     }
-    function move(p, to, dir) {
-      p.data.anim = { from: p.data.slot, to, t: 0, dir };
+    function move(p, to, arc, dur) {
+      p.data.anim = { from: p.data.slot, to, t: 0, arc, dur };
       p.data.slot = to;
-      p.el.style.zIndex = dir > 0 ? 4 : 3;
+      p.el.style.zIndex = arc > 0 ? 4 : 3;
     }
 
     // 3. pick a present
@@ -157,7 +190,7 @@ export default {
         api.sfx.bonus();
         ch.hit(prizeBy ? 4 : 2, p.x, p.y - 70);
         api.goalStep(2);
-        if (prizeBy || p.data.member) api.sfx.giggle();
+        if (prizeBy) api.sfx.giggle();
       } else {
         api.sfx.chime();
         api.addPoints(1, p.x, p.y - 60);
@@ -233,10 +266,10 @@ export default {
         const n = p.data.n, base = ty - p.size * 0.42;
         const a = p.data.anim;
         if (a) {
-          a.t += dt / T.dur;
+          a.t += dt / a.dur;
           const k = Math.min(1, a.t), e = k * k * (3 - 2 * k);
           p.x = slotX(a.from, n) + (slotX(a.to, n) - slotX(a.from, n)) * e;
-          p.y = base - Math.sin(Math.PI * e) * (a.dir > 0 ? 46 : -14);
+          p.y = base - Math.sin(Math.PI * e) * a.arc;
           if (k >= 1) p.data.anim = null;
         } else { p.x = slotX(p.data.slot, n); p.y = base; }
         p.scale += (1 - p.scale) * Math.min(1, dt * 8);
