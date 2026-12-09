@@ -1378,7 +1378,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .cam-shutter { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; z-index: 2; }
 .cam-shutter:empty { display: none; }
 .cam-shutter .cam-snap { width: 68px; height: 68px; border-width: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
-.cam-gallery { font-size: 14px; opacity: .85; }
 .cam-card .cam-theme { padding: 0 44px; }
 .cam-still { display: none; }
 .cam-view.taken .cam-still { display: block; }
@@ -1390,6 +1389,21 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .cam-flash.go { animation: cam-flash .5s ease-out; }
 @keyframes cam-flash { from { opacity: .95; } }
+/* the countdown before the shutter: a gold number in a ring that runs out */
+.cam-count { position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; cursor: pointer;
+  background: radial-gradient(circle at 50% 50%, rgba(10, 18, 48, .38), rgba(10, 18, 48, 0) 62%); }
+.cam-view.counting .cam-count { display: flex; }
+.cam-ring { position: absolute; width: 58%; aspect-ratio: 1; transform: rotate(-90deg); filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .45)); }
+.cam-ring circle { fill: none; stroke-width: 5; }
+.cam-ring-bg { stroke: rgba(251, 246, 234, .28); }
+.cam-ring-fg { stroke: #ffd56a; stroke-linecap: round; stroke-dasharray: 100 100; }
+.cam-ring.tick .cam-ring-fg { animation: cam-ring 1s linear forwards; }
+@keyframes cam-ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+.cam-num { position: relative; font-family: var(--serif); font-size: 96px; font-weight: 700; line-height: 1; color: #ffe9a8;
+  text-shadow: 0 0 18px rgba(255, 213, 106, .65), 0 3px 10px rgba(0, 0, 0, .55); }
+.cam-num.tick { animation: cam-num 1s ease-out forwards; }
+@keyframes cam-num { 0% { transform: scale(1.5); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(.85); opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .cam-num.tick { animation: none; } }
 .cam-note { min-height: 1.45em; margin: 16px 0 0; }
 .cam-controls { align-items: center; margin-top: 6px; }
 .cam-controls:empty { display: none; }
@@ -1399,7 +1413,6 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
   box-shadow: 0 4px 0 rgba(5, 10, 30, .4), 0 8px 18px rgba(5, 10, 30, .45); display: flex; align-items: center; justify-content: center; }
 .cam-snap .emoji { font-size: 34px; }
 .cam-snap:active { transform: scale(.92); }
-.cam-file { display: none; }
 .cam-private { font-size: 14px !important; opacity: .8; margin: 10px 0 0; }
 
 /* the slideshow: one photo at a time, gently zooming, reactions below */
