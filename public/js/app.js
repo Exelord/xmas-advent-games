@@ -18,13 +18,14 @@ import { village, trailFriend, bigTree, icon, storyArt } from './decor.js';
 import { trailSurprise, placeSurprise } from './surprise.js';
 import { artFor, artURL } from './art.js';
 import { showMyTicket, showTheirTicket, maybeShowTicket } from './ticket.js';
-import { photosStrip, loadPhotos, onPhotos, othersPhotos, photosReady, winnersLine, dayLine, askPhoto, memoriesBlock, beforePlay, pendingVote, askVote, canAddPhoto, owedPhoto } from './photos.js';
+import { photosStrip, loadPhotos, onPhotos, othersPhotos, photosReady, winnersLine, dayLine, askPhoto, memoriesBlock, playMemories, playCollage, journeyDays, journeyPrint, beforePlay, pendingVote, askVote, canAddPhoto, owedPhoto } from './photos.js';
 
 /** replaceChildren that skips null/false (optional parts of a card) */
 const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
 import { watchPlayer } from './watch.js';
 import { openLobby } from './lobby.js';
-import { todayTree, familyCard, faceTree, giftGrid, NUDGE } from './today.js';
+import { playJourney } from './journey.js';
+import { todayTree, familyCard, NUDGE } from './today.js';
 import { isPreview, previewRequested, unlockPreview, setPreviewDate, previewDate, exitPreview } from './preview.js';
 
 // "new photos" news (see photoNews)
@@ -234,7 +235,7 @@ function snowTrail(today) {
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
     bringToLife(h('div', { class: 'big-tree' }, bigTree(eve)), 'gift'),
     // Christmas Eve: every photo of December as one memory, and a collage to keep
-    eve ? memoriesBlock() : null,
+    eve ? memoriesBlock({ onJourney: openJourney }) : null,
     eve && story.ending() ? storyCard(story.ending(), story.ending().scene, 'ending', 'ending') : null));
   return trail;
 }
@@ -1514,7 +1515,7 @@ function showResult(day, game, points, done, together = false, group = [], mates
         // won the present: now my photo for this door's line in the family album
         photoBtn,
         finale
-          ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); showFinale(); } }, '🎄')
+          ? h('button', { class: 'big-btn emoji pulse', 'aria-label': t('grandTotal'), onclick: () => { close(); renderCalendar(); openJourney(); } }, '🎄')
           // after a round the big green button goes back to the calendar (M); playing again is the small one
           : h('button', { class: 'big-btn play-btn', onclick: () => { close(); sfx.tap(); renderCalendar(); } }, h('span', { class: 'btn-word' }, t('home'))),
       ),
@@ -1627,31 +1628,18 @@ function checkMyFace() {
 
 // ---------------------------------------------------------------- family tree, ranking, totals
 
-/** Christmas Eve: the whole family on the tree, every face shining. */
-function finaleTree() {
+/** Our journey: the big show of the whole December (journey.js), with
+ *  everyone's presents and points, and every photo. */
+function openJourney() {
   const data = net.familyData();
-  const members = data?.members?.length ? data.members : [store.player()];
   const meId = store.player()?.id;
-  const list = members.map(m => ({ m, me: m.id === meId, ...(m.id === meId ? { presents: store.presents(), points: store.total() } : net.memberTotal(m.id)) }));
-  // the leader hangs at the top
-  list.sort((a, b) => b.presents - a.presents || b.points - a.points);
-  return faceTree(list, { allLit: true, gifts: list.reduce((a, x) => a + x.presents, 0) });
-}
-
-function showFinale() {
-  const me = store.player();
-  sfx.win();
-  const stop = celebrate('fireworks', 6000);
-  const close = () => { stop(); overlay.remove(); };
-  const overlay = h('div', { class: 'overlay' },
-    h('div', { class: 'card' },
-      finaleTree(),
-      giftGrid(),
-      h('div', { class: 'grand-total' }, h('span', { class: 'emoji' }, '🎁'), `${store.presents()}/${DAYS}`, h('small', {}, ' ⭐' + store.total())),
-      h('div', { class: 'finale-me' }, avatar(me, 90)),
-      h('div', { class: 'btn-row' }, h('button', { class: 'big-btn emoji', 'aria-label': t('close'), onclick: close }, '👍')),
-    ));
-  document.body.append(overlay);
+  const members = data?.members?.length ? [...data.members] : [];
+  if (store.player() && !members.some(m => m.id === meId)) members.push(store.player());
+  const list = members.map(m => m.id === meId
+    ? { m: { ...m, ...store.player() }, me: true, presents: store.presents(), points: store.total() }
+    : { m, me: false, ...net.memberTotal(m.id) });
+  playJourney({ members: list, days: journeyDays(), print: journeyPrint,
+    onMemories: journeyDays().length ? playMemories : null, onCollage: journeyDays().length ? playCollage : null });
 }
 
 /** My profile (tap my own face): my character and everything about my
