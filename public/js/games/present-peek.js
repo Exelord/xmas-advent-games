@@ -12,8 +12,13 @@
 // speed and swaps where either present may pass in front.
 // Rising challenge (after the present is open): 4 then 5 presents, more and
 // faster moves. A wrong guess ends the combo.
-// Relatives: on their turn a relative peeks over the table and points at the
-// right present; a cheer hides a golden star with their face as the next prize.
+// No clues (M, Dec 9): nothing ever shows which present holds the toy once
+// the shuffle starts. No pointing hand, no relative pointing at it, and in
+// every swap it is random which of the two presents hops over the other, so
+// the hopping one is not a giveaway.
+// Relatives: on their turn a relative leans on the table and holds it steady,
+// so the next shuffle runs slower (easier to follow, but no pointing); a cheer
+// hides a golden star with their face as the next prize.
 import { h, pick } from '../fx.js';
 import * as sc from '../scenes.js';
 import { artHTML } from '../art.js';
@@ -64,9 +69,8 @@ export default {
     let toyEmoji = '🧸';
     let cheerBy = null;    // a cheer hides a golden star with their face next round
     let prizeBy = null;
-    let pendingPeek = null;
-    let peeker = null;
-    let firstPick = true;
+    let steadyBy = null;   // a relative's turn: the next shuffle runs slower
+    let steadier = null;   // their face leaning on the table during that shuffle
 
     const slotX = (i, n) => api.W * (i + 0.5) / n;
     const pSize = n => Math.min(104, api.W / n * 0.86);
@@ -130,6 +134,8 @@ export default {
         });
       }
       const swap = (a, b) => {
+        // which of the two hops over is random, so the hop never marks the toy
+        if (Math.random() < 0.5) [a, b] = [b, a];
         const up = T.cross && Math.random() < 0.5 ? -1 : 1, far = Math.abs(a - b) > 1 ? 1.35 : 1;
         return [[a, b, 46 * far * up], [b, a, -14 * far * up]];
       };
@@ -153,11 +159,13 @@ export default {
     function startShuffle() {
       state = 'shuffle';
       let i = 0, last = null;
+      const slow = steadyBy ? 1.6 : 1;
+      if (steadyBy) { lean(steadyBy); steadyBy = null; }
       const next = () => {
         if (i++ >= T.moves) { startPick(); return; }
         const moves = planMove(last);
         last = moves.pair || null;
-        const dur = T.dur * (1 + (Math.random() * 2 - 1) * T.jitter);
+        const dur = T.dur * slow * (1 + (Math.random() * 2 - 1) * T.jitter);
         const ps = moves.map(([from]) => presents.find(p => p.data.slot === from));
         moves.forEach(([, to, arc], k) => move(ps[k], to, arc, dur));
         api.sfx.whoosh();
@@ -174,14 +182,12 @@ export default {
     // 3. pick a present
     function startPick() {
       state = 'pick';
-      if (firstPick) { firstPick = false; api.hint(target); }
-      if (pendingPeek) { peek(pendingPeek); pendingPeek = null; }
+      if (steadier) { const s = steadier; steadier = null; api.after(250, () => s.remove()); }
     }
 
     function choose(p) {
       if (state !== 'pick') { api.sfx.soft(); return; }
       state = 'reveal';
-      api.hideHint?.();
       const right = p === target;
       api.sfx.pop();
       api.sparkle(p.x, p.y - 20, right ? 18 : 8, right ? ['#ffd84d', '#ffffff', '#ff8fb1'] : ['#ffffff', '#ffb3c7']);
@@ -199,7 +205,6 @@ export default {
         // show where the toy was hiding
         api.after(380, () => { if (target.alive) pop(target, toyEmoji, 60, 0.55); });
       }
-      if (peeker) { const pk = peeker; peeker = null; api.after(300, () => pk.forEach(s => s.remove())); }
       api.after(right ? 800 : 1050, round);
     }
 
@@ -220,24 +225,22 @@ export default {
       });
     }
 
-    // a relative peeks over the table and points at the right present
-    function peek(m) {
-      if (!target) return;
-      const face = api.sprite({ size: 54, x: target.x, y: target.y - target.size * 0.95, z: 8 });
-      api.family.wear(face, m, { size: 54 });
-      const hand = api.sprite({ emoji: '👇', size: 34, x: target.x, y: target.y - target.size * 0.55, z: 8 });
-      peeker = [face, hand];
+    // a relative leans on the middle of the table and holds it steady: the
+    // shuffle runs slower while their face watches with you (it never points)
+    function lean(m) {
+      const face = api.sprite({ size: 58, x: api.W / 2, y: tableY() + 40, z: 8 });
+      api.family.wear(face, m, { size: 58 });
+      steadier = face;
       api.sfx.giggle();
       let t = 0;
       anims.push(dt => {
         if (!face.alive) return true;
         t += dt;
-        face.x = hand.x = target.x;
-        face.y = target.y - target.size * 0.95 - Math.abs(Math.sin(t * 5)) * 8;
-        hand.y = target.y - target.size * 0.55 + Math.sin(t * 9) * 4;
+        face.x = api.W / 2;
+        face.y = tableY() + 40 - Math.abs(Math.sin(t * 3)) * 6;
       });
     }
-    api.family?.onTurn(m => { if (state === 'pick') peek(m); else pendingPeek = m; });
+    api.family?.onTurn(m => { if (!steadyBy) { steadyBy = m; api.sfx.sleigh(); } });
     api.family?.onCheer(m => { cheerBy = m; api.sfx.sleigh(); });
     // a relative playing along: confetti where they opened theirs
     api.family?.onTap((m, x, y) => api.sparkle(x, y, 10, [m.color, '#ffd23f', '#ffffff']));
