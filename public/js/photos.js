@@ -144,9 +144,14 @@ export async function beforePlay(day, go) {
   go();
 }
 
+// no camera on this device (or no permission): owed photos stop being asked
+// for until the next visit, and games aren't held back by them
+let noCamera = false;
+
 /** The door whose photo I still owe (its present won, my photo not there),
  *  oldest first, or 0. A door passed late owes one too. */
 export function owedPhoto() {
+  if (noCamera) return 0;
   for (let d = 1; d <= DAYS; d++) if (store.isUnlocked(d) && canAddPhoto(d)) return d;
   return 0;
 }
@@ -422,7 +427,7 @@ function shrink(src, w, h0, max, mirror) {
 
 let openCam = null;
 
-/** The camera card: look, 3-2-1, snap, then "take another" or save.
+/** The camera card: look, 4-3-2-1, snap, then "take another" or save.
  *  opts.onDone() after saving (or closing), opts.hello: a line above the camera. */
 export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   if (!net.photosEnabled() || openCam) return;
@@ -434,19 +439,23 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   const live = h('canvas', { class: 'cam-live', width: 368, height: 496 });
   const still = h('img', { class: 'cam-still', alt: '', draggable: 'false' });
   const flash = h('div', { class: 'cam-flash' });
+  // the 4-second countdown before the shutter: a big gold number in a ring
+  // that empties each second (only on the screen, never in the photo)
+  const ring = svgRing();
+  const num = h('b', { class: 'cam-num' });
+  const count = h('div', { class: 'cam-count', 'aria-live': 'assertive', onclick: e => { e.stopPropagation(); sfx.soft(); cancelCount(); showLive(); } }, ring, num);
   const note = h('p', { class: 'cam-note' });
   // the shutter sits on the picture itself, like a phone's camera
   const shutter = h('div', { class: 'cam-shutter' });
-  const view = h('div', { class: 'cam-view' }, video, live, still, h('div', { class: 'cam-frame', 'aria-hidden': 'true' }), flash, shutter);
-  const file = h('input', { type: 'file', accept: 'image/*', capture: 'user', class: 'cam-file' });
-  const pickBtn = h('button', { class: 'big-btn blue cam-pick', onclick: () => file.click() }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('photoChoose')));
-  const snapBtn = h('button', { class: 'cam-snap', 'aria-label': t('photoSnap'), onclick: e => { e.stopPropagation(); snap(); } }, h('span', { class: 'emoji' }, '📷'));
+  const view = h('div', { class: 'cam-view' }, video, live, still, h('div', { class: 'cam-frame', 'aria-hidden': 'true' }), flash, count, shutter);
+  const snapBtn = h('button', { class: 'cam-snap', 'aria-label': t('photoSnap'), onclick: e => { e.stopPropagation(); countdown(); } }, h('span', { class: 'emoji' }, '📷'));
   const againBtn = h('button', { class: 'big-btn blue', onclick: () => retake() }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('photoAgain')));
   const saveBtn = h('button', { class: 'big-btn pulse', onclick: () => save() }, h('span', { class: 'emoji' }, '✅'), h('span', { class: 'btn-word' }, t('photoSave')));
   const controls = h('div', { class: 'btn-row cam-controls' });
   // no skipping: the photo is owed once the present is won, so the card has
-  // no close button; the gallery is always there in case the camera won't do
-  const galleryBtn = h('button', { class: 'text-btn cam-gallery', onclick: () => { sfx.tap(); file.click(); } }, t('photoChoose'));
+  // no close button. Only a live camera photo counts (M: no uploads), so a
+  // device without a camera may put it off: it is asked again next visit
+  const laterBtn = h('button', { class: 'big-btn blue', onclick: () => { sfx.tap(); close(); } }, h('span', { class: 'btn-word' }, t('notNow')));
 
   const theme = photoDay(day).theme;
   const card = h('div', { class: 'card cam-card' },
@@ -485,6 +494,7 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   const gone = setInterval(() => { if (!busy && !shot && myPhoto(day)) close(); }, 30000);
   function close(saved = false) {
     clearInterval(gone);
+    cancelCount();
     stop();
     overlay.remove();
     openCam = null;
@@ -496,10 +506,11 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
     shot = null;
     view.classList.remove('taken');
     shutter.replaceChildren(stream ? snapBtn : '');
-    controls.replaceChildren(stream ? galleryBtn : pickBtn);
+    controls.replaceChildren(stream ? '' : laterBtn);
     if (stream && !raf) raf = requestAnimationFrame(paint);
   }
   function showShot(s) {
+    cancelCount();
     shot = s;
     still.src = s.url;
     view.classList.add('taken');
@@ -518,12 +529,37 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
       view.classList.add('live');
     } catch {
       stream = null;
+      noCamera = true;
       view.classList.add('nocam');
       note.textContent = t('photoNoCamera');
     }
     showLive();
   }
-  // the shutter takes the photo right away (no countdown)
+  // the shutter counts 4, 3, 2, 1, then takes the photo (time to smile)
+  let countTimer = 0;
+  function cancelCount() {
+    clearTimeout(countTimer); countTimer = 0;
+    view.classList.remove('counting');
+  }
+  function countdown() {
+    if (!stream || busy || countTimer) return;
+    unlock();
+    // a tap is what some phones wait for before the camera picture plays
+    play();
+    shutter.replaceChildren();
+    view.classList.add('counting');
+    let n = COUNT_FROM;
+    const step = () => {
+      if (!overlay.isConnected) return;
+      if (!n) { countTimer = 0; view.classList.remove('counting'); snap(); return; }
+      num.textContent = n;
+      for (const el of [num, ring]) { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
+      sfx.count();
+      n--;
+      countTimer = setTimeout(step, 1000);
+    };
+    step();
+  }
   function snap() {
     if (!stream || busy) return;
     unlock();
@@ -538,24 +574,8 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
   }
   function retake() {
     sfx.tap();
-    if (stream) showLive();
-    else file.click();
+    showLive();
   }
-  file.addEventListener('change', () => {
-    const f = file.files?.[0];
-    file.value = '';
-    if (!f || !/^image\//.test(f.type)) return;
-    const img = new Image();
-    const u = URL.createObjectURL(f);
-    img.onload = () => {
-      const s = shrink(img, PHOTO_W, PHOTO_H, PHOTO_MAX, false);
-      const th = s && shrink(img, THUMB_W, THUMB_H, THUMB_MAX, false);
-      URL.revokeObjectURL(u);
-      if (s && th) showShot({ ...s, th: th.b64 });
-    };
-    img.onerror = () => URL.revokeObjectURL(u);
-    img.src = u;
-  });
   async function save() {
     if (!shot || busy) return;
     busy = true;
@@ -575,6 +595,25 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
     }
   }
   start();
+}
+
+const COUNT_FROM = 4;
+
+/** The countdown ring: a gold circle that runs out once a second. */
+function svgRing() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('class', 'cam-ring');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const cls of ['cam-ring-bg', 'cam-ring-fg']) {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', '50'); c.setAttribute('cy', '50'); c.setAttribute('r', '44');
+    c.setAttribute('pathLength', '100');
+    c.setAttribute('class', cls);
+    svg.append(c);
+  }
+  return svg;
 }
 
 // ---------------------------------------------------------------- the slideshow
