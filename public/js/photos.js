@@ -267,7 +267,7 @@ export function winnersLine() {
     if (p) pegs.push(p);
   }
   if (!pegs.length) return null;
-  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
+  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id, single: true }) });
 }
 
 /** A door's own string of lights, on its story page: the family's photos of
