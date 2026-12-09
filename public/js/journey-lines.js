@@ -262,3 +262,103 @@ export const LINES = {
     finale: [['pip', 'talk', 'Todas las luces están en casa. ¿Lista, Lucerita?'], ['spark', 'spin', '¡Allá voy! ¡Feliz Navidad a todos!'], ['pip', 'hug', '¡Lo logramos! ¡El mejor diciembre!'], ['moss', 'eat', 'Espera. ¡Una galleta de verdad! Feliz Navidad, a mí.']],
   },
 };
+
+// The storybook (v3): each chapter steps into a classic Christmas tale (all
+// public domain), with our three friends as the guests. Plus the captions
+// written on the photos, what each friend says when you poke them, laughs.
+//   ch      chapter titles       chLines  two beats opening each chapter
+//   chapter "Chapter {n}"        merry    the big title at the very end
+//   caps    funny captions on photos (never about what's in the photo)
+//   poke    { pip, moss, spark } lines when tapped      laugh  the giggle
+export const MORE = {
+  en: {
+    chapter: 'Chapter {n}', merry: 'Merry Christmas!', laugh: 'Ha ha!',
+    ch: { eve: 'The Night Before Christmas', ice: 'The Snow Queen', nut: 'The Nutcracker', carol: 'A Christmas Carol', north: 'The North Pole', midnight: 'Silent Night' },
+    chLines: {
+      eve: [['pip', 'peek', 'Shh! Not a creature is stirring...'], ['moss', 'talk', 'Except my tummy. It is stirring.']],
+      ice: [['moss', 'shiver', 'Brr! Who lives in an ice palace?'], ['spark', 'spin', "The Snow Queen! Let's melt her heart!"]],
+      nut: [['pip', 'drumroll', 'Curtains up! The toys are dancing!'], ['moss', 'talk', 'I will dance. Badly. With feeling.']],
+      carol: [['spark', 'talk', 'A friendly ghost will show us our past!'], ['moss', 'gasp', 'A ghost?! Does it like cookies?']],
+      north: [['pip', 'jump', "The North Pole! Santa's workshop!"], ['spark', 'spin', 'Time to count every present!']],
+      midnight: [['pip', 'peek', "Shh! It's midnight at the big tree."], ['spark', 'gasp', "It's almost my big moment!"]],
+    },
+    caps: ['Certified elf', 'Too cute. Illegal.', "Santa's favourite", 'Mood: cookies', 'Main character', 'Smile level: 1000', 'Snow? Ha!', 'Top-secret elf', 'Best face of December', 'Naughty list? Never!', 'Ho ho WOW', 'Reindeer approved', 'Sparkle mode: on', 'Legend in pyjamas'],
+    poke: {
+      pip: ['Hee hee! That tickles!', 'Boop! Right back at you!', 'Again! Again!', "I'm an elf, not a button!"],
+      moss: ['Is that a cookie in your hand?', 'Hey! My fur is ticklish!', 'Poke me with a cookie next time.', "Moo. Wait, I'm a reindeer."],
+      spark: ["Careful! I'm a bit hot.", 'Twinkle twinkle! Ha ha!', 'You made me sparkle!', "Ouch! Just kidding, I'm a star."],
+    },
+  },
+  pl: {
+    chapter: 'Rozdział {n}', merry: 'Wesołych Świąt!', laugh: 'Ha ha!',
+    ch: { eve: 'Noc przed Bożym Narodzeniem', ice: 'Królowa Śniegu', nut: 'Dziadek do orzechów', carol: 'Opowieść wigilijna', north: 'Biegun Północny', midnight: 'Cicha noc' },
+    chLines: {
+      eve: [['pip', 'peek', 'Ciii! Nikt się nie rusza…'], ['moss', 'talk', 'Oprócz mojego brzucha. On burczy.']],
+      ice: [['moss', 'shiver', 'Brr! Kto mieszka w lodowym pałacu?'], ['spark', 'spin', 'Królowa Śniegu! Roztopmy jej serce!']],
+      nut: [['pip', 'drumroll', 'Kurtyna w górę! Zabawki tańczą!'], ['moss', 'talk', 'Zatańczę. Źle. Ale z uczuciem.']],
+      carol: [['spark', 'talk', 'Miły duch pokaże nam przeszłość!'], ['moss', 'gasp', 'Duch?! A lubi ciastka?']],
+      north: [['pip', 'jump', 'Biegun Północny! Warsztat Mikołaja!'], ['spark', 'spin', 'Czas policzyć wszystkie prezenty!']],
+      midnight: [['pip', 'peek', 'Ciii! Północ pod wielką choinką.'], ['spark', 'gasp', 'Zaraz moja wielka chwila!']],
+    },
+    caps: ['Elf z certyfikatem', 'Za słodkie. Nielegalne.', 'Ulubieniec Mikołaja', 'Nastrój: ciastka', 'Główna postać', 'Uśmiech na 1000', 'Śnieg? Ha!', 'Tajny elf', 'Najlepsza buzia grudnia', 'Niegrzeczni? Nigdy!', 'Ho ho ŁAŁ', 'Zatwierdzone przez renifera', 'Tryb blasku: wł.', 'Legenda w piżamie'],
+    poke: {
+      pip: ['Hi hi! Łaskocze!', 'Pyk! I ja ciebie!', 'Jeszcze! Jeszcze!', 'Jestem elfem, nie guzikiem!'],
+      moss: ['Masz w ręce ciastko?', 'Hej! Mam łaskotki!', 'Następnym razem szturchnij ciastkiem.', 'Muu. Chwila, jestem reniferem.'],
+      spark: ['Ostrożnie! Jestem gorąca.', 'Mrug, mrug! Ha ha!', 'Ale mi dodałeś blasku!', 'Au! Żartuję, jestem gwiazdą.'],
+    },
+  },
+  ro: {
+    chapter: 'Capitolul {n}', merry: 'Crăciun fericit!', laugh: 'Ha ha!',
+    ch: { eve: 'Noaptea dinaintea Crăciunului', ice: 'Crăiasa Zăpezii', nut: 'Spărgătorul de nuci', carol: 'Colind de Crăciun', north: 'Polul Nord', midnight: 'Noapte sfântă' },
+    chLines: {
+      eve: [['pip', 'peek', 'Sst! Nimic nu mișcă…'], ['moss', 'talk', 'Doar burtica mea. Ea mișcă.']],
+      ice: [['moss', 'shiver', 'Brr! Cine locuiește în palatul de gheață?'], ['spark', 'spin', 'Crăiasa Zăpezii! Să-i topim inima!']],
+      nut: [['pip', 'drumroll', 'Sus cortina! Jucăriile dansează!'], ['moss', 'talk', 'Dansez și eu. Prost. Dar cu suflet.']],
+      carol: [['spark', 'talk', 'O fantomă prietenoasă ne arată trecutul!'], ['moss', 'gasp', 'O fantomă?! Îi plac fursecurile?']],
+      north: [['pip', 'jump', 'Polul Nord! Atelierul lui Moș Crăciun!'], ['spark', 'spin', 'E timpul să numărăm toate cadourile!']],
+      midnight: [['pip', 'peek', 'Șșș! E miezul nopții la bradul cel mare.'], ['spark', 'gasp', 'Vine marele meu moment!']],
+    },
+    caps: ['Spiriduș cu diplomă', 'Prea drăguț. Interzis.', 'Preferatul lui Moș Crăciun', 'Dispoziție: fursecuri', 'Personaj principal', 'Zâmbet la 1000', 'Zăpadă? Ha!', 'Spiriduș secret', 'Cea mai tare față', 'Obraznic? Niciodată!', 'Ho ho UAU', 'Aprobat de ren', 'Mod sclipire: pornit', 'Legendă în pijama'],
+    poke: {
+      pip: ['Hi hi! Mă gâdili!', 'Bip! Și eu pe tine!', 'Încă o dată! Încă!', 'Sunt spiriduș, nu buton!'],
+      moss: ['Ai un fursec în mână?', 'Hei! Am gâdilici!', 'Data viitoare, cu un fursec.', 'Muu. Stai, sunt ren.'],
+      spark: ['Atenție! Sunt cam fierbinte.', 'Sclip, sclip! Ha ha!', 'M-ai făcut să strălucesc!', 'Au! Glumesc, sunt stea.'],
+    },
+  },
+  sv: {
+    chapter: 'Kapitel {n}', merry: 'God jul!', laugh: 'Ha ha!',
+    ch: { eve: 'Natten före jul', ice: 'Snödrottningen', nut: 'Nötknäpparen', carol: 'En julsaga', north: 'Nordpolen', midnight: 'Stilla natt' },
+    chLines: {
+      eve: [['pip', 'peek', 'Shh! Inte en mus rör sig…'], ['moss', 'talk', 'Förutom min mage. Den kurrar.']],
+      ice: [['moss', 'shiver', 'Brr! Vem bor i ett ispalats?'], ['spark', 'spin', 'Snödrottningen! Vi smälter hennes hjärta!']],
+      nut: [['pip', 'drumroll', 'Ridån upp! Leksakerna dansar!'], ['moss', 'talk', 'Jag dansar också. Dåligt. Med känsla.']],
+      carol: [['spark', 'talk', 'Ett snällt spöke visar oss det som varit!'], ['moss', 'gasp', 'Ett spöke?! Gillar det kakor?']],
+      north: [['pip', 'jump', 'Nordpolen! Tomtens verkstad!'], ['spark', 'spin', 'Dags att räkna alla paket!']],
+      midnight: [['pip', 'peek', 'Schh! Det är midnatt vid stora granen.'], ['spark', 'gasp', 'Snart är det mitt stora ögonblick!']],
+    },
+    caps: ['Certifierad nisse', 'För gulligt. Förbjudet.', 'Tomtens favorit', 'Humör: kakor', 'Huvudperson', 'Leende: 1000', 'Snö? Ha!', 'Hemlig nisse', 'Decembers bästa min', 'Stygg? Aldrig!', 'Ho ho WOW', 'Godkänd av renen', 'Glitterläge: på', 'Legend i pyjamas'],
+    poke: {
+      pip: ['Hi hi! Det kittlas!', 'Pip! Tillbaka på dig!', 'Igen! Igen!', 'Jag är en nisse, inte en knapp!'],
+      moss: ['Har du en kaka i handen?', 'Hallå! Jag är kittlig!', 'Peta mig med en kaka nästa gång.', 'Mu. Vänta, jag är en ren.'],
+      spark: ['Försiktigt! Jag är lite varm.', 'Blink blink! Ha ha!', 'Nu gnistrar jag!', 'Aj! Skojar, jag är en stjärna.'],
+    },
+  },
+  es: {
+    chapter: 'Capítulo {n}', merry: '¡Feliz Navidad!', laugh: '¡Ja ja!',
+    ch: { eve: 'La noche antes de Navidad', ice: 'La Reina de las Nieves', nut: 'El Cascanueces', carol: 'Cuento de Navidad', north: 'El Polo Norte', midnight: 'Noche de paz' },
+    chLines: {
+      eve: [['pip', 'peek', '¡Chis! Nada se mueve…'], ['moss', 'talk', 'Solo mi barriga. Esa sí ruge.']],
+      ice: [['moss', 'shiver', '¡Brr! ¿Quién vive en un palacio de hielo?'], ['spark', 'spin', '¡La Reina de las Nieves! ¡Derritamos su corazón!']],
+      nut: [['pip', 'drumroll', '¡Sube el telón! ¡Los juguetes bailan!'], ['moss', 'talk', 'Yo también bailo. Mal. Con sentimiento.']],
+      carol: [['spark', 'talk', '¡Un fantasma amable nos enseña el pasado!'], ['moss', 'gasp', '¿¡Un fantasma!? ¿Le gustan las galletas?']],
+      north: [['pip', 'jump', '¡El Polo Norte! ¡El taller de Papá Noel!'], ['spark', 'spin', '¡Hora de contar todos los regalos!']],
+      midnight: [['pip', 'peek', '¡Chist! Es medianoche en el gran árbol.'], ['spark', 'gasp', '¡Ya casi llega mi gran momento!']],
+    },
+    caps: ['Elfo certificado', 'Demasiado mono. Ilegal.', 'El favorito de Papá Noel', 'Humor: galletas', 'Protagonista total', 'Sonrisa nivel 1000', '¿Nieve? ¡Ja!', 'Elfo secreto', 'La mejor cara de diciembre', '¿Lista traviesa? ¡Jamás!', 'Jo jo ¡HALA!', 'Aprobado por el reno', 'Modo brillo: on', 'Leyenda en pijama'],
+    poke: {
+      pip: ['¡Ji ji! ¡Cosquillas!', '¡Bup! ¡Y tú también!', '¡Otra vez! ¡Otra!', '¡Soy un elfo, no un botón!'],
+      moss: ['¿Eso en tu mano es una galleta?', '¡Eh! ¡Tengo cosquillas!', 'La próxima, tócame con una galleta.', 'Muu. Espera, soy un reno.'],
+      spark: ['¡Cuidado! Quemo un poco.', '¡Chispa, chispa! ¡Ja ja!', '¡Me has hecho brillar!', '¡Ay! Es broma, soy una estrella.'],
+    },
+  },
+};
