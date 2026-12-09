@@ -166,14 +166,26 @@ function tapToToday(sign) {
   return sign;
 }
 
-/** Scroll the trail so today's door (or, before the first door, where the
- *  friends wait) sits in the middle of the screen. */
+/** Scroll the trail so my next door sits in the middle of the screen: the
+ *  first open door I have not passed yet (the road goes door by door). When
+ *  every open door is passed, today's door (or, before the first door, where
+ *  the friends wait). */
 function scrollToToday(wrap, smooth = false) {
-  const target = wrap.querySelector('.door.today') || wrap.querySelector('.stop.here') || wrap.querySelector('.door.locked') || wrap.querySelector('.stop:not(.later)');
+  const next = nextToPass();
+  const target = (next && wrap.querySelector(`.stop[data-day="${next}"] .door`)) || wrap.querySelector('.door.today') || wrap.querySelector('.stop.here') || wrap.querySelector('.door.locked') || wrap.querySelector('.stop:not(.later)');
   if (!target) return;
   const w = wrap.getBoundingClientRect(), r = target.getBoundingClientRect();
   const top = wrap.scrollTop + r.top - w.top - (wrap.clientHeight - r.height) / 2;
   wrap.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+}
+
+/** The first open door I have not passed yet, or 0 when all open doors are passed. */
+function nextToPass() {
+  for (let d = 1; d <= DAYS; d++) {
+    if (!store.isUnlocked(d)) return 0;
+    if (!store.isPassed(d)) return d;
+  }
+  return 0;
 }
 
 // ---------------------------------------------------------------- the snowy trail
