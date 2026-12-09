@@ -2,8 +2,9 @@
 // plays them with the real band (band.js), so the music can be tried without
 // opening the doors. Tap a row to play, tap again to stop.
 import { h, startBackgroundSnow } from './fx.js';
-import { unlock, startMusic, stopMusic } from './audio.js';
+import { unlock, startMusic, stopMusic, carolName } from './audio.js';
 import { SONGS } from './carols.js';
+import { KOLEDY } from './carols-pl.js';
 import { DAYS, loadGames, gameFor } from './games/index.js';
 import { setSetting, getSetting } from './store.js';
 
@@ -18,7 +19,7 @@ const rows = [['🎄', 'jingle'], ...days.map(d => [d, gameFor(d).music || 'jing
 let playing = null;
 const list = h('div', { class: 'jb-list' });
 for (const [label, name] of rows) {
-  const song = typeof name === 'object' ? name : SONGS[name];
+  const song = typeof name === 'object' ? name : (KOLEDY[carolName(name)] || SONGS[name]);
   if (!song) continue;
   const row = h('button', { class: 'jb-row', onclick: () => {
     if ((getSetting('sound') ?? 2) < 2) setSetting('sound', 2);
