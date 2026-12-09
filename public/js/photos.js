@@ -258,7 +258,7 @@ function whenSeen(el, fn) {
 
 /** A clothesline across the top of the trail with each day's winning photo
  *  pegged on it (once that day's vote is over), newest first; it scrolls
- *  sideways. Tap one to play that day's photos. Null while there is none. */
+ *  sideways. Tap one to see just that photo, big (no auto-play). Null while there is none. */
 export function winnersLine() {
   if (!net.photosEnabled()) return null;
   const pegs = [];
@@ -267,7 +267,7 @@ export function winnersLine() {
     if (p) pegs.push(p);
   }
   if (!pegs.length) return null;
-  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id }) });
+  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id, single: true }) });
 }
 
 /** A door's own string of lights, on its story page: the family's photos of

@@ -1729,8 +1729,8 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 .ss-fancy .ss-slide { animation: none; }
 .ent-develop .ss-ix { animation: ss-eject .9s cubic-bezier(.3, 1.2, .5, 1) backwards; }
 @keyframes ss-eject { from { transform: translateY(70%) rotate(0deg) scale(.9); opacity: 0; } 30% { opacity: 1; } }
-.ss-dev { position: absolute; inset: 0; z-index: 2; background: #f4efe4; animation: ss-dev 2.6s .5s ease-in forwards; pointer-events: none; }
-@keyframes ss-dev { 40% { opacity: .8; } to { opacity: 0; } }
+.ss-dev { position: absolute; inset: 0; z-index: 2; background: #fff; animation: ss-dev .35s .3s ease-out forwards; pointer-events: none; }
+@keyframes ss-dev { from { opacity: 1; } to { opacity: 0; } }
 .ent-drop .ss-ix, .ent-swing .ss-ix { transform-origin: 50% -30px; animation: ss-dropin 1.2s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 @keyframes ss-dropin { from { transform: translateY(-110vh) rotate(-8deg); } 60% { transform: translateY(0) rotate(5deg); } 80% { transform: rotate(-3deg); } }
 .ent-swing .ss-ix { animation: ss-swing 1.8s ease-out backwards; }
