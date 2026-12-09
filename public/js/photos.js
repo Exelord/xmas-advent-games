@@ -795,18 +795,15 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
 
 // ---------------------------------------------------------------- Christmas Eve: all the memories
 
-/** Under the big tree once door 24 is open: our journey (the big show, see
- *  journey.js), then every photo one by one, and the collage (days nobody
- *  took a photo are left out). */
-export function memoriesBlock({ onJourney } = {}) {
-  if (!store.isUnlocked(DAYS)) return null;
+/** Under the big tree once door 24 is open (a tap on the tree plays our
+ *  journey, see journey.js): every photo one by one, and the collage (days
+ *  nobody took a photo are left out). */
+export function memoriesBlock() {
+  if (!net.photosEnabled() || !store.isUnlocked(DAYS)) return null;
   const days = [];
-  if (net.photosEnabled()) for (let d = 1; d <= DAYS; d++) if (photosOf(d).length) days.push(d);
-  if (!days.length && !onJourney) return null;
-  const title = t('memoriesTitle');
+  for (let d = 1; d <= DAYS; d++) if (photosOf(d).length) days.push(d);
+  if (!days.length) return null;
   return h('div', { class: 'memories' },
-    onJourney ? h('button', { class: 'big-btn gold memories-journey', onclick: () => { unlock(); sfx.tap(); onJourney(); } },
-      h('span', { class: 'emoji' }, '🌟'), h('span', { class: 'btn-word' }, t('jyTitle'))) : null,
     days.length ? h('button', { class: 'big-btn memories-play', onclick: () => { unlock(); sfx.tap(); playMemories(); } },
       h('span', { class: 'emoji' }, '🎞️'), h('span', { class: 'btn-word' }, t('memoriesPlay'))) : null,
     days.length ? h('button', { class: 'big-btn blue memories-collage', onclick: () => { unlock(); sfx.tap(); playCollage(); } },

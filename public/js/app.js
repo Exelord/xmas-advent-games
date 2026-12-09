@@ -233,9 +233,11 @@ function snowTrail(today) {
   // the big tree waiting at the end of the trail
   const eve = store.isUnlocked(DAYS);
   trail.append(h('div', { class: 'trail-end' + (eve ? ' lit' : '') },
-    bringToLife(h('div', { class: 'big-tree' }, bigTree(eve)), 'gift'),
+    // once door 24 is open, a tap on the big tree plays our journey: the film of the whole December
+    bringToLife(h('div', { class: 'big-tree' + (eve ? ' plays' : ''), ...(eve ? { role: 'button', tabindex: '0', 'aria-label': t('jyTitle'), onclick: () => { unlock(); sfx.tap(); openJourney(); } } : {}) }, bigTree(eve),
+      eve ? h('span', { class: 'tree-play' }, t('jyTitle')) : null), 'gift'),
     // Christmas Eve: every photo of December as one memory, and a collage to keep
-    eve ? memoriesBlock({ onJourney: openJourney }) : null,
+    eve ? memoriesBlock() : null,
     eve && story.ending() ? storyCard(story.ending(), story.ending().scene, 'ending', 'ending') : null));
   return trail;
 }
@@ -1636,8 +1638,8 @@ function openJourney() {
   const members = data?.members?.length ? [...data.members] : [];
   if (store.player() && !members.some(m => m.id === meId)) members.push(store.player());
   const list = members.map(m => m.id === meId
-    ? { m: { ...m, ...store.player() }, me: true, presents: store.presents(), points: store.total() }
-    : { m, me: false, ...net.memberTotal(m.id) });
+    ? { m: { ...m, ...store.player() }, me: true, presents: store.presents(), points: store.total(), won: Array.from({ length: 24 }, (_, d) => !!(store.dayRecord(d + 1).done || net.dayOf(m.id, d + 1)?.d)) }
+    : { m, me: false, ...net.memberTotal(m.id), won: Array.from({ length: 24 }, (_, d) => !!net.dayOf(m.id, d + 1)?.d) });
   playJourney({ members: list, days: journeyDays(), print: journeyPrint,
     onMemories: journeyDays().length ? playMemories : null, onCollage: journeyDays().length ? playCollage : null });
 }
