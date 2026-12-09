@@ -258,7 +258,7 @@ function whenSeen(el, fn) {
 
 /** A clothesline across the top of the trail with each day's winning photo
  *  pegged on it (once that day's vote is over), newest first; it scrolls
- *  sideways. Tap one to see just that photo, big (no auto-play). Null while there is none. */
+ *  sideways. Tap one to browse all the winners from there, like a daily show (no auto-play). Null while there is none. */
 export function winnersLine() {
   if (!net.photosEnabled()) return null;
   const pegs = [];
@@ -267,7 +267,7 @@ export function winnersLine() {
     if (p) pegs.push(p);
   }
   if (!pegs.length) return null;
-  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id, single: true, party: true }) });
+  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow(pegs.map(x => x.day), { start: p.id, startDay: p.day, pics: pegs, manual: true }) });
 }
 
 /** A door's own string of lights, on its story page: the family's photos of
@@ -637,10 +637,12 @@ function groups(ps) {
 /** Play the photos of `days` (days without photos are skipped).
  *  One by one: opts.start begins at that player's photo; reactions below.
  *  opts.collage: a few photos together on each slide (2 to 4 slides a day). */
-export function playSlideshow(days, { start = null, title = null, collage = false, single = false, party = false } = {}) {
+export function playSlideshow(days, { start = null, title = null, collage = false, single = false, party = false, pics = null, manual = false, startDay = 0 } = {}) {
   days = days.filter(d => photosOf(d).length);
   const slides = [];
-  for (const d of days) {
+  // pics: just these photos, in this order (the best-photo line: every winner, newest first)
+  if (pics) for (const p of pics) slides.push({ kind: 'photo', day: p.day, p });
+  else for (const d of days) {
     const ps = photosOf(d);
     if (collage) {
       const gs = groups(ps);
@@ -653,7 +655,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     for (const p of ps) if (!single || p.id === start) slides.push({ kind: 'photo', day: d, p });
   }
   if (!slides.length) return;
-  let i = Math.max(0, start ? slides.findIndex(s => s.p?.id === start) : 0);
+  let i = Math.max(0, start ? slides.findIndex(s => s.p?.id === start && (!startDay || s.day === startDay)) : 0);
   let timer = 0, ended = false;
   // the daily show (and all memories) gets the party: lights, snow, a new entrance for every photo
   // (party: one photo that stays, but with the show's lights and entrance, as on the best-photo line)
@@ -685,7 +687,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
   document.body.append(overlay);
   // swipe the photo left or right (it follows the finger); a tap on the
   // left or right of it goes back or on. Once someone swipes, the show waits for them.
-  let hold = false, sx = 0, sy = 0, dx = 0, swiping = false, swiped = false;
+  let hold = manual, sx = 0, sy = 0, dx = 0, swiping = false, swiped = false;
   stage.addEventListener('pointerdown', e => { if (single) return; sx = e.clientX; sy = e.clientY; dx = 0; swiping = true; swiped = false; });
   stage.addEventListener('pointermove', e => {
     if (!swiping) return;
@@ -862,9 +864,9 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     sfx.bonus?.();
     const stop = fn => e => { e.stopPropagation(); sfx.tap(); fn(); };
     endRow.replaceChildren(...[
-      h('button', { class: 'big-btn blue', onclick: stop(() => { hold = false; go(0); }) }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('showReplay'))),
+      h('button', { class: 'big-btn blue', onclick: stop(() => { hold = manual; go(0); }) }, h('span', { class: 'emoji' }, '🔁'), h('span', { class: 'btn-word' }, t('showReplay'))),
       // the long show offers the collage; the collage offers its picture to keep
-      days.length > 1 && !collage ? h('button', { class: 'big-btn', onclick: stop(() => { close(); playSlideshow(days, { title, collage: true }); }) }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))) : null,
+      days.length > 1 && !collage && !pics ? h('button', { class: 'big-btn', onclick: stop(() => { close(); playSlideshow(days, { title, collage: true }); }) }, h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))) : null,
       collage ? h('button', { class: 'big-btn', onclick: stop(() => makeCollage(days)) }, h('span', { class: 'emoji' }, '📥'), h('span', { class: 'btn-word' }, t('collageSave'))) : null,
       h('button', { class: 'big-btn red', 'aria-label': t('close'), onclick: stop(close) }, h('span', { class: 'emoji' }, '👍'))].filter(Boolean));
   }
