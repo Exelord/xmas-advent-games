@@ -17,7 +17,7 @@
 //   GET  /api/photos                   this season's family photos (list, no pictures)
 //   PUT  /api/photos/:day              my photo for a door (small JPEG + thumbnail, made on the phone)
 //   GET  /api/photos/:day/:player      one photo (?s=th for the thumbnail)
-//   POST /api/photos/:day/:player/react  toggle a reaction on a photo
+//   POST /api/photos/:day/:player/react  add a reaction to a photo (one per tap)
 //   POST /api/photos/:day/vote         my vote on a door's photos (the next day)
 //
 // Photos are for the family only: every photo call needs the player's id and
@@ -1325,17 +1325,19 @@ export class FamilyRoom extends DurableObject {
     return (await this.ctx.storage.get((thumb ? 'pt:' : 'ph:') + `${season}:${day}:${id}`)) || null;
   }
 
-  /** Tap a reaction on, tap it again to take it back. Returns the photo's reactions. */
+  /** Every tap adds one more reaction (M: "allow to add many, not toggle"): the
+   *  list keeps one entry per tap. At most 50 of one emoji per person on a photo.
+   *  Returns the photo's reactions. */
   async reactPhoto(season, day, owner, from, e) {
     const key = `pm:${season}:${day}:${owner}`;
     const m = await this.ctx.storage.get(key);
     if (!m) return null;
     const list = (m.r ||= {})[e] ||= [];
-    const i = list.indexOf(from);
-    if (i >= 0) list.splice(i, 1); else list.push(from);
-    if (!list.length) delete m.r[e];
-    await this.ctx.storage.put(key, m);
-    this.broadcast(JSON.stringify({ type: 'photos', day, from, react: e, on: i < 0, owner }));
+    if (list.filter(x => x === from).length < 50) {
+      list.push(from);
+      await this.ctx.storage.put(key, m);
+      this.broadcast(JSON.stringify({ type: 'photos', day, from, react: e, on: true, owner }));
+    }
     return m.r;
   }
 

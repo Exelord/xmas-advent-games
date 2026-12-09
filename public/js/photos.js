@@ -744,6 +744,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
       bar.append(b);
     }
   }
+  let paintT = 0;
   async function react(p, e, btn) {
     unlock();
     sfx.pop?.();
@@ -752,14 +753,18 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     fly.style.left = (20 + Math.random() * 60) + '%';
     stage.append(fly);
     setTimeout(() => fly.remove(), 1600);
-    btn.classList.toggle('on');
+    // every tap adds one more: the count goes up right away, the server keeps it
+    btn.classList.add('on');
+    const n = btn.querySelector('b') || btn.appendChild(h('b', {}, '0'));
+    n.textContent = String(Number(n.textContent) + 1);
+    btn.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 250, easing: 'ease-out' });
     // stay on this photo a little longer while people react
     clearTimeout(timer); timer = setTimeout(next, SLIDE_MS);
     try {
       const res = await net.reactPhoto(p.day, p.id, e);
       const live = list.find(x => x.day === p.day && x.id === p.id);
-      if (live && res?.r) { live.r = res.r; paintReactions(); }
-    } catch { btn.classList.toggle('on'); }
+      if (live && res?.r) { live.r = res.r; clearTimeout(paintT); paintT = setTimeout(paintReactions, 600); }
+    } catch { /* the count catches up on the next load */ }
   }
   // the name on the print, with a little face (and the crown of the day's best)
   const caption = (p, size) => {
