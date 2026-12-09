@@ -1685,6 +1685,66 @@ small { font-size: .6em; opacity: .7; font-weight: 700; }
 @keyframes rbdot { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rb-live i, .crowd-score.bump { animation: none; } }
 
+/* ---------------------------------------------------------------- the daily show, party style (photos.js playSlideshow, .ss-fancy) */
+/* Different from the journey on purpose: no characters, no storybook. A party
+   of lights tinted by the day, and every photo arriving its own way. */
+.ss-fancy { --hue: 220; background: radial-gradient(ellipse 90% 70% at 50% 40%, hsl(var(--hue) 55% 24%), hsl(var(--hue) 60% 9%) 75%); transition: background .8s; }
+.ss-fancy .ss-box { position: relative; z-index: 1; }
+.ss-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.ss-bokeh i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(circle, hsl(calc(var(--hue) + 40) 90% 75% / .55), transparent 70%);
+  animation: ss-bokeh 7s ease-in-out infinite alternate; animation-delay: calc(-1 * var(--d)); }
+.ss-bokeh i:nth-child(3n) { background: radial-gradient(circle, rgba(255, 214, 120, .5), transparent 70%); }
+.ss-bokeh i:nth-child(3n+1) { background: radial-gradient(circle, rgba(255, 120, 150, .4), transparent 70%); }
+@keyframes ss-bokeh { from { transform: translate(0, 0) scale(.8); opacity: .4; } to { transform: translate(18px, -30px) scale(1.2); opacity: 1; } }
+.ss-snow { position: absolute; left: 0; right: 0; bottom: 0; height: 200vh; opacity: .6;
+  background: radial-gradient(circle at 20% 30%, #fff 0 1.6px, transparent 2.2px) 0 0 / 80px 80px, radial-gradient(circle at 70% 60%, #fff 0 1.1px, transparent 1.7px) 0 0 / 120px 120px; animation: jy-fall 24s linear infinite; }
+.ss-stars img { position: absolute; bottom: -40px; width: 26px; opacity: .8; animation: ss-rise 9s linear infinite; animation-delay: calc(-1 * var(--d) * 1.4); }
+@keyframes ss-rise { to { transform: translateY(-110vh) rotate(1turn); } }
+.ss-garland { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top, 0px); display: flex; justify-content: space-around; height: 46px;
+  background: radial-gradient(ellipse 50% 100% at 50% 0, transparent 60%, rgba(40, 110, 60, .9) 61% 72%, transparent 73%) 0 0 / 11.1% 24px repeat-x; }
+.ss-garland img { width: 22px; height: 22px; margin-top: 12px; transform-origin: 50% 0; rotate: var(--r); animation: ss-blink 1.6s ease-in-out infinite alternate; animation-delay: calc(-1 * var(--d)); }
+@keyframes ss-blink { to { opacity: .45; } }
+/* stories-style progress: a segment per photo, the current one filling up */
+.ss-fancy .ss-dots { flex-wrap: nowrap; width: min(100%, 330px); gap: 3px; }
+.ss-fancy .ss-dots i { flex: 1; width: auto; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .2); position: relative; overflow: hidden; }
+.ss-fancy .ss-dots i.past { background: #ffe9a8; }
+.ss-fancy .ss-dots i.on { background: rgba(255, 255, 255, .2); }
+.ss-fancy .ss-dots i.on::after { content: ''; position: absolute; inset: 0; background: #ffe9a8; transform-origin: 0 50%; animation: ss-fill 3.6s linear forwards; }
+.ss-fancy.held .ss-dots i.on::after { animation: none; }
+@keyframes ss-fill { from { transform: scaleX(0); } }
+/* the entrances */
+.ss-fancy .ss-slide { animation: none; }
+.ent-develop .ss-ix { animation: ss-eject .9s cubic-bezier(.3, 1.2, .5, 1) backwards; }
+@keyframes ss-eject { from { transform: translateY(70%) rotate(0deg) scale(.9); opacity: 0; } 30% { opacity: 1; } }
+.ss-dev { position: absolute; inset: 0; z-index: 2; background: #f4efe4; animation: ss-dev 2.6s .5s ease-in forwards; pointer-events: none; }
+@keyframes ss-dev { 40% { opacity: .8; } to { opacity: 0; } }
+.ent-drop .ss-ix, .ent-swing .ss-ix { transform-origin: 50% -30px; animation: ss-dropin 1.2s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes ss-dropin { from { transform: translateY(-110vh) rotate(-8deg); } 60% { transform: translateY(0) rotate(5deg); } 80% { transform: rotate(-3deg); } }
+.ent-swing .ss-ix { animation: ss-swing 1.8s ease-out backwards; }
+@keyframes ss-swing { 0% { transform: translateY(-110vh) rotate(40deg); } 30% { transform: translateY(0) rotate(-24deg); } 55% { transform: rotate(14deg); } 75% { transform: rotate(-7deg); } 90% { transform: rotate(3deg); } }
+.ss-cord { position: absolute; left: 50%; top: -60vh; width: 2px; height: 60vh; margin-left: -1px; background: rgba(255, 233, 168, .55); animation: ss-cord 1.2s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes ss-cord { from { transform: translateY(-110vh); } }
+.ent-spin .ss-ix { animation: ss-spinin 1s cubic-bezier(.2, .9, .3, 1.1) backwards; }
+@keyframes ss-spinin { from { transform: scale(.05) rotate(-540deg); opacity: 0; } }
+.ent-sled .ss-ix { animation: ss-sledin 1.1s cubic-bezier(.2, .9, .3, 1.05) backwards; }
+@keyframes ss-sledin { from { transform: translateX(-120vw) rotate(-10deg); } 70% { transform: translateX(4%) rotate(3deg); } }
+.ss-sled { position: absolute; left: 50%; bottom: -6%; width: 46%; margin-left: -23%; z-index: 2; pointer-events: none; animation: ss-sledby 1.8s cubic-bezier(.2, .9, .3, 1) forwards; }
+@keyframes ss-sledby { 0% { transform: translateX(-120vw); } 55% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(120vw) translateY(-30px); opacity: 0; } }
+.ent-gift .ss-ix { animation: ss-popout .8s .6s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes ss-popout { from { transform: translateY(30%) scale(.1); opacity: 0; } }
+.ss-giftpop { position: absolute; left: 50%; top: 50%; width: 60%; margin: -30% 0 0 -30%; z-index: 2; pointer-events: none; animation: ss-giftpop 1.2s ease-in forwards; }
+@keyframes ss-giftpop { 0%, 40% { transform: scale(1) rotate(0); } 10%, 30% { transform: scale(1.05) rotate(-8deg); } 20% { transform: scale(1.05) rotate(8deg); } 55% { transform: scale(1.4); opacity: 1; } 100% { transform: translateY(-80vh) scale(1.6) rotate(40deg); opacity: 0; } }
+/* the day's winning photo: gold light turning behind it */
+.ss-rays { position: absolute; left: 50%; top: 50%; width: 170%; aspect-ratio: 1; margin: -85% 0 0 -85%; pointer-events: none; z-index: -1;
+  background: repeating-conic-gradient(rgba(255, 220, 140, .22) 0 8deg, transparent 8deg 20deg); -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); mask: radial-gradient(circle, #000 10%, transparent 60%); animation: jy-turn 30s linear infinite; }
+.is-win .ss-ix { box-shadow: 0 0 0 4px #ffd23f, 0 0 40px rgba(255, 214, 120, .7), 0 18px 40px rgba(0, 0, 0, .6); }
+.is-win .ix-crown { display: inline-block; animation: ss-crown 1s .9s cubic-bezier(.3, 1.8, .5, 1) backwards; }
+@keyframes ss-crown { from { transform: translateY(-60px) scale(2) rotate(-30deg); opacity: 0; } }
+.ss-fancy .ss-date-n { animation: ss-datebounce 1s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes ss-datebounce { from { transform: scale(3) rotate(-20deg); opacity: 0; } }
+.ss-fancy .jy-ch { display: inline-block; } .ss-fancy .jy-w { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .ss-bg * { animation: none !important; } }
+
 /* ---------------------------------------------------------------- our journey (journey.js) */
 /* The grand finale storybook: you swipe page by page. Layers of cartoon scenery per
    chapter (each glides at its own depth while you drag), the three friends on a strip
