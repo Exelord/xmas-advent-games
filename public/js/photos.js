@@ -789,6 +789,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
       const dn = h('span', {}, dateOf(s.day));
       stage.replaceChildren(h('div', { class: 'ss-slide ss-date' }, h('span', { class: 'ss-date-n' }, String(s.day)), dn));
       if (fancy) letters(dn, 'flip', .2);
+      wonLine.replaceChildren(photoDay(s.day).question);
       bar.replaceChildren();
       timer = setTimeout(next, 1800);
       return;
@@ -805,7 +806,7 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
         fillImg(img, p, false);
       });
       if (s.parts > 1) grid.append(h('span', { class: 'ss-part' }, `${s.part} / ${s.parts}`));
-      wonLine.replaceChildren();
+      wonLine.replaceChildren(photoDay(s.day).question);
       stage.replaceChildren(grid);
       // the next slide's photos are fetched while this one shows
       for (const p of slides[i + 1]?.ps || []) photoURL(p, false).catch(() => {});
@@ -814,9 +815,9 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     }
     const m = memberOf(s.p.id);
     const img = h('img', { class: 'ix-img ss-img', alt: m ? displayName(m) : '', draggable: 'false' });
-    // the day's winner says what it won: the day's vote question
+    // the day's vote question always shows; on the day's winner, as what it won
     wonLine.replaceChildren(...(winnersOf(s.p.day).includes(s.p.id)
-      ? [h('span', { class: 'emoji' }, '👑'), ' ', t('wonFor', { q: photoDay(s.p.day).question })] : []));
+      ? [h('span', { class: 'emoji' }, '👑'), ' ', t('wonFor', { q: photoDay(s.p.day).question })] : [photoDay(s.p.day).question]));
     const pr = instax(img, s.p, { cap: caption(s.p, 40), cls: 'ss-ix' });
     const slide = h('div', { class: 'ss-slide' + (i % 2 ? ' kb2' : '') }, pr);
     const won = winnersOf(s.p.day).includes(s.p.id);
