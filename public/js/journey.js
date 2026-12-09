@@ -191,9 +191,36 @@ function script(data) {
 
   let act = 'eve';
   for (const s of S) { if (s.act) act = s.act; else s.act = act; }
+  cast(S);
   // each page leaves in its own way
   S.forEach((s, k) => { s.trans = TRANS[k % TRANS.length]; });
   return S;
+}
+
+/** Who speaks on each page (M: it's a story, not a narration). Most pages are
+ *  quiet pictures you swipe past; now and then one friend pops in with a
+ *  line, sometimes two talk to each other, and all three only at the very
+ *  beginning and the very end. Every crowned photo gets its line. Each beat
+ *  keeps its place (k) so the page's effects still fire on the right line. */
+function cast(S) {
+  let w = 0, o = 0, c = 0, solo = 0;
+  const pick = (s, ks) => { s.beats = ks.map(k => s.beats[k] && { ...s.beats[k], k }).filter(Boolean); };
+  for (const s of S) {
+    s.beats.forEach((b, k) => { b.k = k; });
+    const t = s.type;
+    if (t === 'open' || t === 'end') continue;
+    if (t === 'win') pick(s, [[1], [1, 2], [1], [0, 1]][w++ % 4]);
+    else if (t === 'others') {
+      // two quiet pages, then one friend has something to say (often Moss's joke)
+      const n = o++ % 3;
+      pick(s, n === 2 ? [s.beats.length > 2 ? 2 : 1] : []);
+    } else if (t === 'chapter') pick(s, [c++ % 2]);
+    else if (t === 'champ') pick(s, [0, 1]);
+    else if (t === 'podium') pick(s, [1]);
+    else pick(s, [0]);
+    // a lone speaker stands on one side, then the other
+    if (new Set(s.beats.map(b => b.who)).size === 1) s.side = solo++ % 2;
+  }
 }
 
 /** The family's numbers for the mountain of presents. */
@@ -269,6 +296,15 @@ function run(data) {
   };
   const at = (ms, fn, isBeat = false) => { cues.push({ at: ms, fn, isBeat }); cues.sort((a, b) => a.at - b.at); };
   const timer = setInterval(tick, 100);
+  /** jump straight to the line with place k (if it's still to come) */
+  const skipTo = k => {
+    const n = scenes[i].beats.findIndex(b => b.k === k);
+    const left = cues.filter(c => c.isBeat);
+    const target = left[left.length - (scenes[i].beats.length - n)];
+    if (n < 0 || !target) return;
+    clock = Math.max(clock, target.at);
+    tick();
+  };
   /** jump to the next line now (a tap while they're talking) */
   const skipToBeat = () => {
     const nb = cues.find(c => c.isBeat);
@@ -467,25 +503,38 @@ function run(data) {
       // the scenery glides by at its own depths, like the camera moved
       for (const l of layers()) l.animate([{ transform: `translateX(${dir * 140 * +l.dataset.k}px)` }, { transform: 'translateX(0)' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
-    // where the friends stand on this page; whoever moves hops there
-    const next = CAST_AT[s.type] || CAST_AT.default;
+    // only the friends who speak on this page come on stage, just before their line
+    const speakers = [...new Set(s.beats.map(b => b.who))];
+    const next = {};
+    if (speakers.length === 3) Object.assign(next, CAST_AT[s.type] || CAST_AT.default);
+    else if (speakers.length === 2) { next[speakers[0]] = 17; next[speakers[1]] = 83; }
+    else if (speakers.length === 1) next[speakers[0]] = s.side ? 80 : 20;
+    const lead = s.beats.length ? (s.lead ?? 900) : 0;
     CAST.forEach((c, n) => {
-      actors[c].classList.toggle('off', next[c] == null);
-      if (next[c] != null) {
-        actors[c].style.setProperty('--x', next[c] + '%');
-        if (pos[c] !== next[c]) setTimeout(() => act1(c, 'hop'), 100 + n * 120);
-      }
       actors[c].classList.remove('talking');
+      if (next[c] == null) { actors[c].classList.add('off'); return; }
+      const stay = pos[c] != null && !actors[c].classList.contains('off');
+      actors[c].style.setProperty('--x', next[c] + '%');
+      if (stay) return;
+      actors[c].classList.add('off');
+      at(Math.max(0, lead - 650) + n * 90, () => { actors[c].classList.remove('off'); act1(c, 'hop'); }, false);
     });
     pos = next;
-    // the page's lines, one after another
+    // the page's lines, one after another; effects that have no line of their own follow on
     const cue = (BUILD[s.type] || (() => ({})))(s, el) || {};
-    let tAt = s.lead ?? 800;
-    s.beats.forEach((b, n) => {
-      at(tAt, () => { say(b.who, b.text, b.act, beatMs(b)); cue[n]?.(); }, true);
+    let tAt = lead;
+    const used = new Set();
+    s.beats.forEach(b => {
+      used.add(b.k);
+      at(tAt, () => { say(b.who, b.text, b.act, beatMs(b)); cue[b.k]?.(); }, true);
       tAt += beatMs(b);
     });
-    at(tAt - 600, () => finish(s));
+    let tCue = s.beats.length ? tAt - 900 : (s.lead ?? 900);
+    Object.keys(cue).filter(k => /^\d+$/.test(k) && !used.has(+k)).sort((a, b) => a - b).forEach(k => {
+      at(tCue, cue[k]);
+      tCue += 1000;
+    });
+    at(Math.max(tAt - 600, tCue - 400, 600), () => finish(s));
     progress.style.transform = `scaleX(${(i + 1) / scenes.length})`;
     prevBtn.classList.toggle('off', i === 0);
     nextBtn.classList.toggle('off', i === scenes.length - 1);
@@ -496,7 +545,12 @@ function run(data) {
     done = true;
     overlay.classList.add('done');
     const lastWho = s.beats[s.beats.length - 1]?.who;
-    if (s.type !== 'chapter' && s.type !== 'end') CAST.filter(c => c !== lastWho).forEach((c, n) => laugh(c, n * 220));
+    const here = CAST.filter(c => pos[c] != null);
+    if (s.type !== 'chapter' && s.type !== 'end') {
+      // the others crack up at the joke; a friend alone laughs at their own
+      if (here.length > 1) here.filter(c => c !== lastWho).forEach((c, n) => laugh(c, n * 220));
+      else if (here.length === 1 && (s.type === 'win' || s.type === 'others')) laugh(here[0], 300);
+    }
     if (i === scenes.length - 1) { overlay.classList.add('the-end'); for (const el of Object.values(actors)) el.classList.remove('talking'); }
   }
 
@@ -600,10 +654,9 @@ function run(data) {
         setTimeout(() => box.querySelectorAll('.jy-tag').forEach(tg => { tg.classList.add('on'); letters(tg, 'pop'); }), 900);
       };
       cover.revealNow = () => {
-        // a tap names the winner straight away
-        const nb = cues.find(c => c.isBeat);
+        // a tap opens it straight away, and the line naming the winner comes with it
         reveal();
-        if (nb && s.beats.length - cues.filter(c => c.isBeat).length < 2) { clock = Math.max(clock, nb.at); tick(); }
+        if (s.beats.some(b => b.k === 1) && cues.some(c => c.isBeat)) skipTo(1);
       };
       return { 1: reveal };
     },
@@ -669,11 +722,7 @@ function run(data) {
         opened = true; card.revealNow = null;
         el.classList.add('open'); sfx.win?.(); celebrate('fireworks', 2200); jumpAll(); bang(el, 5);
       };
-      card.revealNow = () => {
-        const nb = cues.find(c => c.isBeat);
-        reveal();
-        if (nb && s.beats.length - cues.filter(c => c.isBeat).length < 2) { clock = Math.max(clock, nb.at); tick(); }
-      };
+      card.revealNow = () => { reveal(); if (cues.some(c => c.isBeat)) skipTo(1); };
       return { 1: reveal };
     },
     podium(s, el) {
