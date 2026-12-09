@@ -258,7 +258,7 @@ function whenSeen(el, fn) {
 
 /** A clothesline across the top of the trail with each day's winning photo
  *  pegged on it (once that day's vote is over), newest first; it scrolls
- *  sideways. Tap one to play that day's photos. Null while there is none. */
+ *  sideways. Tap one to see just that photo, big (no auto-play). Null while there is none. */
 export function winnersLine() {
   if (!net.photosEnabled()) return null;
   const pegs = [];
