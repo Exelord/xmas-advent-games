@@ -45,7 +45,29 @@ function check() {
   if (left <= 0) set(true); else timer = setTimeout(check, left);
 }
 
+// A card open over the page (html.covered) or a full-screen show (html.show-on):
+// style.css holds the page's loops under it, life.js rests the faces under it,
+// fx.js holds the snow under a show. Nobody sees them there, but every move
+// would still redraw the screen.
+function cover() {
+  const kids = document.body?.children || [];
+  let card = false, show = false;
+  for (const el of kids) {
+    if (el.classList.contains('overlay')) { card = true; if (el.classList.contains('ss-fancy')) show = true; }
+    else if (el.classList.contains('jy')) card = show = true;
+  }
+  const c = document.documentElement.classList;
+  if (c.contains('covered') !== card) c.toggle('covered', card);
+  if (c.contains('show-on') !== show) c.toggle('show-on', show);
+}
+/** true while a card or show covers the page */
+export const isCovered = () => document.documentElement.classList.contains('covered');
+/** true while a full-screen show hides the page */
+export const isShowOn = () => document.documentElement.classList.contains('show-on');
+
 if (typeof document !== 'undefined') {
+  const watchBody = () => { cover(); new MutationObserver(cover).observe(document.body, { childList: true }); };
+  document.body ? watchBody() : addEventListener('DOMContentLoaded', watchBody);
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll']) addEventListener(ev, poke, { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poke(); });
   poke();

@@ -1,7 +1,7 @@
 // Small DOM and visual-effect helpers shared by the app and the games.
 
 import { startIconizer } from './icons.js';
-import { isCalm } from './calm.js';
+import { isCalm, isShowOn } from './calm.js';
 
 // no emoji on screen: every emoji that reaches the page is swapped for its drawing
 if (typeof document !== 'undefined' && document.body) startIconizer();
@@ -148,6 +148,8 @@ export function startBackgroundSnow(el, count = 0) { // eslint-disable-line no-u
   };
   const schedule = () => {
     if (raf || wait || rest || document.hidden) return;
+    // under a full-screen show (photo party, our journey) nobody sees it: check back now and then
+    if (isShowOn()) { wait = setTimeout(() => { wait = 0; schedule(); }, 500); return; }
     wait = setTimeout(() => { wait = 0; if (!rest && !document.hidden) raf = requestAnimationFrame(step); }, isCalm() ? 110 : 50);
   };
   const onVis = () => { if (!document.hidden) schedule(); };

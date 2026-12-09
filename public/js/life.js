@@ -8,7 +8,7 @@
 // is still again. Faces off screen (IntersectionObserver), a hidden tab and
 // prefers-reduced-motion get no animation at all.
 
-import { isCalm, onCalm } from './calm.js';
+import { isCalm, onCalm, isCovered } from './calm.js';
 
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ok = typeof document !== 'undefined' && typeof IntersectionObserver === 'function' && !!Element.prototype.animate && !calm;
@@ -82,7 +82,12 @@ function wake() {
 function alive() {
   if (++sweeps % 20 === 0) for (const el of all) if (!el.isConnected) { all.delete(el); seen.delete(el); io.unobserve(el); }
   const out = [];
+  // a card or show on top: the faces under it rest (each move redraws the
+  // screen, and nobody sees them behind the card); the card's own faces play
+  const cards = isCovered() ? document.querySelectorAll('body > .overlay, body > .jy') : [];
+  const top = cards[cards.length - 1];
   for (const el of seen) {
+    if (top && !top.contains(el)) continue;
     if (!el.isConnected) { seen.delete(el); all.delete(el); io.unobserve(el); continue; }
     if (el.dataset.life === 'face' && el.offsetWidth < 14) continue;
     out.push(el);

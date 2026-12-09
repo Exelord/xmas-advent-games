@@ -34,7 +34,7 @@ async function measure(p, label) {
   const f = await (await fetch(U + '/api/families', { method: 'POST', headers: H, body: JSON.stringify({ name: 'P' }) })).json();
   await fetch(U + '/api/players/pb' + R, { method: 'PUT', headers: H, body: JSON.stringify({ token: tok, family: f.code, character: { name: 'M', face: '🦊', hat: 'none', color: '#e63946' } }) });
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  const c = await b.newContext({ viewport: { width: +(process.env.W || 390), height: +(process.env.H || 844) }, deviceScaleFactor: +(process.env.DPR || 3) });
   await c.addInitScript(`{ const C='${f.code}'; localStorage.setItem('xmas-advent:profiles:v1', JSON.stringify({active:C,codes:[C]}));
     localStorage.setItem('xmas-advent:v1:'+C, JSON.stringify({version:3, player:{id:'pb${R}',name:'M',face:'🦊',hat:'none',color:'#e63946',pin:'1234'}, scores:{}, settings:{sound:${process.env.SOUND ?? 2}}}));
     localStorage.setItem('xmas-advent:family:v1:'+C, JSON.stringify({code:C, token:'${tok}'})); }`);
