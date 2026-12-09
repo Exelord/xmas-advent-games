@@ -795,19 +795,49 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
 
 // ---------------------------------------------------------------- Christmas Eve: all the memories
 
-/** Under the big tree once door 24 is open: play every photo, and the collage
- *  (days nobody took a photo are left out). */
-export function memoriesBlock() {
-  if (!net.photosEnabled() || !store.isUnlocked(DAYS)) return null;
+/** Under the big tree once door 24 is open: our journey (the big show, see
+ *  journey.js), then every photo one by one, and the collage (days nobody
+ *  took a photo are left out). */
+export function memoriesBlock({ onJourney } = {}) {
+  if (!store.isUnlocked(DAYS)) return null;
   const days = [];
-  for (let d = 1; d <= DAYS; d++) if (photosOf(d).length) days.push(d);
-  if (!days.length) return null;
+  if (net.photosEnabled()) for (let d = 1; d <= DAYS; d++) if (photosOf(d).length) days.push(d);
+  if (!days.length && !onJourney) return null;
   const title = t('memoriesTitle');
   return h('div', { class: 'memories' },
-    h('button', { class: 'big-btn memories-play', onclick: () => { unlock(); sfx.tap(); playSlideshow(days, { title }); } },
-      h('span', { class: 'emoji' }, '🎞️'), h('span', { class: 'btn-word' }, t('memoriesPlay'))),
-    h('button', { class: 'big-btn blue memories-collage', onclick: () => { unlock(); sfx.tap(); playSlideshow(days, { title, collage: true }); } },
-      h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))));
+    onJourney ? h('button', { class: 'big-btn gold memories-journey', onclick: () => { unlock(); sfx.tap(); onJourney(); } },
+      h('span', { class: 'emoji' }, '🌟'), h('span', { class: 'btn-word' }, t('jyTitle'))) : null,
+    days.length ? h('button', { class: 'big-btn memories-play', onclick: () => { unlock(); sfx.tap(); playMemories(); } },
+      h('span', { class: 'emoji' }, '🎞️'), h('span', { class: 'btn-word' }, t('memoriesPlay'))) : null,
+    days.length ? h('button', { class: 'big-btn blue memories-collage', onclick: () => { unlock(); sfx.tap(); playCollage(); } },
+      h('span', { class: 'emoji' }, '🖼️'), h('span', { class: 'btn-word' }, t('collageMake'))) : null);
+}
+
+const photoDays = () => Array.from({ length: DAYS }, (_, k) => k + 1).filter(d => photosOf(d).length);
+/** Every photo of December, one by one. */
+export function playMemories() { playSlideshow(photoDays(), { title: t('memoriesTitle') }); }
+/** Every photo of December, a few on each slide. */
+export function playCollage() { playSlideshow(photoDays(), { title: t('memoriesTitle'), collage: true }); }
+
+/** The photos for the journey at the end: every day with photos, each photo
+ *  with its owner, its reactions counted and whether it won the day's vote. */
+export function journeyDays() {
+  if (!net.photosEnabled()) return [];
+  const out = [];
+  for (let d = 1; d <= DAYS; d++) {
+    const ps = photosOf(d);
+    if (!ps.length) continue;
+    const wins = winnersOf(d);
+    out.push({ day: d, date: dateOf(d), question: photoDay(d).question,
+      photos: ps.map(p => ({ p, m: memberOf(p.id), win: wins.includes(p.id), love: Object.values(p.r || {}).reduce((a, ids) => a + ids.length, 0) })) });
+  }
+  return out;
+}
+/** An Instax print of a photo for the journey (thumb: the small picture). */
+export function journeyPrint(p, { thumb = false, cap = null, cls = '' } = {}) {
+  const img = h('img', { class: 'ix-img', alt: '', draggable: 'false' });
+  fillImg(img, p, thumb);
+  return instax(img, p, { cap, cls });
 }
 
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
