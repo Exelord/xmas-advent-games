@@ -79,7 +79,7 @@ const addScript = src => new Promise((ok, no) => {
   document.head.append(s);
 });
 /** GSAP and SplitText, loaded once when the book first opens (null if they can't load). */
-function loadGsap() {
+export function loadGsap() {
   if (window.gsap && window.SplitText) return Promise.resolve(window.gsap);
   gsapP ||= addScript(new URL('./vendor/gsap.min.js', import.meta.url).href)
     .then(() => addScript(new URL('./vendor/SplitText.min.js', import.meta.url).href))
@@ -88,7 +88,7 @@ function loadGsap() {
   return gsapP;
 }
 /** Make the letters of `el` jump in, in one of a few styles. */
-function letters(el, style = 'pop', delay = 0) {
+export function letters(el, style = 'pop', delay = 0) {
   const G = window.gsap, ST = window.SplitText;
   if (!G || !ST || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: delay * 1000, fill: 'backwards' });

@@ -35,6 +35,7 @@ import { t, lang, photoDay } from './i18n.js';
 import * as net from './net.js';
 import * as store from './store.js';
 import { artURL } from './art.js';
+import { loadGsap, letters } from './journey.js';
 
 const DAYS = 24;
 // Photos are stored no bigger than they are ever shown, cut to the print's own
@@ -579,6 +580,8 @@ export function askPhoto(day, { onDone, onSaved, hello } = {}) {
 // ---------------------------------------------------------------- the slideshow
 
 const COLLAGE_MS = 5200;
+// how each photo arrives in the daily show (a different way each time)
+const ENTRANCES = ['develop', 'drop', 'spin', 'sled', 'gift', 'swing'];
 
 /** A day's photos in groups for the collage: at most 4 on a slide, as even
  *  as can be (11 photos: 4, 4, 3). */
@@ -613,6 +616,9 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
   if (!slides.length) return;
   let i = Math.max(0, start ? slides.findIndex(s => s.p?.id === start) : 0);
   let timer = 0, ended = false;
+  // the daily show (and all memories) gets the party: lights, snow, a new entrance for every photo
+  const fancy = !collage && !single;
+  if (fancy) loadGsap();
 
   const stage = h('div', { class: 'ss-stage' });
   // a dot per slide; for a long show a thin progress bar instead
@@ -632,7 +638,8 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
   const step = d => e => { e.stopPropagation(); unlock(); sfx.tap(); hold = true; go(i + d); };
   const prevBtn = h('button', { class: 'ss-arrow prev', 'aria-label': '‹', onclick: step(-1) }, '‹');
   const nextBtn = h('button', { class: 'ss-arrow next', 'aria-label': '›', onclick: step(1) }, '›');
-  const overlay = h('div', { class: 'overlay ss-overlay' + (collage ? ' ss-collage' : '') },
+  const overlay = h('div', { class: 'overlay ss-overlay' + (collage ? ' ss-collage' : '') + (fancy ? ' ss-fancy' : '') },
+    fancy ? partyBg() : null,
     h('div', { class: 'ss-box' }, head, h('div', { class: 'ss-wrap' }, stage, single ? null : prevBtn, single ? null : nextBtn),
       collage ? null : bar, single ? null : dots, endRow));
   document.body.append(overlay);
@@ -730,10 +737,14 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     prevBtn.classList.toggle('off', i === 0);
     nextBtn.classList.toggle('off', i >= slides.length - 1);
     if (many) dots.firstChild.style.width = ((i + 1) / slides.length * 100) + '%';
-    else [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+    else [...dots.children].forEach((d, k) => { d.classList.toggle('on', k === i); d.classList.toggle('past', k < i); });
+    overlay.classList.toggle('held', hold);
+    if (fancy) overlay.style.setProperty('--hue', String([350, 215, 150, 275, 195, 35][s.day % 6]));
     if (!title || days.length > 1) heading.textContent = dateOf(s.day);
     if (s.kind === 'date') {
-      stage.replaceChildren(h('div', { class: 'ss-slide ss-date' }, h('span', { class: 'ss-date-n' }, String(s.day)), h('span', {}, dateOf(s.day))));
+      const dn = h('span', {}, dateOf(s.day));
+      stage.replaceChildren(h('div', { class: 'ss-slide ss-date' }, h('span', { class: 'ss-date-n' }, String(s.day)), dn));
+      if (fancy) letters(dn, 'flip', .2);
       bar.replaceChildren();
       timer = setTimeout(next, 1800);
       return;
@@ -762,7 +773,28 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
     // the day's winner says what it won: the day's vote question
     wonLine.replaceChildren(...(winnersOf(s.p.day).includes(s.p.id)
       ? [h('span', { class: 'emoji' }, '👑'), ' ', t('wonFor', { q: photoDay(s.p.day).question })] : []));
-    stage.replaceChildren(h('div', { class: 'ss-slide' + (i % 2 ? ' kb2' : '') }, instax(img, s.p, { cap: caption(s.p, 40), cls: 'ss-ix' })));
+    const pr = instax(img, s.p, { cap: caption(s.p, 40), cls: 'ss-ix' });
+    const slide = h('div', { class: 'ss-slide' + (i % 2 ? ' kb2' : '') }, pr);
+    const won = winnersOf(s.p.day).includes(s.p.id);
+    if (fancy) {
+      // each photo arrives its own way: developing like a fresh Instax, dropping on a
+      // string, spinning in, sliding on a sled, bursting out of a present, swinging in
+      const ent = ENTRANCES[(i + s.day) % ENTRANCES.length];
+      slide.classList.add('ent-' + ent);
+      if (ent === 'develop') pr.querySelector('.ix-pic').append(h('i', { class: 'ss-dev' }));
+      if (ent === 'gift') slide.append(h('img', { class: 'ss-giftpop', src: artURL('gift'), alt: '' }));
+      if (ent === 'sled') slide.append(h('img', { class: 'ss-sled', src: artURL('sleigh'), alt: '' }));
+      if (ent === 'drop' || ent === 'swing') slide.append(h('i', { class: 'ss-cord' }));
+      if (won) {
+        slide.classList.add('is-win');
+        slide.prepend(h('i', { class: 'ss-rays' }));
+        setTimeout(() => { if (slide.isConnected) { celebrate('confetti', 1600); sfx.bonus?.(); } }, 700);
+      }
+      const nm = pr.querySelector('.ix-name');
+      if (nm) letters(nm, 'pop', .6);
+      if (wonLine.firstChild) letters(wonLine, 'pop', .3);
+    }
+    stage.replaceChildren(slide);
     fillImg(img, s.p, false);
     paintReactions();
     // the next photo is fetched while this one shows
@@ -791,6 +823,15 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
       h('button', { class: 'big-btn red', 'aria-label': t('close'), onclick: stop(close) }, h('span', { class: 'emoji' }, '👍'))].filter(Boolean));
   }
   show();
+}
+
+/** The party behind the daily show: a garland of lights, soft glowing lights
+ *  drifting, snow; tinted by the day (--hue). Only transform and opacity move. */
+function partyBg() {
+  const bulbs = h('div', { class: 'ss-garland' }, ...Array.from({ length: 9 }, (_, k) => h('img', { src: artURL('bulb'), alt: '', style: { '--r': (k % 2 ? 16 : -14) + 'deg', '--d': (k * .23) + 's' } })));
+  const bokeh = h('div', { class: 'ss-bokeh' }, ...Array.from({ length: 10 }, (_, k) => h('i', { style: { left: ((k * 37) % 100) + '%', top: ((k * 53) % 90) + '%', '--s': (30 + (k * 17) % 60) + 'px', '--d': (k * .7) + 's' } })));
+  const stars = h('div', { class: 'ss-stars' }, ...['star', 'snowflake', 'star', 'sparkle', 'snowflake', 'star'].map((n, k) => h('img', { src: artURL(n), alt: '', style: { left: (6 + k * 17) + '%', '--d': (k * 1.1) + 's' } })));
+  return h('div', { class: 'ss-bg', 'aria-hidden': 'true' }, bokeh, h('div', { class: 'ss-snow' }), stars, bulbs);
 }
 
 // ---------------------------------------------------------------- Christmas Eve: all the memories
