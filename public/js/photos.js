@@ -267,7 +267,7 @@ export function winnersLine() {
     if (p) pegs.push(p);
   }
   if (!pegs.length) return null;
-  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id, single: true }) });
+  return lightsLine(pegs, { label: t('winsTitle'), crown: () => true, tap: p => playSlideshow([p.day], { start: p.id, single: true, party: true }) });
 }
 
 /** A door's own string of lights, on its story page: the family's photos of
@@ -637,7 +637,7 @@ function groups(ps) {
 /** Play the photos of `days` (days without photos are skipped).
  *  One by one: opts.start begins at that player's photo; reactions below.
  *  opts.collage: a few photos together on each slide (2 to 4 slides a day). */
-export function playSlideshow(days, { start = null, title = null, collage = false, single = false } = {}) {
+export function playSlideshow(days, { start = null, title = null, collage = false, single = false, party = false } = {}) {
   days = days.filter(d => photosOf(d).length);
   const slides = [];
   for (const d of days) {
@@ -656,7 +656,8 @@ export function playSlideshow(days, { start = null, title = null, collage = fals
   let i = Math.max(0, start ? slides.findIndex(s => s.p?.id === start) : 0);
   let timer = 0, ended = false;
   // the daily show (and all memories) gets the party: lights, snow, a new entrance for every photo
-  const fancy = !collage && !single;
+  // (party: one photo that stays, but with the show's lights and entrance, as on the best-photo line)
+  const fancy = !collage && (!single || party);
   if (fancy) loadGsap();
 
   const stage = h('div', { class: 'ss-stage' });
