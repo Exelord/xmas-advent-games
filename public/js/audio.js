@@ -3,7 +3,17 @@
 // band that plays them lives in band.js. The menu tune is "Jingle Bells".
 
 import { getSetting, setSetting } from './store.js';
-import { SONGS } from './carols.js';
+import { SONGS as CAROLS } from './carols.js';
+import { KOLEDY, POLISH } from './carols-pl.js';
+import { lang, onLangChange } from './i18n.js';
+
+// In Polish every carol is swapped for an old Polish kolęda (carols-pl.js).
+const SONGS = { ...CAROLS, ...KOLEDY };
+/** The carol that really plays for a name, in the current language. */
+export function carolName(name) {
+  if (typeof name !== 'string') return name;
+  return (lang() === 'pl' && POLISH[name]) || name;
+}
 import { createMixer, createReverb, arrange, prepare, warmupJobs, passVariant, playEvent, playNote, noteMidi, midiFreq } from './band.js';
 
 let ctx = null;
@@ -189,6 +199,7 @@ function arrangement(name, song) {
   return arranged.get(key);
 }
 
+let asked = null; // the name startMusic was given, before the language swap
 let music = null; // { name, song, arr, start, pass, idx, inIntro, timer, dests }
 
 function scheduleMusic() {
@@ -217,6 +228,8 @@ function scheduleMusic() {
 /** Play a carol (name from carols.js or a song object). Volume is lower in games. */
 export function startMusic(name = 'jingle', { quiet = false } = {}) {
   if (!ctx) return;
+  asked = name;
+  name = carolName(name);
   const song = typeof name === 'object' ? name : (SONGS[name] || SONGS.jingle);
   if (music && music.name === name) { setMusicQuiet(quiet); return; }
   stopMusic();
@@ -263,9 +276,12 @@ export function stopMusic() {
 
 export function musicPlaying() { return !!music; }
 
+// switching language swaps the carol that is playing (Polish kolędy)
+onLangChange(() => { if (music && asked) startMusic(asked, { quiet: musicQuiet }); });
+
 /** Melody notes of a carol, for games that let you play the tune yourself. */
 export function carolNotes(name) {
-  const song = typeof name === 'object' ? name : SONGS[name];
+  const song = typeof name === 'object' ? name : SONGS[carolName(name)];
   if (!song) return [];
   const out = [];
   for (const [, mel] of song.bars) for (const tok of mel.trim().split(/\s+/)) { const [n] = tok.split(':'); if (n !== 'R') out.push(midiFreq(noteMidi(n))); }
@@ -288,7 +304,7 @@ export function audioTime() { return ctx ? ctx.currentTime : performance.now() /
  * and for checking levels). Uses the same band and the same mix.
  */
 export async function renderCarol(name, seconds = 30, sampleRate = 44100) {
-  const song = typeof name === 'object' ? name : SONGS[name];
+  const song = typeof name === 'object' ? name : SONGS[carolName(name)];
   const oc = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
   const comp = oc.createDynamicsCompressor();
   comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
