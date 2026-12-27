@@ -184,7 +184,7 @@ export function cancelNewProfile() {
 export async function claimPlayer(code, memberId, pin) {
   await api('/players/' + encodeURIComponent(memberId) + '/claim', { method: 'POST', body: { token: token(), family: code, pin } });
   fam.code = code;
-  const f = await api(`/families/${code}?season=${store.seasonYear()}`, { player: memberId });
+  const f = await api(`/families/${code}`, { player: memberId });
   const m = f.members.find(x => x.id === memberId);
   store.adoptPlayer({ ...m, pin }, f.scores[memberId] || {});
   fam.created = f.family?.created || 0;
@@ -242,7 +242,7 @@ export async function refresh() {
   if (!fam.code) return null;
   try {
     lastRefresh = Date.now();
-    family = await api(`/families/${fam.code}?season=${store.seasonYear()}`);
+    family = await api(`/families/${fam.code}`);
     // a newcomer waits until someone in the family lets them in
     if (family.me === 'pending') {
       family = null;

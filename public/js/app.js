@@ -809,6 +809,8 @@ function door(day, today) {
     sfx.tap();
     // a won present: tap it to unwrap it again and see what was inside
     if (rec.done) openKeepsake(day);
+    // played without a present: the family's results first (for good), with Play below
+    else if (played && (store.isPassed(day) || store.seasonOver())) openResults(day);
     else enterLobby(day);
   });
   return el;
@@ -826,6 +828,42 @@ function roadFirst(day) {
     setTimeout(() => { d.classList.remove('wobble'); void d.offsetWidth; d.classList.add('wobble'); }, 600);
   });
   return true;
+}
+
+/** Everyone's best score on a door, best first, a present by those who won it.
+ *  It stays there for good for anyone who played that door. */
+function doorResults(day) {
+  const me = store.player();
+  const mine = store.dayRecord(day);
+  const rows = (net.familyData()?.members || []).filter(m => m.id !== me.id)
+    .map(m => ({ m, r: net.dayOf(m.id, day) })).filter(x => x.r)
+    .map(({ m, r }) => ({ m, score: r.b || 0, won: !!r.d }));
+  rows.push({ m: me, score: mine.best ?? mine.fun ?? 0, won: !!mine.done, me: true });
+  rows.sort((a, b) => b.score - a.score || (a.me ? -1 : b.me ? 1 : 0));
+  let rank = 0, prev = null;
+  return h('div', { class: 'result-board' },
+    h('div', { class: 'rb-title' }, t('doorResults')),
+    ...rows.map((r, i) => {
+      if (r.score !== prev) { rank = i + 1; prev = r.score; }
+      return h('div', { class: 'rb-row' + (r.me ? ' me' : '') + (rank === 1 && r.score > 0 ? ' first' : '') },
+        h('span', { class: 'rb-rank' }, String(rank)),
+        h('span', { class: 'rb-face' }, avatar(r.m, 36)),
+        h('span', { class: 'rb-name' }, displayName(r.m) || ''),
+        r.won ? h('span', { class: 'rb-gift emoji' }, '🎁') : null,
+        h('span', { class: 'rb-score' }, h('span', { class: 'emoji' }, '⭐'), String(r.score)));
+    }));
+}
+
+/** A door I played without winning its present: the family's results, and Play. */
+function openResults(day) {
+  const close = () => overlay.remove();
+  const overlay = h('div', { class: 'overlay', onpointerdown: e => { if (e.target === overlay) close(); } },
+    h('div', { class: 'card door-results' },
+      h('h2', {}, gameTitle(day, gameFor(day))),
+      doorResults(day),
+      h('div', { class: 'btn-row' }, playBtn(() => { close(); sfx.tap(); enterLobby(day); }, true)),
+      h('button', { class: 'text-btn', onclick: () => { close(); sfx.tap(); } }, t('close'))));
+  document.body.append(overlay);
 }
 
 /** Unwrap a won present: it shakes, the lid pops off with confetti, and the
@@ -846,7 +884,8 @@ function openKeepsake(day) {
     h('i', { class: 'glint g1' }), h('i', { class: 'glint g2' }), h('i', { class: 'glint g3' }));
   const words = h('div', { class: 'ks-words' },
     h('h2', {}, t('keepsake', { n: day })),
-    h('div', { class: 'result-points' }, h('span', { class: 'emoji' }, '⭐'), String(rec.best ?? 0)));
+    h('div', { class: 'result-points' }, h('span', { class: 'emoji' }, '⭐'), String(rec.best ?? 0)),
+    doorResults(day));
   let popT = 0;
   const unwrap = () => {
     if (box.classList.contains('shaking') || box.classList.contains('open')) return;
