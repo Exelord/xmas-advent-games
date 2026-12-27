@@ -121,13 +121,14 @@ const DAY_MS = 86400000;
 const ROUND_GRACE_MS = 2 * 60 * 1000;
 const doorOpens = (season, day) => Date.UTC(season, 11, day, 17);
 
-function seasonOf(d) {
-  return d.getUTCMonth() <= 1 ? d.getUTCFullYear() - 1 : d.getUTCFullYear();
-}
+// The December this calendar is about. It never moves on by itself: once open,
+// the doors, scores and photos stay for good, in any later month or year.
+// (The same year as SEASON in public/js/store.js.)
+const SEASON = 2026;
 
 /** Has door `day` opened (for files: a couple of minutes early)? */
 function doorOpen(day, now = Date.now(), early = 0) {
-  return now >= doorOpens(seasonOf(new Date(now)), day) - early;
+  return now >= doorOpens(SEASON, day) - early;
 }
 
 /** Test mode: the passphrase, kept in an http-only cookie by POST /api/preview. */
@@ -325,8 +326,7 @@ async function handleApi(req, env, url) {
       if (await limited(env, 'STRICT_LIMIT', req, 'guess')) return bad('slow down', 429);
       return bad('no such family', 404);
     }
-    const s = Math.floor(Number(url.searchParams.get('season')));
-    const season = s >= 2025 && s <= 2100 ? s : seasonOf(new Date());
+    const season = SEASON;
     const meId = cleanId(req.headers.get('X-Player') || url.searchParams.get('player'));
     const p = meId ? await authPlayer(env, meId, req.headers.get('X-Token'), { pending: true }) : null;
     const mine = p && p.family === code;
@@ -487,7 +487,7 @@ async function handleApi(req, env, url) {
     if (!doorOpen(day)) return bad('door not open yet', 403);
     // the road: every earlier door passed first (test mode may skip ahead)
     if (day > 1 && !(await previewOk(req))) {
-      const season = seasonOf(new Date());
+      const season = SEASON;
       const got = await env.DB.prepare('SELECT day FROM scores WHERE player_id = ? AND season = ? AND day < ? AND (passed = 1 OR done = 1)').bind(p.id, season, day).all();
       const have = new Set(got.results.map(r => r.day));
       for (let d = 1; d < day; d++) if (!have.has(d)) return json({ error: 'pass earlier doors first', need: d }, 403);
@@ -519,7 +519,7 @@ async function handleApi(req, env, url) {
     if (!round) return bad('no round', 409);
     const took = nowUtc - round.started;
     if (took < ROUND_MIN_MS || took > ROUND_MAX_MS) return bad('round too short', 409);
-    const season = seasonOf(new Date(nowUtc));
+    const season = SEASON;
     const opens = doorOpens(season, day);
     // points count whenever the door is open; the present (and family goals)
     // only during the door's own 24 hours, before the next door opens.
@@ -698,7 +698,7 @@ async function photosApi(req, env, url, parts) {
   const p = await authPlayer(env, cleanText(req.headers.get('x-player'), 40), req.headers.get('x-token'));
   if (!p) return bad('not in this family', 403);
   const r = room(env, p.family);
-  const season = seasonOf(new Date());
+  const season = SEASON;
   const [, , dayS, who, act] = parts;
 
   if (!dayS && method === 'GET') return json({ season, ...(await r.listPhotos(season, p.id)), reactions: REACTIONS });
@@ -1001,7 +1001,7 @@ export class FamilyRoom extends DurableObject {
   }
 
   async loadJars() {
-    const season = seasonOf(new Date());
+    const season = SEASON;
     if (!this.jars || this.jars.season !== season) {
       this.jars = { season, jars: (await this.ctx.storage.get('jars:' + season)) || {} };
     }
@@ -1009,7 +1009,7 @@ export class FamilyRoom extends DurableObject {
   }
 
   async loadGolds() {
-    const season = seasonOf(new Date());
+    const season = SEASON;
     if (!this.golds || this.golds.season !== season) {
       this.golds = { season, golds: (await this.ctx.storage.get('golds:' + season)) || {} };
     }
@@ -1223,7 +1223,7 @@ export class FamilyRoom extends DurableObject {
       const now = Date.now();
       // only the newest door counts toward the family goal, the same window as presents
       // (doors that opened before the family was started count whenever played)
-      const opens = doorOpens(seasonOf(new Date(now)), day);
+      const opens = doorOpens(SEASON, day);
       this.famStart ??= (await this.ctx.storage.get('famStart')) || 0;
       if (now < opens || (now >= opens + DAY_MS + ROUND_GRACE_MS && opens >= this.famStart)) return;
       // the page sends its steps in small bundles; at most ~5 steps a second count

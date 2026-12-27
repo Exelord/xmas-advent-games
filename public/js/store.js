@@ -61,10 +61,11 @@ export function now() {
   return previewDate() || new Date();
 }
 
-/** The December this calendar is about. Jan/Feb still look back at last season. */
-export function seasonYear(d = now()) {
-  return d.getMonth() <= 1 ? d.getFullYear() - 1 : d.getFullYear();
-}
+/** The December this calendar is about. It never moves on by itself: once open,
+ *  the doors, results and photos stay for good, in any later month or year.
+ *  (The same year as SEASON in src/worker.js.) */
+export const SEASON = 2026;
+export function seasonYear() { return SEASON; }
 
 const OPEN_UTC_HOUR = 17;          // 18:00 CET (December has no summer time)
 const DAY_MS = 86400000;
@@ -72,8 +73,8 @@ const DAY_MS = 86400000;
 const ROUND_GRACE_MS = 2 * 60 * 1000;
 
 /** When door `day` opens: December `day`, 18:00 CET. */
-export function releaseDate(day, d = now()) {
-  return new Date(Date.UTC(seasonYear(d), 11, day, OPEN_UTC_HOUR));
+export function releaseDate(day) {
+  return new Date(Date.UTC(SEASON, 11, day, OPEN_UTC_HOUR));
 }
 
 export function isUnlocked(day, d = now()) {
